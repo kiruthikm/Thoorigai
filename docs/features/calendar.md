@@ -9,36 +9,42 @@ One calendar for the academy: public holidays, days the office is closed, people
 - **Event**: shown on the calendar only (a review, an exam).
 - **Batches**: the days batches start and end, read from the students' enrolments. A limited staff member sees only the courses they may see.
 
-Everything is drawn with a shape as well as a colour (diamond, square, circle, triangle), so no meaning rests on colour alone. Holidays are rose, not amber, because amber already means "needs action" elsewhere in the app.
+Every kind has a shape as well as a muted colour (diamond, square, circle, triangle, and a ring for batches), and the filter row names them, so no meaning rests on colour alone.
+
+The row of five filters under the toolbar shows or hides a kind. A hidden kind is muted and struck through.
 
 ## Views
 
 Month, Week, Agenda and Year share the same entries. The server loads one whole year at a time, so moving between months and views is instant; going past New Year loads the next year.
 
-- **Month**: a grid of days. A multi-day entry is one bar that keeps its row across the days. Each bar starts with a short word for what it is and then a concise name ("Holiday · Republic Day", "Leave · Priya", "Ends · Elite"); a name that is still too long for the bar is cut, and hovering the bar shows the whole title, what it is and when. A day shows as many entries as fit (about three on a tall screen) and then says "+n more"; select the day for the full list. On a phone each day shows a few shapes; tap it for the names.
-- **Week**: the seven days Monday to Sunday as day tiles, each holding everything on that day as a card with the same kind word and name as a month bar (a multi-day entry is a card on each day it covers, with its dates). The week is the one to open when a day has more on it than a month cell can show. From 1536 pixels wide the seven tiles stand side by side and fill the window; on a narrower screen each day is a row, with its date on the left and its cards beside it; on a phone the days stack. If a week has more than the window holds, the week area scrolls on its own and the page does not. `?view=week&date=YYYY-MM-DD` opens a given week.
-- **Agenda**: the month as a list of the days that have something on them.
+- **Month**: a grid of days, every week the same height. A multi-day entry is one bar that keeps its row across the days. A row shows the entry's title ("Christmas", "Priya Raman on leave", "Gen-AI ends"); a half day starts with "Half day". A title too long for its row is cut, and hovering it shows everything. A day shows at most three rows and then "+n more"; select the day for the full list. Weekly offs, holidays and closures are lightly shaded. On a phone each day shows a few shapes; tap it for the names.
+- **Week**: the seven days Monday to Sunday, each with everything on it (a multi-day entry is on each day it covers). From 1024 pixels wide the days are columns; below that each day is a row. `?view=week&date=YYYY-MM-DD` opens a given week.
+- **Agenda**: what is ahead, grouped by date, with a heading for each later month. In the current month it starts today; in another month it starts on the 1st. It runs to the end of the loaded year. Phones open on the agenda unless the address names a view.
 - **Year**: twelve small months with the days off marked. This is the page to print or share as the yearly holiday list. Each month's name opens that month.
 
-The three pills above the calendar answer the questions people open it for: the next day off, who is away today, and how many working days are left this month. The day panel on the right shows the selected day, whether the team works that day, and everything on it. Today and the selected day look different: today is the number with an accent ring and dot, the selected day is the lifted, outlined cell, and the day panel's header uses the same lifted surface. "Coming up" lists the next six things; batches of one course that start or end on the same day are one line with a count ("Elite Course ends · 2 batches").
+## The page and the day details
 
-In dark mode the calendar uses its own layered slate surfaces (page, panels, raised cards and the selected day, each a step lighter). They are set in one place, `modules/calendar/calendar.css`, and light mode is unchanged.
+The header is the title and, for admins and moderators, **New event**. Under it one toolbar holds the period, previous and next, **Today**, the working days left (current month only, on screens wider than a phone), search and the view switcher.
+
+Selecting a day (a click, a tap or Enter) opens its details: the date, whether the team works, every entry, **Add event** and **Open daily updates**. From 1280 pixels wide they sit beside the calendar behind a dividing line; closing them (the button, or Escape) gives the calendar the full width. Below that they open over the calendar as a drawer, or a sheet from the bottom on a phone. An address with a `date` opens that day's details. Today is the filled accent square on the number; the selected day is the outlined cell.
+
+In dark mode the calendar uses flat neutral surfaces set in one place, `modules/calendar/calendar.css`.
 
 ### Searching
 
-The magnifier in the toolbar (or the `/` key from anywhere that is not a text field) opens a search panel. Type a name, a person, a course or a kind ("holiday", "leave") and every word must match. Up to eight matches are listed, upcoming ones soonest first and then past ones latest first; entries that repeat (several batches of one course ending on the same day) are one row with a count. Pick one with the arrow keys and Enter, or a click, and the calendar moves to that day in the view you are in (today, if the entry covers today). Search covers the year that is loaded and ignores which layers are switched on, so a hidden kind still turns up. It is a combobox: the field keeps focus, the list is announced as it changes, and Escape closes it and puts the focus back on the button.
+The magnifier in the toolbar (or the `/` key from anywhere that is not a text field) opens a search panel. Type a name, a person, a course or a kind ("holiday", "leave") and every word must match. Up to eight matches are listed, upcoming ones soonest first and then past ones latest first; entries that repeat (several batches of one course ending on the same day) are one row with a count. Pick one with the arrow keys and Enter, or a click, and the calendar moves to that day in the view you are in (today, if the entry covers today). Search covers the year that is loaded and ignores which filters are switched on, so a hidden kind still turns up. It is a combobox: the field keeps focus, the list is announced as it changes, and Escape closes it and puts the focus back on the button.
 
 ### Moving between periods
 
 Month and Week slide sideways when you move forward or back (in from the right going forward, from the left going back). Only the period changes direction: selecting a day inside the month does not animate. The slide is off for people who ask their system for reduced motion, and it never remounts the grid, so measuring and keyboard focus are untouched.
 
-### On one screen
+### Scrolling
 
-On a screen 1280 pixels wide or more, the whole page fits the window with no scrolling: the pills, the month (or week) and the side panel. The weeks share the height equally and each day shows as many entries as fit. If the selected day has a lot on it, the side panel scrolls on its own; the page never does. On a narrower or very short screen the page scrolls as usual, and on a very short screen "Coming up" gives way to the selected day.
+The page is the only thing that scrolls: the month, week, agenda, year and day details never have a scrollbar of their own (the narrow-screen drawer, which covers the page, is the exception). The month fills the room it is given and the page grows when it needs more, for example a six-week month or a short screen.
 
 ### Keyboard
 
-The month grid follows the W3C date grid pattern: one tab stop, and the arrow keys move by a day or a week. Home and End go to the ends of the week, Page Up and Page Down change month, and Shift with those changes year. The week view is the same pattern with a week as the unit: Page Up and Page Down move a week, and Shift with those moves a month. The shortcuts are also listed in a popover opened by the keyboard button in the toolbar (it lists the ones for the view you are on) (Escape or a click elsewhere closes it); the grid itself is described to a screen reader whether or not the popover is open. The month heading is a polite live region, so a screen reader hears the month change. Each day's name lists what is on it ("Tuesday, 26 January, Republic Day").
+The month grid follows the W3C date grid pattern: one tab stop, and the arrow keys move by a day or a week. Home and End go to the ends of the week, Page Up and Page Down change month, and Shift with those changes year. Enter opens the day. The week view is the same pattern with a week as the unit: Page Up and Page Down move a week, and Shift with those moves a month. The grid is described with these keys for a screen reader. The month heading is a polite live region, so a screen reader hears the month change. Each day's name lists what is on it ("Tuesday, 26 January, public holiday, Republic Day").
 
 ## Who can do what
 
@@ -54,7 +60,7 @@ The note on a leave entry is a private reason. The database function `get_calend
 
 ## Adding an entry
 
-**Add to calendar** (or **Add to this day**) opens one form: what it is, a name (leave takes a person instead), the dates, the half-day and student-class choices for days off, and an optional note.
+**New event** (or **Add event** on a day) opens one form: what it is, a name (leave takes a person instead), the dates, the half-day and student-class choices for days off, and an optional note.
 
 - **Tap to fill** offers the fixed-date national days (New Year's Day, Republic Day, Independence Day, Gandhi Jayanti, Christmas) with their date, and Pongal and Deepavali with the name only. Dates that move every year are never filled in for you: check them against the government list.
 - **Heads-up** warns, without blocking, about things worth a second look: leave on a holiday, someone else already off, a holiday on a weekly off, a second holiday on the same day, a batch starting or ending on a day classes close.

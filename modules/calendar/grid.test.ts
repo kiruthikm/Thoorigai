@@ -156,17 +156,32 @@ describe('agenda days', () => {
   it('lists a multi-day entry once, on the day it starts, so a week of leave is one line', () => {
     const week = item({ key: 'week', kind: 'leave', start: '2027-01-12', end: '2027-01-18' })
     const single = item({ key: 'single', kind: 'holiday', start: '2027-01-13', end: '2027-01-13' })
-    expect(agendaDays('2027-01-20', [week, single]).map((d) => [d.day, d.rows.map((r) => r.key)])).toEqual([
+    expect(
+      agendaDays('2027-01-20', '2026-06-01', [week, single]).map((d) => [d.day, d.rows.map((r) => r.key)]),
+    ).toEqual([
       ['2027-01-12', ['week']],
       ['2027-01-13', ['single']],
     ])
   })
 
-  it('puts an entry that began in an earlier month on the 1st, and leaves out other months', () => {
+  it('runs from the 1st of another month to the end of what is loaded, with earlier entries on the 1st', () => {
     const across = item({ key: 'across', start: '2026-12-29', end: '2027-01-03' })
     const next = item({ key: 'next', start: '2027-02-01', end: '2027-02-01' })
     const before = item({ key: 'before', start: '2026-12-01', end: '2026-12-02' })
-    expect(agendaDays('2027-01-15', [across, next, before]).map((d) => d.day)).toEqual(['2027-01-01'])
+    expect(agendaDays('2027-01-15', '2026-06-01', [across, next, before]).map((d) => d.day)).toEqual([
+      '2027-01-01',
+      '2027-02-01',
+    ])
+  })
+
+  it('starts from today in the current month, keeping what is still running', () => {
+    const gone = item({ key: 'gone', start: '2027-01-05', end: '2027-01-05' })
+    const running = item({ key: 'running', start: '2027-01-12', end: '2027-01-18' })
+    const ahead = item({ key: 'ahead', start: '2027-01-20', end: '2027-01-20' })
+    expect(agendaDays('2027-01-02', '2027-01-15', [gone, running, ahead]).map((d) => d.day)).toEqual([
+      '2027-01-15',
+      '2027-01-20',
+    ])
   })
 
   it('orders the day by what stops it first', () => {
@@ -177,6 +192,7 @@ describe('agenda days', () => {
     ]
     const day = agendaDays(
       '2027-01-20',
+      '2026-06-01',
       rows.map((r) => ({ ...r, start: '2027-01-12', end: '2027-01-12' })),
     )
     expect(day[0].rows.map((r) => r.key)).toEqual(['h', 'e', 'b'])

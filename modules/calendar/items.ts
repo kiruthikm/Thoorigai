@@ -1,8 +1,7 @@
 import { addDaysIso } from '@/lib/dates'
-import { KIND_ORDER, KINDS } from './kinds'
+import { KINDS } from './kinds'
 import { plural, rangeText } from './format'
-import { daysInMonth, isoOf } from './grid'
-import { isWeeklyOff, workingDaysBetween } from './off-days'
+import { isWeeklyOff } from './off-days'
 import type { BatchMarker, CalendarData, CalendarEvent, CalendarItem, DailyLeave, WeeklyOffRule } from './types'
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name
@@ -115,111 +114,22 @@ export function buildItems(data: CalendarData): CalendarItem[] {
   ]
 }
 
-/** Items of one kind covering a date. */
-export const itemsOfKindOn = (items: readonly CalendarItem[], kind: CalendarItem['kind'], date: string) =>
-  items.filter((item) => item.kind === kind && item.start <= date && date <= item.end)
-
-export type GlanceTile =
-  | { id: 'next-holiday'; title: string | null; date: string | null }
-  | { id: 'out-today'; names: string[] }
-  | { id: 'working-days'; left: number }
-
-/** The three tiles above the calendar. */
-export function glanceTiles(data: CalendarData, items: readonly CalendarItem[], today: string): GlanceTile[] {
-  const upcoming = data.events
-    .filter(
-      (event) => (event.kind === 'holiday' || event.kind === 'closed') && !event.halfDay && event.endDate >= today,
-    )
-    .sort((a, b) => a.startDate.localeCompare(b.startDate))[0]
-  const year = Number(today.slice(0, 4))
-  const month = Number(today.slice(5, 7))
-  const lastDay = isoOf(year, month, daysInMonth(year, month))
-  return [
-    {
-      id: 'next-holiday',
-      title: upcoming?.title ?? null,
-      date: upcoming ? (upcoming.startDate < today ? today : upcoming.startDate) : null,
-    },
-    {
-      id: 'out-today',
-      names: itemsOfKindOn(items, 'leave', today).map((item) => item.title.replace(/ on leave$/, '')),
-    },
-    { id: 'working-days', left: workingDaysBetween(today, lastDay, data.weeklyOff, data.events) },
-  ]
+/** The words on an entry. A half day says so, because the day is still worked. */
+export function entryTitle(item: CalendarItem): string {
+  return item.halfDay && (item.kind === 'holiday' || item.kind === 'closed') ? `Half day · ${item.title}` : item.title
 }
 
-/** What a bar in a month cell says: a short word for the kind, then a concise name. The tooltip has everything. */
-export type ChipParts = { prefix: string; name: string; tooltip: string }
-
-/** A course name without the word that every course carries ("Professional Course" reads "Professional"). */
-const conciseCourse = (name: string) =>
-  name.replace(/\s+(course|batch|program|programme|training)$/i, '').trim() || name
-
-/**
- * The words on a month-cell bar. A bar is narrow, so it carries a prefix that says what kind of entry it is and
- * a short name instead of the whole title cut off mid-word; the tooltip carries the full title, what it is and when.
- */
-export function chipParts(item: CalendarItem): ChipParts {
-  const when = rangeText(item)
-  switch (item.kind) {
-    case 'leave': {
-      const person = item.title.replace(/ on leave$/, '')
-      return {
-        prefix: 'Leave',
-        name: firstName(person),
-        tooltip: [`${person} on leave`, when].filter(Boolean).join(' · '),
-      }
-    }
-    case 'batch': {
-      const starts = item.key.startsWith('batch:start:')
-      const course = item.title.replace(/ (starts|ends)$/, '')
-      const detail = item.detail.replace(/^Batch (starts|ends) · /, '')
-      return {
-        prefix: starts ? 'Starts' : 'Ends',
-        name: conciseCourse(course),
-        tooltip: [item.title, detail].filter(Boolean).join(' · '),
-      }
-    }
-    default: {
-      const tooltip = [item.title, item.detail, when].filter(Boolean).join(' · ')
-      if (item.kind === 'closed') {
-        // "Office closed for maintenance" reads "Closed · maintenance" once the prefix says it is closed.
-        const name = item.title.replace(/^office closed( for)?\s+/i, '').trim()
-        return { prefix: item.halfDay ? 'Half day' : 'Closed', name: name || item.title, tooltip }
-      }
-      return {
-        prefix: item.halfDay ? 'Half day' : item.kind === 'holiday' ? 'Holiday' : 'Event',
-        name: item.title,
-        tooltip,
-      }
-    }
+/** The line under an entry's title: only what the title does not already say. */
+export function entryMeta(item: CalendarItem): string {
+  if (item.kind === 'batch') return item.detail.replace(/^Batch (starts|ends) · /, '')
+  if (item.kind === 'leave') {
+    const rest = item.detail.replace(/^Leave( · )?/, '')
+    return rest.charAt(0).toUpperCase() + rest.slice(1)
   }
+  return item.detail
 }
 
-/** One line of "Coming up": an entry, and how many identical ones fall on the same day (two batches of one course). */
-export type ComingUpEntry = { item: CalendarItem; count: number }
-
-/**
- * The next few things from today on, soonest first, for the "Coming up" list. Entries that are the same thing on the
- * same day (the same course's batches starting or ending together) are one line with a count, so a list of six shows
- * six different things.
- */
-export function comingUp(items: readonly CalendarItem[], today: string, limit = 6): ComingUpEntry[] {
-  const rank = (kind: CalendarItem['kind']) => KIND_ORDER.indexOf(kind)
-  const from = (item: CalendarItem) => (item.start < today ? today : item.start)
-  const grouped = new Map<string, ComingUpEntry>()
-  for (const item of items.filter((candidate) => candidate.end >= today)) {
-    const key = `${item.kind}|${item.title}|${from(item)}|${item.end}`
-    const found = grouped.get(key)
-    if (found) found.count += 1
-    else grouped.set(key, { item, count: 1 })
-  }
-  return [...grouped.values()]
-    .sort(
-      (a, b) =>
-        from(a.item).localeCompare(from(b.item)) ||
-        rank(a.item.kind) - rank(b.item.kind) ||
-        a.item.title.localeCompare(b.item.title),
-    )
-    .slice(0, limit)
+/** Everything about an entry, for the tooltip of a row too narrow to say it. */
+export function entryTooltip(item: CalendarItem): string {
+  return [item.title, entryMeta(item), rangeText(item)].filter(Boolean).join(' · ')
 }

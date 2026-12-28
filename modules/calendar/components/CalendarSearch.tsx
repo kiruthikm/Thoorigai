@@ -129,7 +129,7 @@ export function CalendarSearch({
           id={panelId}
           role="group"
           aria-label="Search the calendar"
-          className="absolute right-0 top-full z-30 mt-2 w-[24rem] max-w-[calc(100vw-2rem)] rounded-2xl border border-[var(--cal-line)] bg-[var(--cal-card)] p-2.5 shadow-[var(--shadow-popover)]"
+          className="absolute right-0 top-full z-30 mt-2 w-[24rem] max-w-[calc(100vw-2rem)] rounded-md border border-[var(--cal-line)] bg-[var(--cal-surface)] p-2 shadow-[var(--shadow-popover)]"
         >
           <input
             ref={input}
@@ -149,7 +149,7 @@ export function CalendarSearch({
               setActive(0)
             }}
             onKeyDown={onKeyDown}
-            className="min-h-10 w-full rounded-xl border border-[var(--cal-line)] bg-[var(--cal-canvas)] px-3 text-[14px] text-[var(--text)] placeholder:text-[var(--cal-mute)] focus-visible:outline-2 focus-visible:outline-[var(--g1)]"
+            className="min-h-10 w-full rounded-md border border-[var(--cal-line)] bg-[var(--cal-bg)] px-3 text-[13px] text-[var(--text)] placeholder:text-[var(--mute)]"
           />
           {hits.length > 0 && (
             <ul id={listId} role="listbox" aria-label="Matches" className="mt-2 flex flex-col gap-1">
@@ -168,23 +168,21 @@ export function CalendarSearch({
                     // Keep the focus in the search box so the arrows keep working after a click.
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => pick(index)}
-                    className={`flex cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 hover:bg-[var(--cal-hover)] ${
-                      on ? 'bg-[var(--cal-select)] shadow-[inset_0_0_0_1px_var(--cal-select-line)]' : ''
+                    className={`flex cursor-pointer items-center gap-2.5 rounded px-2 py-1.5 hover:bg-[var(--cal-hover)] ${
+                      on ? 'bg-[var(--cal-hover)] shadow-[inset_0_0_0_1px_var(--cal-select-line)]' : ''
                     }`}
                   >
-                    <KindShape kind={hit.item.kind} size={9} />
+                    <KindShape kind={hit.item.kind} />
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
-                        <span className="truncate text-[13.5px] font-bold text-[var(--text-heading)]">
-                          {hit.item.title}
-                        </span>
+                        <span className="truncate text-[13px] font-medium text-[var(--text)]">{hit.item.title}</span>
                         {hit.count > 1 && (
-                          <span className="shrink-0 rounded-full border border-[var(--cal-line)] px-2 py-px text-[11px] font-bold text-[var(--text)]">
+                          <span className="shrink-0 text-xs text-[var(--mute)]">
                             {hit.item.kind === 'batch' ? plural(hit.count, 'batch', 'batches') : `×${hit.count}`}
                           </span>
                         )}
                       </span>
-                      <span className="block truncate text-[12px] text-[var(--cal-mute)]">
+                      <span className="block truncate text-[12px] text-[var(--mute)]">
                         {KINDS[hit.item.kind].label} · {when}
                       </span>
                     </span>
@@ -194,7 +192,7 @@ export function CalendarSearch({
             </ul>
           )}
           {/* A plain element with aria-live: role="status" would be forced to the accent colour by the global CSS. */}
-          <p aria-live="polite" className="px-1.5 pb-0.5 pt-2 text-[12px] text-[var(--cal-mute)]">
+          <p aria-live="polite" className="px-1.5 pb-0.5 pt-2 text-[12px] text-[var(--mute)]">
             {!typed
               ? `Searches ${year}. Try a name, a person, a course, or "holiday".`
               : hits.length === 0

@@ -42,6 +42,8 @@ export default async function CalendarPage({
       today={today}
       initialDate={date}
       initialView={view}
+      initialOpen={date === requested}
+      viewChosen={typeof params.view === 'string'}
       canEdit={can(profile.role, 'calendar', 'create')}
       isManager={can(profile.role, 'updates', 'manage')}
       people={people}
