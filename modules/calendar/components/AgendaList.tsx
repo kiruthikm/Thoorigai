@@ -4,7 +4,7 @@ import { longDay, monthLabel, rangeText, WEEKDAY_SHORT } from '../format'
 import { isoWeekday } from '../off-days'
 import { entryMeta, entryTitle } from '../items'
 import type { CalendarItem } from '../types'
-import { KindShape } from './KindShape'
+import { EntryMark } from './Entry'
 
 /** What is ahead, day by day: holidays, closures, leave, events and batches starting and ending. */
 export function AgendaList({
@@ -51,7 +51,7 @@ export function AgendaList({
                     onClick={() => onSelect(day)}
                     className="flex min-h-8 w-full min-w-0 cursor-pointer items-baseline gap-2.5 rounded px-2 py-1.5 text-left hover:bg-[var(--cal-hover)]"
                   >
-                    <KindShape kind={item.kind} />
+                    <EntryMark item={item} size={8} />
                     <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
                       <span className="break-words text-[13px] font-medium text-[var(--text)]">{entryTitle(item)}</span>
                       <span className="text-xs text-[var(--mute)]">

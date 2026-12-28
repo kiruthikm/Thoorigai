@@ -131,5 +131,31 @@ export function entryMeta(item: CalendarItem): string {
 
 /** Everything about an entry, for the tooltip of a row too narrow to say it. */
 export function entryTooltip(item: CalendarItem): string {
-  return [item.title, entryMeta(item), rangeText(item)].filter(Boolean).join(' · ')
+  const batches = item.count ? plural(item.count, 'batch', 'batches') : ''
+  return [item.title, batches, entryMeta(item), rangeText(item)].filter(Boolean).join(' · ')
+}
+
+/** "Python ends" as its two halves, so a narrow row can cut the course and still say what happens. */
+export function batchWords(item: CalendarItem): { course: string; action: string } | null {
+  const words = item.kind === 'batch' ? /^(.*) (starts|ends)$/.exec(item.title) : null
+  return words ? { course: words[1], action: words[2] } : null
+}
+
+export const batchStarts = (item: CalendarItem): boolean => item.kind === 'batch' && item.title.endsWith(' starts')
+
+/**
+ * The rows of the month and the week: batches of one course that start (or end) on the same day are one row with a
+ * count. The day's details and the agenda still list each batch.
+ */
+export function groupBatches(items: readonly CalendarItem[]): CalendarItem[] {
+  const grouped = new Map<string, CalendarItem>()
+  for (const item of items) {
+    const key = item.kind === 'batch' ? `${item.title}|${item.start}` : item.key
+    const found = grouped.get(key)
+    grouped.set(
+      key,
+      found ? { ...found, count: (found.count ?? 1) + 1, detail: `${found.detail}, ${entryMeta(item)}` } : item,
+    )
+  }
+  return [...grouped.values()]
 }

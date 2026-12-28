@@ -64,6 +64,7 @@ function setup(over: Partial<React.ComponentProps<typeof CalendarView>> = {}) {
       initialOpen
       canEdit
       isManager
+      canManageLeave
       people={people}
       {...over}
     />,
@@ -168,6 +169,21 @@ describe('what each person sees', () => {
     await user.click(day('2027-01-26'))
     expect(screen.getByRole('button', { name: 'Edit Republic Day' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Delete Republic Day' })).toBeInTheDocument()
+  })
+
+  it('leaves leave to admins: a moderator can neither add nor change it, and an admin sees how many wait', async () => {
+    const user = userEvent.setup()
+    const { unmount } = setup({ canManageLeave: false })
+    expect(screen.queryByRole('button', { name: 'Edit Priya Raman on leave' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Leave requests' })).toHaveAttribute('href', '/calendar/leave')
+    await user.click(screen.getByRole('button', { name: 'New event' }))
+    const kinds = within(screen.getByRole('group', { name: 'What is it?' }))
+    expect(kinds.getByRole('button', { name: 'Event' })).toBeInTheDocument()
+    expect(kinds.queryByRole('button', { name: 'Leave' })).not.toBeInTheDocument()
+    unmount()
+    setup({ leaveWaiting: 2 })
+    expect(screen.getByRole('button', { name: 'Edit Priya Raman on leave' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Leave requests (2)' })).toBeInTheDocument()
   })
 
   it('gives staff the calendar to read with nothing to change', async () => {
@@ -324,6 +340,27 @@ describe('the words on a bar', () => {
     const leave = (document.querySelector('[data-date="2027-01-12"]') as HTMLElement).querySelector('[title]')
     expect(leave).toHaveTextContent('Priya Raman on leave')
     expect(leave).toHaveAttribute('title', expect.stringContaining('Priya Raman on leave'))
+  })
+})
+
+describe('batches of one course on the same day', () => {
+  it('are one row in the month and separate rows in the details', () => {
+    setup({
+      initialDate: '2027-01-29',
+      data: {
+        ...data,
+        batches: [
+          { kind: 'end', date: '2027-01-29', course: 'Elite Course', batch: 'B1', students: 4 },
+          { kind: 'end', date: '2027-01-29', course: 'Elite Course', batch: 'B2', students: 3 },
+        ],
+      },
+    })
+    expect(day('2027-01-29').querySelectorAll('[title]')).toHaveLength(1)
+    expect(day('2027-01-29')).toHaveTextContent('Elite Courseends×2')
+    expect(day('2027-01-29').querySelector('[title]')).toHaveAttribute('title', expect.stringContaining('2 batches'))
+    const panel = screen.getByRole('complementary', { name: 'Selected day' })
+    expect(within(panel).getByText('4 students · B1')).toBeInTheDocument()
+    expect(within(panel).getByText('3 students · B2')).toBeInTheDocument()
   })
 })
 

@@ -60,6 +60,8 @@ export type CalendarItem = {
   /** The calendar_events row, when this item comes from one: only those can be edited or deleted. */
   eventId: string | null
   userId: string | null
+  /** How many batches this stands for, on the month and the week, where the same thing on one day is one row. */
+  count?: number
 }
 
 /** The form behind "Add to calendar" and "Edit". */

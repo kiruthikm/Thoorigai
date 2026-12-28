@@ -103,7 +103,14 @@
 /* One entry in a day: a faint wash of its category colour. The mark and the words say what it is. */
 .cal-entry {
   background: color-mix(in srgb, var(--k) 12%, transparent);
-  color: var(--text);
+}
+
+/* A day that has gone by steps back: quieter words (still 4.5 : 1) and fainter marks. */
+.cal-past {
+  color: var(--mute);
+}
+.cal-past [data-mark] {
+  opacity: 0.6;
 }
 
 /*

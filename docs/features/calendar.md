@@ -5,7 +5,7 @@ One calendar for the academy: public holidays, days the office is closed, people
 ## What it shows
 
 - **Public holiday** and **Office closed**: set by an admin or moderator. A whole day off, or a half day (which stays a working day). Each has a switch for student classes: _No classes_ (the default) or _Classes run as usual_.
-- **Leave**: either added on the calendar by an admin or moderator, or marked by the person in Daily updates ("On leave today"). Leave marked in Daily updates appears on the calendar by itself and is not stored twice. A person's leave days in a row show as one bar, even across a Sunday.
+- **Leave**: either an approved [leave request](#leave-requests), added on the calendar by an admin, or marked by the person in Daily updates ("On leave today"). Leave marked in Daily updates appears on the calendar by itself and is not stored twice. A person's leave days in a row show as one bar, even across a Sunday.
 - **Event**: shown on the calendar only (a review, an exam).
 - **Batches**: the days batches start and end, read from the students' enrolments. A limited staff member sees only the courses they may see.
 
@@ -17,7 +17,7 @@ The row of five filters under the toolbar shows or hides a kind. A hidden kind i
 
 Month, Week, Agenda and Year share the same entries. The server loads one whole year at a time, so moving between months and views is instant; going past New Year loads the next year.
 
-- **Month**: a grid of days, every week the same height. A multi-day entry is one bar that keeps its row across the days. A row shows the entry's title ("Christmas", "Priya Raman on leave", "Gen-AI ends"); a half day starts with "Half day". A title too long for its row is cut, and hovering it shows everything. A day shows at most three rows and then "+n more"; select the day for the full list. Weekly offs, holidays and closures are lightly shaded. On a phone each day shows a few shapes; tap it for the names.
+- **Month**: a grid of days, every week the same height. A multi-day entry is one bar that keeps its row across the days. A row shows the entry's title ("Christmas", "Priya Raman on leave", "Gen-AI ends"); a half day starts with "Half day". A title too long for its row is cut, and hovering it shows everything; a course name is cut before "starts" or "ends", so what happens is always readable. Batches of one course that start or end on the same day are one row with a count ("Elite Course ends ×2"); the day's details list each. A batch that starts has a filled dot, one that ends a ring, and batches have no background, so holidays, closures and leave stand out. Days gone by are fainter. A day shows at most three rows and then "+n more"; select the day for the full list. Weekly offs, holidays and closures are lightly shaded. On a phone each day shows a few shapes; tap it for the names.
 - **Week**: the seven days Monday to Sunday, each with everything on it (a multi-day entry is on each day it covers). From 1024 pixels wide the days are columns; below that each day is a row. `?view=week&date=YYYY-MM-DD` opens a given week.
 - **Agenda**: what is ahead, grouped by date, with a heading for each later month. In the current month it starts today; in another month it starts on the 1st. It runs to the end of the loaded year. Phones open on the agenda unless the address names a view.
 - **Year**: twelve small months with the days off marked. This is the page to print or share as the yearly holiday list. Each month's name opens that month.
@@ -48,13 +48,16 @@ The month grid follows the W3C date grid pattern: one tab stop, and the arrow ke
 
 ## Who can do what
 
-| Action                                 | Admin | Moderator | Staff |
-| -------------------------------------- | ----- | --------- | ----- |
-| Read the calendar                      | Yes   | Yes       | Yes   |
-| Add, change or delete a calendar entry | Yes   | Yes       | No    |
-| See the note on someone else's leave   | Yes   | Yes       | No    |
-| See their own leave note               | Yes   | Yes       | Yes   |
-| Mark their own leave in Daily updates  | Yes   | Yes       | Yes   |
+| Action                                  | Admin | Moderator | Staff |
+| --------------------------------------- | ----- | --------- | ----- |
+| Read the calendar                       | Yes   | Yes       | Yes   |
+| Add, change or delete a calendar entry  | Yes   | Yes       | No    |
+| Add, change or delete someone's leave   | Yes   | No        | No    |
+| Ask for leave, and withdraw it          | Yes   | Yes       | Yes   |
+| Approve, reject or comment on a request | Yes   | No        | No    |
+| See the note on someone else's leave    | Yes   | Yes       | No    |
+| See their own leave note                | Yes   | Yes       | Yes   |
+| Mark their own leave in Daily updates   | Yes   | Yes       | Yes   |
 
 The note on a leave entry is a private reason. The database function `get_calendar` leaves it out for staff, so it is not in the page or the API response, and the daily-update text behind a leave day is never returned: only the day and the person.
 
@@ -65,6 +68,18 @@ The note on a leave entry is a private reason. The database function `get_calend
 - **Tap to fill** offers the fixed-date national days (New Year's Day, Republic Day, Independence Day, Gandhi Jayanti, Christmas) with their date, and Pongal and Deepavali with the name only. Dates that move every year are never filled in for you: check them against the government list.
 - **Heads-up** warns, without blocking, about things worth a second look: leave on a holiday, someone else already off, a holiday on a weekly off, a second holiday on the same day, a batch starting or ending on a day classes close.
 - **What this changes** says in plain words what saving does: that it is shown on the calendar, that daily-update reminders skip a day off (and leave), and, when classes close, that only an admin can mark attendance that day and automatic batch end dates move to the last day before it.
+
+## Leave requests
+
+**Leave requests** beside the calendar's title opens `/calendar/leave`. Everyone on the team can ask for their own leave there: the first day, the last day (blank for one day) and an optional reason. A request can start up to 30 days back (a sick day claimed afterwards) or a year ahead, covers at most 60 days, and cannot overlap leave the person already has or is waiting for.
+
+- **Only admins answer.** They see everybody's requests and approve, reject or only comment; everyone else, moderators included, sees their own. The number waiting is shown beside the link on the calendar.
+- **Approved leave goes on the calendar by itself**, so reminders, the week grids and the dashboard follow it. A waiting or rejected request is never on the calendar.
+- **Notifications.** Each admin is told of a new request; the person is told of the answer or the comment.
+- A waiting request can be withdrawn by the person. Once approved, an admin changes it on the calendar: new dates there are new dates on the request, and removing the entry marks the request cancelled.
+- An answer is final. An admin may answer their own request.
+- Because approval is for admins, only admins can put leave on the calendar directly. The database enforces this, not only the screen.
+- Marking "On leave today" in Daily updates still shows on the calendar without a request: it records the day, it does not ask for it.
 
 ## Working days for the team
 
@@ -98,6 +113,7 @@ If the calendar cannot be read, the attendance page treats the day as open and t
 - The student pages read `get_class_closures(from, to)` (team members, at most 2000 days): the days classes are closed, each with the name of its entry. The registration page, the student page (log sheet and edit form) and the attendance page use it. `classes_closed_on(date)`, `refresh_automatic_batch_ends()` and `batch_end_for(...)` are for the database's own triggers and are not callable by signed-in users.
 - The daily updates pages and the dashboard read `get_working_calendar(from, to)` (team members, at most 62 days): the days the team does not work, with the reason and the holiday's name, and the days people are on leave. `is_working_day(date)` is the same rule for the database's own jobs (the reminder) and is not callable by signed-in users.
 - `POST /api/calendar` adds an entry (201), `PUT /api/calendar` changes one (with its `id`), `DELETE /api/calendar?id=` removes one. Answers: 400 for a bad date, name, person or note (with the database's message), 404 when the entry is already gone, 409 when the same thing is already on the calendar for that day, 403 for staff.
+- `POST /api/leave` asks for leave (201), `PATCH /api/leave` answers it (admins), `DELETE /api/leave?id=` withdraws it. The page reads `get_leave_requests()`. Code: `modules/leave/`. Permission resource `leave`: everyone reads and creates, admins manage.
 - Permission resource `calendar` in `lib/auth/permissions.ts`: read for all three roles; create, update and delete for admins and moderators.
 - Code: `modules/calendar/` (pure logic in `grid.ts`, `off-days.ts`, `working.ts`, `closures.ts`, `items.ts`, `search.ts` and `form.ts`; screens in `components/`, including `WeekView.tsx`, `CalendarSearch.tsx` and the `useSlide.ts` hook), the page `app/(dashboard)/calendar/page.tsx` and the route `app/api/calendar/route.ts`.
 

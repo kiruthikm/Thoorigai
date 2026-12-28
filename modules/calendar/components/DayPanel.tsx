@@ -4,7 +4,7 @@ import { longDay, rangeText } from '../format'
 import { entryMeta, entryTitle } from '../items'
 import type { DayStatus } from '../off-days'
 import type { CalendarItem } from '../types'
-import { KindShape } from './KindShape'
+import { EntryMark } from './Entry'
 
 const STATUS: Record<DayStatus['state'], string> = {
   working: 'Working day',
@@ -21,6 +21,7 @@ export function DayPanel({
   items,
   status,
   canEdit,
+  canEditLeave,
   updatesHref,
   onClose,
   onAdd,
@@ -33,6 +34,8 @@ export function DayPanel({
   items: CalendarItem[]
   status: DayStatus
   canEdit: boolean
+  /** Leave is for admins to add, change and remove. */
+  canEditLeave: boolean
   /** Where this day's daily updates are read; null when there is nothing to read (a coming day, a day off). */
   updatesHref: string | null
   onClose: () => void
@@ -63,7 +66,9 @@ export function DayPanel({
         <ul className="mt-4 border-t border-[var(--cal-line)]">
           {items.map((item) => (
             <li key={item.key} className="flex items-start gap-2.5 border-b border-[var(--cal-line)] py-2.5">
-              <KindShape kind={item.kind} className="mt-[6px]" />
+              <span className="mt-[6px] flex">
+                <EntryMark item={item} size={8} />
+              </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="break-words text-[13px] font-medium text-[var(--text)]">{entryTitle(item)}</span>
                 <span className="text-xs text-[var(--mute)]">
@@ -71,7 +76,7 @@ export function DayPanel({
                 </span>
                 {item.note && <span className="break-words text-xs text-[var(--text)]">{item.note}</span>}
               </span>
-              {canEdit && item.eventId && (
+              {canEdit && item.eventId && (item.kind !== 'leave' || canEditLeave) && (
                 <span className="flex shrink-0">
                   <button
                     type="button"

@@ -87,6 +87,14 @@ describe('calendar', () => {
   })
 })
 
+describe('leave requests', () => {
+  it('are made by the whole team and answered by admins only', () => {
+    expect(rolesFor('leave', 'create')).toEqual(['admin', 'moderator', 'staff'])
+    expect(rolesFor('leave', 'manage')).toEqual(['admin'])
+    expect(can('pending', 'leave', 'read')).toBe(false)
+  })
+})
+
 describe('managing accounts', () => {
   it('lets admins give and manage every role', () => {
     expect(assignableRoles('admin')).toEqual(['admin', 'moderator', 'staff', 'pending'])

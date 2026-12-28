@@ -245,6 +245,10 @@ export function Topbar({ onMenu, role }: { onMenu: () => void; role: Role }) {
       return [...base, { label: 'Assessments', bold: true }]
     }
 
+    if (parts[0] === 'calendar' && parts[1] === 'leave') {
+      return [...base, { label: 'Calendar', href: '/calendar' }, { label: 'Leave requests', bold: true }]
+    }
+
     if (parts[0] === 'reports') {
       return [...base, { label: 'Reports', bold: true }]
     }

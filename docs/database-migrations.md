@@ -106,6 +106,15 @@ The older migration files include corrections made before the reported push. Do 
 
 The repository includes `supabase/config.toml`; `pnpm test:ci` uses only this local stack and never links or pushes the cloud project.
 
+## Leave requests
+
+`20270103120000_leave_requests.sql` lets everyone on the team ask for leave and only admins answer.
+
+- `leave_requests` holds the requests. Row security is on with the `require_mfa` policy, nobody signed in reads or writes it directly, and it has the audit and `updated_at` triggers.
+- `request_leave`, `cancel_leave_request` and `get_leave_requests` are for team members (their own requests; an admin reads all). `decide_leave_request` needs an admin with a confirmed sign-in code. Approving adds the leave entry to `calendar_events` in the same transaction.
+- Triggers on `calendar_events` refuse a leave entry added, changed or removed by anyone but an admin (**moderators could before**), and keep a request in step with its entry. A script with no signed-in person is not held to it. Existing leave entries are not changed.
+- Rollback notes are at the top of the file. Apply it in the SQL editor and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
+
 ## Before a remote push
 
 1. Confirm the CLI is linked to the intended staging Supabase project and inspect `pnpm exec supabase migration list --linked`.

@@ -3,6 +3,7 @@ import { requirePermission } from '@/lib/auth/current-profile'
 import { can } from '@/lib/auth/permissions'
 import { addDaysIso, indiaToday, isIsoDate } from '@/lib/dates'
 import { getCalendar, listLeavePeople } from '@/modules/calendar/service'
+import { getLeaveRequests } from '@/modules/leave/service'
 import { CalendarView, type CalendarViewMode } from '@/modules/calendar/components/CalendarView'
 
 export const dynamic = 'force-dynamic'
@@ -29,9 +30,12 @@ export default async function CalendarPage({
 
   // One whole year plus the days of the neighbouring weeks the first and last grids show: at most 380 of the 400
   // days get_calendar() allows. Moving between months and views then needs no further trip to the server.
-  const [data, people] = await Promise.all([
+  const canManageLeave = can(profile.role, 'leave', 'manage')
+  const [data, people, leave] = await Promise.all([
     getCalendar(addDaysIso(`${year}-01-01`, -7), addDaysIso(`${year}-12-31`, 7)),
     listLeavePeople(),
+    // Only for the count beside the link: the calendar opens without it.
+    canManageLeave ? getLeaveRequests().catch(() => []) : [],
   ])
 
   return (
@@ -46,6 +50,8 @@ export default async function CalendarPage({
       viewChosen={typeof params.view === 'string'}
       canEdit={can(profile.role, 'calendar', 'create')}
       isManager={can(profile.role, 'updates', 'manage')}
+      canManageLeave={canManageLeave}
+      leaveWaiting={leave.filter((request) => request.status === 'pending').length}
       people={people}
     />
   )

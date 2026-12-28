@@ -73,9 +73,9 @@ export function WeekView({
         return (
           <section
             key={day}
-            className={`flex min-w-0 border-b border-r border-[var(--cal-line)] lg:min-h-64 lg:flex-col ${
+            className={`flex min-w-0 border-b border-r border-[var(--cal-line)] lg:min-h-64 lg:flex-col ${day < today ? 'cal-past' : ''} ${
               selected
-                ? 'bg-[var(--cal-hover)] shadow-[inset_0_0_0_1px_var(--cal-select-line)]'
+                ? 'bg-[var(--cal-surface)] shadow-[inset_0_0_0_1px_var(--cal-select-line)]'
                 : off
                   ? 'bg-[var(--cal-surface)]'
                   : ''
@@ -96,7 +96,7 @@ export function WeekView({
               {WEEKDAY_SHORT[index]}
               <span
                 className={`grid h-[22px] min-w-[22px] place-items-center rounded px-1 ${
-                  isToday ? 'bg-[var(--g1)] font-semibold text-white' : 'text-[var(--text)]'
+                  isToday ? 'bg-[var(--g1)] font-semibold text-white' : day < today ? '' : 'text-[var(--text)]'
                 }`}
               >
                 {Number(day.slice(8))}

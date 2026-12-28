@@ -38,6 +38,9 @@ export const resources = [
   // moderators add, change and delete entries (save_calendar_event / delete_calendar_event require a manager).
   // Leave notes are hidden from staff by get_calendar, not by this matrix.
   'calendar',
+  // Leave requests. Everyone asks for their own; only admins approve, reject or comment (`manage`), and so only admins
+  // add or change leave on the calendar. The database enforces both (decide_leave_request, calendar_leave_admin_only).
+  'leave',
 ] as const
 
 export type Resource = (typeof resources)[number]
@@ -63,6 +66,7 @@ export const permissions: Record<Role, PermissionMap> = {
     catalog: ['read', 'create', 'update', 'delete'],
     updates: ['read', 'create', 'manage'],
     calendar: ['read', 'create', 'update', 'delete'],
+    leave: ['read', 'create'],
   },
   staff: {
     students: ['read', 'create', 'update'],
@@ -72,6 +76,7 @@ export const permissions: Record<Role, PermissionMap> = {
     reports: ['read', 'export'],
     updates: ['read', 'create'],
     calendar: ['read'],
+    leave: ['read', 'create'],
   },
   pending: {},
 }
