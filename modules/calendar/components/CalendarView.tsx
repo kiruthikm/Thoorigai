@@ -17,6 +17,7 @@ import { dayStatus, workingDaysBetween } from '../off-days'
 import type { CalendarData, CalendarItem, CalendarItemKind, CalendarKind, CalendarPerson } from '../types'
 import { AgendaList } from './AgendaList'
 import { CalendarSearch } from './CalendarSearch'
+import { GlideHighlight } from '@/components/shared/GlideHighlight'
 import { DayPanel } from './DayPanel'
 import { DayInspector } from './DayInspector'
 import { EventDialog } from './EventDialog'
@@ -41,6 +42,8 @@ const STEP_NAME: Record<CalendarViewMode, string> = { month: 'month', week: 'wee
 const PHONE = '(max-width: 639px)'
 /** Below this the day's details open over the calendar, as a drawer or (on a phone) a sheet. */
 const NARROW = '(max-width: 1279px)'
+/** The year needs more room to keep its four months across with the details beside it. */
+const NARROW_YEAR = '(max-width: 1439px)'
 
 function useMedia(query: string): boolean {
   return useSyncExternalStore(
@@ -118,7 +121,7 @@ export function CalendarView({
   // Which way the month or week just moved, so the new one slides in from that side. Null until someone moves.
   const [slide, setSlide] = useState<Slide | null>(null)
   const slides = useRef(0)
-  const narrow = useMedia(NARROW)
+  const narrow = useMedia(view === 'year' ? NARROW_YEAR : NARROW)
 
   useEffect(() => {
     pendingOpen = null
@@ -227,31 +230,30 @@ export function CalendarView({
   return (
     // As tall as the room there is, and taller when the calendar needs it: the page is the only thing that scrolls.
     <div className="cal-root flex w-full min-w-0 flex-[1_0_auto] flex-col gap-4 text-[var(--text)]">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-[var(--text-heading)]">Calendar</h1>
-        <Link
-          href="/calendar/leave"
-          aria-label={`Leave requests${waiting}`}
-          className="cal-control ml-auto whitespace-nowrap px-2.5"
-        >
-          <span>
-            Leave<span className="max-sm:hidden"> requests</span>
-            {waiting}
-          </span>
-        </Link>
-        {canEdit && (
-          <button
-            type="button"
-            className="cal-primary cursor-pointer whitespace-nowrap"
-            onClick={() => setForm(blankForm(date))}
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-extrabold tracking-tight text-[var(--text-heading)]">Calendar</h1>
+        <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
+          <Link
+            href="/calendar/leave"
+            className="btn-secondary min-h-11 whitespace-nowrap"
+            style={{ textDecoration: 'none' }}
           >
-            <Plus size={15} aria-hidden="true" /> New event
-          </button>
-        )}
+            Leave requests{waiting}
+          </Link>
+          {canEdit && (
+            <button
+              type="button"
+              className="btn-primary min-h-11 whitespace-nowrap"
+              onClick={() => setForm(blankForm(date))}
+            >
+              <Plus size={16} aria-hidden="true" /> New event
+            </button>
+          )}
+        </div>
       </header>
 
       {removeError && (
-        <p role="alert" className="rounded-md border px-3 py-2 text-[13px]">
+        <p role="alert" className="rounded-xl border px-3 py-2 text-[13px]">
           {removeError}
         </p>
       )}
@@ -259,27 +261,32 @@ export function CalendarView({
       {/* Escape closes the day from the grid or from its details. The drawer and the search deal with their own. */}
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <div
-        className="flex flex-1 items-stretch gap-5"
+        className="flex flex-1 items-stretch gap-4"
         onKeyDown={(event) => {
           if (event.key === 'Escape' && open && !narrow && !event.defaultPrevented) closeDay()
         }}
       >
-        <section aria-label="Calendar" className="flex min-w-0 flex-1 flex-col">
-          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-            <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
-              <h2
-                aria-live="polite"
-                className="mr-2 text-base sm:min-w-40 sm:text-lg font-semibold text-[var(--text-heading)]"
+        <section
+          aria-label="Calendar"
+          className={`cal-card flex min-w-0 flex-1 flex-col ${view === 'year' ? 'gap-3' : ''}`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-3 pt-3 sm:px-4">
+            {/* The buttons come first, so they stay put while the name beside them grows and shrinks. */}
+            <div className="flex min-w-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => moveTo(today)}
+                className="cal-control mr-1 cursor-pointer border border-[var(--cal-line)] px-3.5 font-semibold"
               >
-                {shown}
-              </h2>
+                Today
+              </button>
               <button
                 type="button"
                 className="cal-control cursor-pointer"
                 aria-label={`Previous ${STEP_NAME[view]}`}
                 onClick={() => go(-1)}
               >
-                <ChevronLeft size={16} aria-hidden="true" />
+                <ChevronLeft size={18} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -287,13 +294,16 @@ export function CalendarView({
                 aria-label={`Next ${STEP_NAME[view]}`}
                 onClick={() => go(1)}
               >
-                <ChevronRight size={16} aria-hidden="true" />
+                <ChevronRight size={18} aria-hidden="true" />
               </button>
-              <button type="button" onClick={() => moveTo(today)} className="cal-control cursor-pointer px-2.5">
-                Today
-              </button>
+              <h2
+                aria-live="polite"
+                className="ml-1.5 whitespace-nowrap text-base font-bold text-[var(--text-heading)] sm:text-lg"
+              >
+                {shown}
+              </h2>
               {daysLeft !== null && (
-                <span className="ml-2 hidden text-xs text-[var(--mute)] sm:inline">
+                <span className="ml-2 mt-0.5 hidden whitespace-nowrap text-xs text-[var(--mute)] sm:inline">
                   {plural(daysLeft, 'working day')} left
                 </span>
               )}
@@ -307,7 +317,12 @@ export function CalendarView({
                 buttonClassName="cal-control cursor-pointer"
                 onPick={(day) => openDay(day, true)}
               />
-              <div role="group" aria-label="Calendar view" className="flex items-center">
+              <div
+                role="group"
+                aria-label="Calendar view"
+                className="glide glide-solid flex items-center rounded-full border border-[var(--cal-line)] p-1"
+              >
+                <GlideHighlight />
                 {VIEWS.map((choice) => (
                   <button
                     key={choice.id}
@@ -317,9 +332,7 @@ export function CalendarView({
                       setView(choice.id)
                       setSlide(null)
                     }}
-                    className={`cal-control cursor-pointer !rounded-b-none px-2 sm:px-3 ${
-                      view === choice.id ? 'font-semibold shadow-[inset_0_-2px_0_var(--g1)]' : '!text-[var(--mute)]'
-                    }`}
+                    className="min-h-8 cursor-pointer rounded-full px-3 text-xs font-bold text-[var(--mute)] hover:text-[var(--text)] sm:px-4 pointer-coarse:min-h-11"
                   >
                     {choice.label}
                   </button>
@@ -329,7 +342,7 @@ export function CalendarView({
           </div>
 
           {view !== 'year' && (
-            <div role="group" aria-label="Show on calendar" className="-ml-2 my-2 flex flex-wrap items-center gap-x-1">
+            <div role="group" aria-label="Show on calendar" className="flex flex-wrap items-center gap-x-1 px-2 py-1.5">
               {KIND_ORDER.map((kind) => (
                 <button
                   key={kind}
@@ -371,27 +384,30 @@ export function CalendarView({
               slide={slide}
             />
           )}
-          {/* What the grid and the week are described by for a screen reader. */}
-          {(view === 'month' || view === 'week') && (
+          {/* What the days are described by for a screen reader. */}
+          {view !== 'agenda' && (
             <p id="calendar-keys" className="sr-only">
               Keyboard: arrow keys move by day or week, Home and End jump to the ends of the week, Page Up and Page Down
-              change {view}, and Shift with those changes {view === 'week' ? 'month' : 'year'}. Enter opens the day.
+              change {view === 'week' ? 'week' : 'month'}, and Shift with those changes{' '}
+              {view === 'week' ? 'month' : 'year'}. Enter opens the day.
             </p>
           )}
           {view === 'agenda' && (
             <AgendaList date={date} today={today} items={visible} onSelect={(day) => openDay(day)} />
           )}
           {view === 'year' && (
-            <div className="mt-3">
-              <YearGrid
-                year={Number(date.slice(0, 4))}
-                today={today}
-                selected={date}
-                rules={data.weeklyOff}
-                events={data.events}
-                onPickMonth={pickMonth}
-              />
-            </div>
+            <YearGrid
+              year={Number(date.slice(0, 4))}
+              today={today}
+              selected={date}
+              showSelection={open}
+              rules={data.weeklyOff}
+              events={data.events}
+              items={items}
+              onSelect={(day) => openDay(day)}
+              onMove={(next) => moveTo(next, true)}
+              onPickMonth={pickMonth}
+            />
           )}
         </section>
 

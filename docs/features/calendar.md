@@ -20,15 +20,15 @@ Month, Week, Agenda and Year share the same entries. The server loads one whole 
 - **Month**: a grid of days, every week the same height. A multi-day entry is one bar that keeps its row across the days. A row shows the entry's title ("Christmas", "Priya Raman on leave", "Gen-AI ends"); a half day starts with "Half day". A title too long for its row is cut, and hovering it shows everything; a course name is cut before "starts" or "ends", so what happens is always readable. Batches of one course that start or end on the same day are one row with a count ("Elite Course ends ×2"); the day's details list each. A batch that starts has a filled dot, one that ends a ring, and batches have no background, so holidays, closures and leave stand out. Days gone by are fainter. A day shows at most three rows and then "+n more"; select the day for the full list. Weekly offs, holidays and closures are lightly shaded. On a phone each day shows a few shapes; tap it for the names.
 - **Week**: the seven days Monday to Sunday, each with everything on it (a multi-day entry is on each day it covers). From 1024 pixels wide the days are columns; below that each day is a row. `?view=week&date=YYYY-MM-DD` opens a given week.
 - **Agenda**: what is ahead, grouped by date, with a heading for each later month. In the current month it starts today; in another month it starts on the 1st. It runs to the end of the loaded year. Phones open on the agenda unless the address names a view.
-- **Year**: twelve small months with the days off marked. This is the page to print or share as the yearly holiday list. Each month's name opens that month.
+- **Year**: twelve small months, four across on a desktop, with the days off marked and a dot on a day that has leave, an event or a batch starting or ending. Select any day to open its details without leaving the year; the months stay where they are. Hovering a day off shows its name, the arrow keys move between days as in the month, and each month's name opens that month. This is the page to print or share as the yearly holiday list.
 
 ## The page and the day details
 
 The header is the title and, for admins and moderators, **New event**. Under it one toolbar holds the period, previous and next, **Today**, the working days left (current month only, on screens wider than a phone), search and the view switcher.
 
-Selecting a day (a click, a tap or Enter) opens its details: the date, whether the team works, every entry, **Add event** and **Open daily updates**. From 1280 pixels wide they sit beside the calendar behind a dividing line; closing them (the button, or Escape) gives the calendar the full width. Below that they open over the calendar as a drawer, or a sheet from the bottom on a phone. An address with a `date` opens that day's details. Today is the filled accent square on the number; the selected day is the outlined cell.
+Selecting a day (a click, a tap or Enter) opens its details: the date, whether the team works, every entry, **Add event** and **Open daily updates**. From 1280 pixels wide (1440 in the year view) they sit in a card beside the calendar; closing them (the button, or Escape) gives the calendar the full width. Below that they open over the calendar as a drawer, or a sheet from the bottom on a phone. An address with a `date` opens that day's details. Today is the filled accent square on the number; the selected day is the outlined cell.
 
-In dark mode the calendar uses flat neutral surfaces set in one place, `modules/calendar/calendar.css`.
+The calendar uses the dashboard's own colours, buttons and cards. What it adds (the category colours and marks) is set in one place, `modules/calendar/calendar.css`.
 
 ### Searching
 

@@ -53,7 +53,7 @@ export function WeekView({
       role="group"
       aria-label={`Week of ${weekLabel(date)}`}
       aria-describedby="calendar-keys"
-      className="grid flex-1 grid-cols-1 border-l border-t border-[var(--cal-line)] lg:grid-cols-7"
+      className="grid flex-1 grid-cols-1 overflow-hidden rounded-b-[13px] border-t border-[var(--cal-line)] lg:grid-cols-7"
     >
       {weekDays(date).map((day, index) => {
         const status = statusOf(day)
@@ -73,7 +73,7 @@ export function WeekView({
         return (
           <section
             key={day}
-            className={`flex min-w-0 border-b border-r border-[var(--cal-line)] lg:min-h-64 lg:flex-col ${day < today ? 'cal-past' : ''} ${
+            className={`flex min-w-0 border-b border-[var(--cal-line)] last:border-0 lg:border-b-0 lg:border-r lg:min-h-64 lg:flex-col ${day < today ? 'cal-past' : ''} ${
               selected
                 ? 'bg-[var(--cal-surface)] shadow-[inset_0_0_0_1px_var(--cal-select-line)]'
                 : off
@@ -95,7 +95,7 @@ export function WeekView({
             >
               {WEEKDAY_SHORT[index]}
               <span
-                className={`grid h-[22px] min-w-[22px] place-items-center rounded px-1 ${
+                className={`grid h-[22px] min-w-[22px] place-items-center rounded-full px-1 ${
                   isToday ? 'bg-[var(--g1)] font-semibold text-white' : day < today ? '' : 'text-[var(--text)]'
                 }`}
               >

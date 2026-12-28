@@ -17,7 +17,7 @@ const STATUS: Record<LeaveStatus, string> = {
 }
 
 const FIELD =
-  'mt-1 min-h-9 w-full rounded-md border border-[var(--cal-line)] bg-[var(--cal-surface)] px-2.5 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--mute)]'
+  'mt-1 min-h-9 w-full rounded-xl border border-[var(--cal-line)] bg-[var(--input-bg)] px-2.5 py-1.5 text-[13px] text-[var(--text)] placeholder:text-[var(--mute)]'
 
 /** "12 Jan 2027" or "12 Jan – 14 Jan 2027". */
 function datesOf({ startDate, endDate }: Pick<LeaveRequest, 'startDate' | 'endDate'>): string {
@@ -61,11 +61,7 @@ function AskForm({ today, onDone, onCancel }: { today: string; onDone: () => voi
   }
 
   return (
-    <form
-      onSubmit={submit}
-      aria-label="Request leave"
-      className="grid max-w-xl gap-3 border-t border-[var(--cal-line)] pt-4 sm:grid-cols-2"
-    >
+    <form onSubmit={submit} aria-label="Request leave" className="cal-card grid gap-3 p-5 sm:grid-cols-2">
       <label htmlFor={`${ids}-from`} className="text-[13px] font-medium">
         First day
         <input
@@ -147,7 +143,7 @@ function Row({
   const answer = (decision: LeaveDecision) => run(send('PATCH', { id: request.id, decision, comment }))
 
   return (
-    <li className="border-b border-[var(--cal-line)] py-3">
+    <li className="border-t border-[var(--cal-line)] px-5 py-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5">
         <div className="text-[13px]">
           {canAnswer && <span className="font-medium">{request.personName} · </span>}
@@ -257,10 +253,10 @@ export function LeaveRequests({
 
   return (
     <div className="cal-root flex w-full min-w-0 max-w-4xl flex-col gap-5 text-[var(--text)]">
-      <header className="flex items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-[var(--text-heading)]">Leave requests</h1>
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-3xl font-extrabold tracking-tight text-[var(--text-heading)]">Leave requests</h1>
         {!asking && (
-          <button type="button" className="cal-primary cursor-pointer" onClick={() => setAsking(true)}>
+          <button type="button" className="btn-primary min-h-11" onClick={() => setAsking(true)}>
             Request leave
           </button>
         )}
@@ -277,14 +273,10 @@ export function LeaveRequests({
         />
       )}
 
-      {lists.length === 0 && (
-        <div className="border-t border-[var(--cal-line)] pt-4 text-[13px] text-[var(--mute)]">No leave requests.</div>
-      )}
+      {lists.length === 0 && <div className="cal-card p-5 text-[13px] text-[var(--mute)]">No leave requests.</div>}
       {lists.map((list) => (
-        <section key={list.title} aria-label={list.title}>
-          <h2 className="border-b border-[var(--cal-line)] pb-1.5 text-[15px] font-semibold text-[var(--text-heading)]">
-            {list.title}
-          </h2>
+        <section key={list.title} aria-label={list.title} className="cal-card">
+          <h2 className="px-5 py-3 text-[15px] font-bold text-[var(--text-heading)]">{list.title}</h2>
           <ul>
             {list.rows.map((request) => (
               <Row
