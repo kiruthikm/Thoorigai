@@ -15,7 +15,7 @@ function Drawer({ onClose, children }: { onClose: () => void; children: ReactNod
         role="dialog"
         aria-modal="true"
         aria-label="Selected day"
-        className="relative max-h-[85dvh] w-full overflow-y-auto border-t border-[var(--cal-line)] bg-[var(--cal-bg)] p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:max-h-none sm:w-80 sm:border-l sm:border-t-0"
+        className="relative max-h-[85dvh] w-full overflow-y-auto border-t max-sm:rounded-t-2xl border-[var(--cal-line)] bg-[var(--cal-bg)] p-4 pb-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:max-h-none sm:w-80 sm:border-l sm:border-t-0"
       >
         {children}
       </div>
@@ -24,8 +24,8 @@ function Drawer({ onClose, children }: { onClose: () => void; children: ReactNod
 }
 
 /**
- * Where the selected day's details sit: on a wide screen, flat beside the calendar behind one dividing line, growing
- * with the page; on a narrower one, over it as a drawer (a sheet from the bottom on a phone).
+ * Where the selected day's details sit: on a wide screen, in a card beside the calendar that stays in sight
+ * while the page scrolls; on a narrower one, over it as a drawer (a sheet from the bottom on a phone).
  */
 export function DayInspector({
   overlay,
@@ -38,7 +38,7 @@ export function DayInspector({
 }) {
   if (overlay) return <Drawer onClose={onClose}>{children}</Drawer>
   return (
-    <aside aria-label="Selected day" className="w-[19rem] shrink-0 border-l border-[var(--cal-line)] pl-5">
+    <aside aria-label="Selected day" className="cal-card sticky top-0 w-[19rem] shrink-0 self-start p-4">
       {children}
     </aside>
   )

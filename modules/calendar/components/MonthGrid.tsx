@@ -93,7 +93,7 @@ export function MonthGrid({
       role="grid"
       aria-label={monthLabel(date)}
       aria-describedby="calendar-keys"
-      className="flex flex-1 flex-col border-l border-t border-[var(--cal-line)]"
+      className="flex flex-1 flex-col overflow-hidden rounded-b-[13px] border-t border-[var(--cal-line)]"
     >
       <div role="row" className="grid grid-cols-7">
         {WEEKDAY_SHORT.map((short, index) => (
@@ -101,7 +101,7 @@ export function MonthGrid({
             key={short}
             role="columnheader"
             aria-label={WEEKDAY_FULL[index]}
-            className="border-b border-r border-[var(--cal-line)] px-2 py-1.5 text-left text-xs font-medium text-[var(--mute)]"
+            className="border-b border-r border-[var(--cal-line)] px-2 py-1.5 last:border-r-0 text-left text-xs font-medium text-[var(--mute)]"
           >
             <span aria-hidden="true">{short}</span>
           </div>
@@ -109,7 +109,7 @@ export function MonthGrid({
       </div>
       <div role="rowgroup" className="grid flex-1 auto-rows-[minmax(3.5rem,1fr)] sm:auto-rows-[minmax(7.25rem,1fr)]">
         {weeks.map((week) => (
-          <div key={week[0]} role="row" className="grid grid-cols-7">
+          <div key={week[0]} role="row" className="grid grid-cols-7 last:[&_button]:border-b-0">
             {week.map((day) => {
               const inMonth = day.startsWith(month)
               const status = statusOf(day)
@@ -129,7 +129,12 @@ export function MonthGrid({
                 .join(', ')
               const dayNumber = Number(day.slice(8))
               return (
-                <div key={day} role="gridcell" aria-selected={current} className="flex min-w-0">
+                <div
+                  key={day}
+                  role="gridcell"
+                  aria-selected={current}
+                  className="flex min-w-0 last:[&>button]:border-r-0"
+                >
                   <button
                     type="button"
                     data-date={day}
@@ -150,7 +155,7 @@ export function MonthGrid({
                     }`}
                   >
                     <span
-                      className={`mb-0.5 flex h-[22px] items-center self-start rounded px-1 text-xs font-medium ${
+                      className={`mb-0.5 flex h-[22px] items-center self-start rounded-full px-1 text-xs font-medium ${
                         isToday
                           ? 'min-w-[22px] justify-center bg-[var(--g1)] font-semibold text-white'
                           : inMonth

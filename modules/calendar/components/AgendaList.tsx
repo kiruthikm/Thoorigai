@@ -21,7 +21,9 @@ export function AgendaList({
   const days = agendaDays(date, today, items)
 
   if (days.length === 0) {
-    return <p className="border-t border-[var(--cal-line)] py-4 text-[13px] text-[var(--mute)]">No events scheduled.</p>
+    return (
+      <p className="border-t border-[var(--cal-line)] px-4 py-4 text-[13px] text-[var(--mute)]">No events scheduled.</p>
+    )
   }
 
   return (
@@ -29,11 +31,11 @@ export function AgendaList({
       {days.map(({ day, rows }, index) => (
         <Fragment key={day}>
           {index > 0 && days[index - 1].day.slice(0, 7) !== day.slice(0, 7) && (
-            <li className="border-b border-[var(--cal-line)] pb-1.5 pt-5 text-[13px] font-semibold text-[var(--text-heading)]">
+            <li className="border-b border-[var(--cal-line)] px-4 pb-1.5 pt-5 text-[13px] font-semibold text-[var(--text-heading)]">
               {monthLabel(day)}
             </li>
           )}
-          <li className="flex gap-3 border-b border-[var(--cal-line)] py-1.5">
+          <li className="flex gap-3 border-b border-[var(--cal-line)] px-4 py-1.5 last:border-b-0">
             <span
               className={`flex w-16 shrink-0 gap-1.5 py-1.5 text-[13px] ${
                 day === today ? 'font-semibold text-[var(--cal-accent-text)]' : 'text-[var(--mute)]'

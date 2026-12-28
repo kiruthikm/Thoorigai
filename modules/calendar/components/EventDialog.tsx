@@ -11,10 +11,10 @@ import type { CalendarItem, CalendarKind, CalendarPerson, WeeklyOffRule } from '
 import { KindShape } from './KindShape'
 
 const FIELD =
-  'mt-1.5 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 text-sm text-[var(--text)] focus:border-[var(--g1)] focus:outline-none focus:ring-2 focus:ring-[var(--g4)]'
+  'mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 text-sm text-[var(--text)] focus:border-[var(--g1)] focus:outline-none focus:ring-2 focus:ring-[var(--g4)]'
 const LABEL = 'text-[13px] font-semibold text-[var(--text-heading)]'
 const CHOICE =
-  'inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border px-3.5 text-[13px] font-semibold transition-colors'
+  'inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-[13px] font-semibold transition-colors'
 
 const FORM_KINDS = KIND_ORDER.filter((kind): kind is CalendarKind => kind !== 'batch')
 
@@ -219,7 +219,7 @@ export function EventDialog({
           </div>
 
           {dayOff && (
-            <div className="space-y-3 rounded-md border border-[var(--border)] bg-[var(--panel)] p-3.5">
+            <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--panel)] p-3.5">
               <label className="flex cursor-pointer items-center gap-2.5 text-[13.5px] font-semibold text-[var(--text-heading)]">
                 <input
                   type="checkbox"
@@ -246,7 +246,7 @@ export function EventDialog({
                         type="button"
                         aria-pressed={form.closesClasses === closes}
                         onClick={() => patch({ closesClasses: closes })}
-                        className={`flex cursor-pointer flex-col items-start rounded-md border px-3.5 py-2.5 text-left ${
+                        className={`flex cursor-pointer flex-col items-start rounded-xl border px-3.5 py-2.5 text-left ${
                           form.closesClasses === closes
                             ? 'border-2 border-[var(--g1)] bg-[var(--g4)]'
                             : 'border-[var(--border)] bg-[var(--card)]'
@@ -284,7 +284,7 @@ export function EventDialog({
           {warnings.length > 0 && (
             <section
               aria-label="Heads-up"
-              className="rounded-md border border-amber-200 bg-amber-50 p-3.5 text-amber-900"
+              className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-amber-900"
             >
               <h3 className="text-[13px] font-semibold">Heads-up</h3>
               <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[13px]">
@@ -297,7 +297,7 @@ export function EventDialog({
 
           <section
             aria-label="What this changes"
-            className="rounded-md border border-[var(--border)] bg-[var(--panel)] p-3.5"
+            className="rounded-xl border border-[var(--border)] bg-[var(--panel)] p-3.5"
           >
             <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-heading)]">
               What this changes
@@ -310,7 +310,7 @@ export function EventDialog({
           </section>
 
           {error && (
-            <p role="alert" className="rounded-md border px-3 py-2 text-sm font-semibold">
+            <p role="alert" className="rounded-xl border px-3 py-2 text-sm font-semibold">
               {error}
             </p>
           )}

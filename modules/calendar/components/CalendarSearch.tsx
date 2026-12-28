@@ -129,7 +129,7 @@ export function CalendarSearch({
           id={panelId}
           role="group"
           aria-label="Search the calendar"
-          className="absolute right-0 top-full z-30 mt-2 w-[24rem] max-w-[calc(100vw-2rem)] rounded-md border border-[var(--cal-line)] bg-[var(--cal-surface)] p-2 shadow-[var(--shadow-popover)]"
+          className="absolute right-0 top-full z-30 mt-2 w-[24rem] max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--cal-line)] bg-[var(--cal-bg)] p-2 shadow-[var(--shadow-popover)]"
         >
           <input
             ref={input}
@@ -149,7 +149,7 @@ export function CalendarSearch({
               setActive(0)
             }}
             onKeyDown={onKeyDown}
-            className="min-h-10 w-full rounded-md border border-[var(--cal-line)] bg-[var(--cal-bg)] px-3 text-[13px] text-[var(--text)] placeholder:text-[var(--mute)]"
+            className="min-h-10 w-full rounded-xl border border-[var(--cal-line)] bg-[var(--input-bg)] px-3 text-[13px] text-[var(--text)] placeholder:text-[var(--mute)]"
           />
           {hits.length > 0 && (
             <ul id={listId} role="listbox" aria-label="Matches" className="mt-2 flex flex-col gap-1">

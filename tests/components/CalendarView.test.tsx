@@ -241,7 +241,22 @@ describe('views and layers', () => {
     expect(within(agenda).getByText('Priya Raman on leave')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Year' }))
     expect(screen.getByRole('heading', { level: 2, name: '2027' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'January' })).toHaveTextContent('26 Jan: Republic Day')
+    const january = within(screen.getByRole('region', { name: 'January' }))
+    expect(january.getByRole('button', { name: /26 January.*public holiday, Republic Day/ })).toBeInTheDocument()
+  })
+
+  it('opens a day from the year, stays in the year, and moves between days with the keyboard', async () => {
+    const user = userEvent.setup()
+    setup()
+    await user.click(screen.getByRole('button', { name: 'Year' }))
+    await user.click(screen.getByRole('button', { name: /26 January.*public holiday/ }))
+    expect(screen.getByRole('heading', { level: 2, name: '2027' })).toBeInTheDocument()
+    expect(within(screen.getByRole('complementary', { name: 'Selected day' })).getByText('Republic Day')).toBeVisible()
+    expect(document.querySelectorAll('[data-date][tabindex="0"]')).toHaveLength(1)
+    await user.keyboard('{ArrowRight}')
+    expect(document.activeElement).toHaveAttribute('data-date', '2027-01-27')
+    await user.keyboard('{PageDown}')
+    expect(document.activeElement).toHaveAttribute('data-date', '2027-02-27')
   })
 
   it('hides a kind when its filter is turned off', async () => {

@@ -46,7 +46,7 @@ export function DayPanel({
   return (
     <section aria-labelledby="day-panel-title">
       <div className="flex items-start justify-between gap-2">
-        <h2 id="day-panel-title" className="pt-1 text-[15px] font-semibold text-[var(--text-heading)]">
+        <h2 id="day-panel-title" className="pt-1 text-[15px] font-bold text-[var(--text-heading)]">
           {longDay(date)}
         </h2>
         <button type="button" onClick={onClose} aria-label="Close day details" className="cal-control shrink-0">
