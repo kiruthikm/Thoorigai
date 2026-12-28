@@ -149,7 +149,7 @@ export function MyDayEditor({
       ) : (
         <form onSubmit={submit} className="space-y-4 px-4 pt-4 sm:px-5 sm:pt-5 [&_:is(button,textarea)]:scroll-mb-24">
           <QuickFill
-            key={day.date}
+            key={`fill-${day.date}`}
             date={day.date}
             done={form.done}
             history={history}
@@ -193,7 +193,7 @@ export function MyDayEditor({
             />
           </div>
 
-          <div key={day.date} className="border-t border-[var(--border)]">
+          <div key={`more-${day.date}`} className="border-t border-[var(--border)]">
             <Optional title="Plan for tomorrow" text={form.nextPlan}>
               <PlanChips plan={form.nextPlan} onChange={(nextPlan) => setForm((f) => ({ ...f, nextPlan }))} />
               <textarea

@@ -207,6 +207,21 @@ describe('keeping the form short', () => {
     expect(fill.queryByRole('button', { name: 'Learning' })).not.toBeInTheDocument()
   })
 
+  it('shows one set of choices however often the day is switched', async () => {
+    const user = userEvent.setup()
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<MyDayEditor today={day('2026-12-04', 'Today')} yesterday={day('2026-12-03', 'Yesterday')} />)
+    for (const name of ['Yesterday', 'Today', 'Yesterday', 'Today']) {
+      await user.click(screen.getByRole('button', { name }))
+      expect(screen.getAllByRole('group', { name: 'Quick fill' })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: 'Plan for tomorrow' })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: 'Blockers / help needed' })).toHaveLength(1)
+    }
+    // React reports two siblings with the same key here, which is what left old copies behind.
+    expect(errors).not.toHaveBeenCalled()
+    errors.mockRestore()
+  })
+
   it('opens the plan when it holds something, and says what is in it once closed', async () => {
     const user = userEvent.setup()
     render(
