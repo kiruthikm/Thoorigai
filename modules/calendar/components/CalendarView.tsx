@@ -1,26 +1,24 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import '../calendar.css'
 import { addDaysIso } from '@/lib/dates'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
-import { SlidingTabList, tabState } from '@/components/shared/SlidingTabList'
 import { sendCalendar } from '../client'
 import { blankForm, formFromItem, type EventForm } from '../form'
-import { monthLabel, weekLabel } from '../format'
-import { isoOf, itemsOn, monthStart, shiftMonth, weekDays, weekStart } from '../grid'
-import { buildItems, comingUp, glanceTiles } from '../items'
+import { monthLabel, plural, weekLabel } from '../format'
+import { daysInMonth, isoOf, itemsOn, monthStart, shiftMonth, weekStart } from '../grid'
+import { buildItems } from '../items'
 import { KIND_ORDER, KINDS } from '../kinds'
-import { dayStatus } from '../off-days'
+import { dayStatus, workingDaysBetween } from '../off-days'
 import type { CalendarData, CalendarItem, CalendarItemKind, CalendarKind, CalendarPerson } from '../types'
 import { AgendaList } from './AgendaList'
 import { CalendarSearch } from './CalendarSearch'
-import { ComingUp, DayPanel } from './DayPanel'
+import { DayPanel } from './DayPanel'
+import { DayInspector } from './DayInspector'
 import { EventDialog } from './EventDialog'
-import { GlanceTiles } from './GlanceTiles'
-import { KeyboardHints } from './KeyboardHints'
 import { KindShape } from './KindShape'
 import { MonthGrid } from './MonthGrid'
 import type { Slide } from './useSlide'
@@ -39,15 +37,28 @@ const VIEWS: readonly { id: CalendarViewMode; label: string }[] = [
 // What the arrows move by, which is what a screen reader should hear on them.
 const STEP_NAME: Record<CalendarViewMode, string> = { month: 'month', week: 'week', agenda: 'month', year: 'year' }
 
-const CARD = 'rounded-2xl border border-[var(--cal-line)] bg-[var(--cal-panel)] shadow-xs'
-const ICON_BUTTON =
-  'grid size-9 cursor-pointer place-items-center rounded-xl border border-[var(--cal-line)] bg-[var(--cal-card)] text-[var(--text)] hover:bg-[var(--cal-hover)]'
+const PHONE = '(max-width: 639px)'
+/** Below this the day's details open over the calendar, as a drawer or (on a phone) a sheet. */
+const NARROW = '(max-width: 1279px)'
+
+function useMedia(query: string): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const list = window.matchMedia?.(query)
+      list?.addEventListener('change', onChange)
+      return () => list?.removeEventListener('change', onChange)
+    },
+    () => window.matchMedia?.(query).matches ?? false,
+    () => false,
+  )
+}
 
 /**
- * Where the focus goes after the page loads the next year's data. Moving the keyboard across New Year loads another
- * year from the server; the grid is replaced, so the new page picks the focus up from here.
+ * Where the focus goes, and whether the day's details stay open, after the page loads the next year's data. Moving
+ * across New Year loads another year from the server; the page is replaced, so the new one picks these up from here.
  */
 let pendingFocus: string | null = null
+let pendingOpen: boolean | null = null
 
 /**
  * The team calendar. The server hands over one year of data, so moving between months and views is instant;
@@ -59,6 +70,8 @@ export function CalendarView({
   today,
   initialDate,
   initialView,
+  initialOpen = false,
+  viewChosen = true,
   canEdit,
   isManager,
   people,
@@ -69,6 +82,10 @@ export function CalendarView({
   today: string
   initialDate: string
   initialView: CalendarViewMode
+  /** The address names a day, so its details start open. */
+  initialOpen?: boolean
+  /** The address names a view. When it does not, a phone starts on the agenda. */
+  viewChosen?: boolean
   /** Admins and moderators add, change and delete entries. */
   canEdit: boolean
   /** Admins and moderators read everyone's daily updates. */
@@ -78,6 +95,7 @@ export function CalendarView({
   const router = useRouter()
   const [date, setDate] = useState(initialDate)
   const [view, setView] = useState<CalendarViewMode>(initialView)
+  const [open, setOpen] = useState(() => pendingOpen ?? initialOpen)
   const [layers, setLayers] = useState<Record<CalendarItemKind, boolean>>({
     holiday: true,
     closed: true,
@@ -92,11 +110,15 @@ export function CalendarView({
   // Which way the month or week just moved, so the new one slides in from that side. Null until someone moves.
   const [slide, setSlide] = useState<Slide | null>(null)
   const slides = useRef(0)
+  const narrow = useMedia(NARROW)
+
+  useEffect(() => {
+    pendingOpen = null
+    if (!viewChosen && window.matchMedia?.(PHONE).matches) setView('agenda')
+  }, [viewChosen])
 
   const items = useMemo(() => buildItems(data), [data])
   const visible = useMemo(() => items.filter((item) => layers[item.kind]), [items, layers])
-  const tiles = useMemo(() => glanceTiles(data, items, today), [data, items, today])
-  const coming = useMemo(() => comingUp(items, today), [items, today])
   const statusOf = (day: string) => dayStatus(day, data.weeklyOff, data.events)
 
   // Hand the focus to the day the keyboard moved to, once it has been drawn.
@@ -112,6 +134,7 @@ export function CalendarView({
     if (next < '2020-01-01' || next > '2100-12-31') return
     if (Number(next.slice(0, 4)) !== year) {
       pendingFocus = focus ? next : null
+      pendingOpen = open
       router.push(`/calendar?date=${next}&view=${view}`, { scroll: false })
       return
     }
@@ -123,6 +146,17 @@ export function CalendarView({
       setSlide(before === after ? null : { dir: after > before ? 'next' : 'prev', id: (slides.current += 1) })
     }
     setDate(next)
+  }
+
+  const openDay = (day: string, focus = false) => {
+    setOpen(true)
+    moveTo(day, focus)
+  }
+
+  const closeDay = () => {
+    setOpen(false)
+    // The drawer hands the focus back itself; beside the calendar it goes to the day that was open.
+    if (!narrow) focusRequest.current = date
   }
 
   const go = (step: number) => {
@@ -142,30 +176,32 @@ export function CalendarView({
   const toggleLayer = (kind: CalendarItemKind) => setLayers((current) => ({ ...current, [kind]: !current[kind] }))
 
   const status = statusOf(date)
-  const dayItems = itemsOn(date, items)
-  const updatesHref =
-    status.state === 'working' || status.state === 'half-day'
-      ? isManager
-        ? date <= today
-          ? `/daily-updates?view=team&date=${date}`
-          : null
-        : date === today
-          ? '/daily-updates'
-          : null
-      : null
+  const worked = status.state === 'working' || status.state === 'half-day'
+  const updatesHref = !worked
+    ? null
+    : isManager
+      ? date <= today
+        ? `/daily-updates?view=team&date=${date}`
+        : null
+      : date === today
+        ? '/daily-updates'
+        : null
 
   const shown = view === 'year' ? date.slice(0, 4) : view === 'week' ? weekLabel(date) : monthLabel(date)
-  const monthKey = date.slice(0, 7)
-  const week = weekDays(date)
-  // The count on a layer button is for what is on screen: the month, or the week on the week view.
-  const countOf = (kind: CalendarItemKind) =>
-    items.filter((item) =>
-      item.kind !== kind
-        ? false
-        : view === 'week'
-          ? item.start <= week[6] && item.end >= week[0]
-          : item.start.slice(0, 7) <= monthKey && item.end.slice(0, 7) >= monthKey,
-    ).length
+  // Said only about the month we are in: how much of it is still to be worked.
+  const daysLeft =
+    view !== 'year' && view !== 'week' && date.slice(0, 7) === today.slice(0, 7)
+      ? workingDaysBetween(
+          today,
+          isoOf(
+            Number(today.slice(0, 4)),
+            Number(today.slice(5, 7)),
+            daysInMonth(Number(today.slice(0, 4)), Number(today.slice(5, 7))),
+          ),
+          data.weeklyOff,
+          data.events,
+        )
+      : null
 
   const confirmRemove = async () => {
     if (!removing?.eventId) return
@@ -180,177 +216,150 @@ export function CalendarView({
   }
 
   return (
-    // On a wide screen (1280 and up) the page is exactly as tall as the area under the top bar, so the month, the
-    // tiles and the side panel are all in view with no scrolling. On narrower or very short screens it scrolls as usual.
-    <div className="cal-root flex w-full min-w-0 max-w-[1400px] flex-col gap-4 pb-10 xl:h-full xl:min-h-[34rem] xl:gap-3 xl:pb-0">
-      <header className="grid shrink-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 2xl:grid-cols-[minmax(12rem,15rem)_minmax(0,1fr)_auto] 2xl:gap-x-6">
-        <div className="min-w-0">
-          <h1 className="text-3xl font-extrabold tracking-tight text-[var(--text-heading)]">Calendar</h1>
-          <p className="mt-1 text-balance text-sm text-[var(--mute)]">
-            Public holidays, closures, leave and events for the whole team.
-          </p>
-        </div>
+    // As tall as the room there is, and taller when the calendar needs it: the page is the only thing that scrolls.
+    <div className="cal-root flex w-full min-w-0 flex-[1_0_auto] flex-col gap-4 text-[var(--text)]">
+      <header className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold text-[var(--text-heading)]">Calendar</h1>
         {canEdit && (
-          <button type="button" className="btn-primary min-h-11 2xl:order-3" onClick={() => setForm(blankForm(date))}>
-            <Plus size={16} aria-hidden="true" /> Add to calendar
+          <button type="button" className="cal-primary cursor-pointer" onClick={() => setForm(blankForm(date))}>
+            <Plus size={15} aria-hidden="true" /> New event
           </button>
         )}
-        {/* Under the title on most screens; between the title and the button where there is room. */}
-        <GlanceTiles tiles={tiles} today={today} className="order-last col-span-full 2xl:order-none 2xl:col-span-1" />
       </header>
 
       {removeError && (
-        <p role="alert" className="shrink-0 rounded-xl border px-3 py-2 text-sm font-semibold">
+        <p role="alert" className="rounded-md border px-3 py-2 text-[13px]">
           {removeError}
         </p>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px] xl:min-h-0 xl:flex-1 xl:grid-cols-[minmax(0,1fr)_320px] xl:grid-rows-[minmax(0,1fr)] xl:items-stretch">
-        <section aria-label="Calendar" className={`${CARD} flex min-h-0 min-w-0 flex-col overflow-hidden`}>
-          <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 p-3.5 sm:p-4 xl:py-3">
-            <div className="flex items-center gap-1.5">
+      {/* Escape closes the day from the grid or from its details. The drawer and the search deal with their own. */}
+      {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
+      <div
+        className="flex flex-1 items-stretch gap-5"
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && open && !narrow && !event.defaultPrevented) closeDay()
+        }}
+      >
+        <section aria-label="Calendar" className="flex min-w-0 flex-1 flex-col">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
+              <h2
+                aria-live="polite"
+                className="mr-2 text-base sm:min-w-40 sm:text-lg font-semibold text-[var(--text-heading)]"
+              >
+                {shown}
+              </h2>
               <button
                 type="button"
-                className={ICON_BUTTON}
+                className="cal-control cursor-pointer"
                 aria-label={`Previous ${STEP_NAME[view]}`}
                 onClick={() => go(-1)}
               >
                 <ChevronLeft size={16} aria-hidden="true" />
               </button>
-              <h2 aria-live="polite" className="min-w-36 text-center text-lg font-extrabold text-[var(--text-heading)]">
-                {shown}
-              </h2>
               <button
                 type="button"
-                className={ICON_BUTTON}
+                className="cal-control cursor-pointer"
                 aria-label={`Next ${STEP_NAME[view]}`}
                 onClick={() => go(1)}
               >
                 <ChevronRight size={16} aria-hidden="true" />
               </button>
-              <button
-                type="button"
-                onClick={() => moveTo(today)}
-                className="ml-1 min-h-9 cursor-pointer rounded-xl border border-[var(--cal-line)] bg-[var(--cal-card)] px-3.5 text-[13px] font-bold text-[var(--text)] hover:bg-[var(--cal-hover)]"
-              >
+              <button type="button" onClick={() => moveTo(today)} className="cal-control cursor-pointer px-2.5">
                 Today
               </button>
+              {daysLeft !== null && (
+                <span className="ml-2 hidden text-xs text-[var(--mute)] sm:inline">
+                  {plural(daysLeft, 'working day')} left
+                </span>
+              )}
             </div>
-            <div className="ml-auto flex items-center gap-2">
-              {/* Every entry, even a kind whose layer is off: a search is for finding what is not in front of you. */}
+            <div className="flex w-full items-center justify-between gap-2 sm:ml-auto sm:w-auto">
+              {/* Every entry, even a filtered-out kind: a search is for finding what is not in front of you. */}
               <CalendarSearch
                 items={items}
                 today={today}
                 year={year}
-                buttonClassName={ICON_BUTTON}
-                onPick={(day) => moveTo(day, true)}
+                buttonClassName="cal-control cursor-pointer"
+                onPick={(day) => openDay(day, true)}
               />
-              <SlidingTabList
-                value={view}
-                role="group"
-                aria-label="Calendar view"
-                className="flex items-center rounded-full bg-[var(--cal-canvas)] p-1"
-              >
-                {(pill) => (
-                  <>
-                    {VIEWS.map((choice) => (
-                      <button
-                        key={choice.id}
-                        type="button"
-                        aria-pressed={view === choice.id}
-                        onClick={() => {
-                          setView(choice.id)
-                          setSlide(null)
-                        }}
-                        className={`inline-flex min-h-9 cursor-pointer items-center rounded-full px-3 text-[13px] font-bold sm:px-4 ${tabState(view === choice.id, pill).className}`}
-                        style={tabState(view === choice.id, pill).style}
-                      >
-                        {choice.label}
-                      </button>
-                    ))}
-                  </>
-                )}
-              </SlidingTabList>
-              {/* The keys only matter on the month and the week, and only where there is a keyboard. */}
-              {(view === 'month' || view === 'week') && (
-                <div className="hidden sm:block">
-                  <KeyboardHints view={view} buttonClassName={ICON_BUTTON} />
-                </div>
-              )}
+              <div role="group" aria-label="Calendar view" className="flex items-center">
+                {VIEWS.map((choice) => (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    aria-pressed={view === choice.id}
+                    onClick={() => {
+                      setView(choice.id)
+                      setSlide(null)
+                    }}
+                    className={`cal-control cursor-pointer !rounded-b-none px-2 sm:px-3 ${
+                      view === choice.id ? 'font-semibold shadow-[inset_0_-2px_0_var(--g1)]' : '!text-[var(--mute)]'
+                    }`}
+                  >
+                    {choice.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
           {view !== 'year' && (
-            <div
-              role="group"
-              aria-label="Show on calendar"
-              className="flex shrink-0 flex-wrap gap-2 px-3.5 pb-3.5 sm:px-4 xl:pb-3"
-            >
-              {KIND_ORDER.map((kind) => {
-                const style = KINDS[kind]
-                const on = layers[kind]
-                return (
-                  <button
-                    key={kind}
-                    type="button"
-                    aria-pressed={on}
-                    onClick={() => toggleLayer(kind)}
-                    className={`inline-flex min-h-8 cursor-pointer items-center gap-1.5 rounded-full border px-3 text-xs font-bold ${
-                      on
-                        ? `${style.chip} ${style.ring}`
-                        : 'border-[var(--cal-line)] bg-[var(--cal-card)] text-[var(--mute)]'
-                    }`}
-                  >
-                    <KindShape kind={kind} dotClass={on ? undefined : 'bg-slate-400'} />
-                    {style.label} <span className="font-semibold opacity-80">{countOf(kind)}</span>
-                  </button>
-                )
-              })}
+            <div role="group" aria-label="Show on calendar" className="my-2 flex flex-wrap items-center gap-x-1">
+              {KIND_ORDER.map((kind) => (
+                <button
+                  key={kind}
+                  type="button"
+                  aria-pressed={layers[kind]}
+                  onClick={() => toggleLayer(kind)}
+                  className={`cal-control cursor-pointer gap-1.5 px-2 !text-xs ${
+                    layers[kind] ? '' : '!text-[var(--mute)] line-through [&>span]:opacity-35'
+                  }`}
+                >
+                  <KindShape kind={kind} />
+                  {KINDS[kind].label}
+                </button>
+              ))}
             </div>
           )}
 
           {view === 'month' && (
-            <>
-              <MonthGrid
-                date={date}
-                today={today}
-                items={visible}
-                statusOf={statusOf}
-                onSelect={(day) => moveTo(day)}
-                onMove={(next) => moveTo(next, true)}
-                slide={slide}
-              />
-              {/* What the grid is described by for a screen reader. People who see it open the shortcuts button above. */}
-              <p id="calendar-keys" className="sr-only">
-                Keyboard: arrow keys move by day or week, Home and End jump to the ends of the week, Page Up and Page
-                Down change month, and Shift with those changes year.
-              </p>
-            </>
+            <MonthGrid
+              date={date}
+              today={today}
+              items={visible}
+              showSelection={open}
+              statusOf={statusOf}
+              onSelect={(day) => openDay(day)}
+              onMove={(next) => moveTo(next, true)}
+              slide={slide}
+            />
           )}
           {view === 'week' && (
-            <>
-              <WeekView
-                date={date}
-                today={today}
-                items={visible}
-                statusOf={statusOf}
-                onSelect={(day) => moveTo(day)}
-                onMove={(next) => moveTo(next, true)}
-                slide={slide}
-              />
-              <p id="calendar-keys" className="sr-only">
-                Keyboard: arrow keys move by day or week, Home and End jump to the ends of the week, Page Up and Page
-                Down change week, and Shift with those changes month.
-              </p>
-            </>
+            <WeekView
+              date={date}
+              today={today}
+              items={visible}
+              showSelection={open}
+              statusOf={statusOf}
+              onSelect={(day) => openDay(day)}
+              onMove={(next) => moveTo(next, true)}
+              slide={slide}
+            />
+          )}
+          {/* What the grid and the week are described by for a screen reader. */}
+          {(view === 'month' || view === 'week') && (
+            <p id="calendar-keys" className="sr-only">
+              Keyboard: arrow keys move by day or week, Home and End jump to the ends of the week, Page Up and Page Down
+              change {view}, and Shift with those changes {view === 'week' ? 'month' : 'year'}. Enter opens the day.
+            </p>
           )}
           {view === 'agenda' && (
-            <div className="min-h-0 flex-1 overflow-y-auto">
-              <AgendaList date={date} today={today} items={visible} onSelect={(day) => moveTo(day)} />
-            </div>
+            <AgendaList date={date} today={today} items={visible} onSelect={(day) => openDay(day)} />
           )}
           {view === 'year' && (
-            <div className="min-h-0 flex-1 overflow-y-auto">
+            <div className="mt-3">
               <YearGrid
                 year={Number(date.slice(0, 4))}
                 today={today}
@@ -363,21 +372,22 @@ export function CalendarView({
           )}
         </section>
 
-        {/* If a day has a lot on it, this column scrolls on its own; the page never does. */}
-        <aside aria-label="Selected day" className="flex min-w-0 flex-col gap-3 xl:min-h-0 xl:overflow-y-auto">
-          <DayPanel
-            date={date}
-            today={today}
-            items={dayItems}
-            status={status}
-            canEdit={canEdit}
-            updatesHref={updatesHref}
-            onAdd={() => setForm(blankForm(date))}
-            onEdit={(item) => setForm(formFromItem(item as CalendarItem & { kind: CalendarKind }))}
-            onDelete={(item) => setRemoving(item)}
-          />
-          <ComingUp entries={coming} today={today} />
-        </aside>
+        {open && (
+          <DayInspector overlay={narrow} onClose={closeDay}>
+            <DayPanel
+              date={date}
+              today={today}
+              items={itemsOn(date, items)}
+              status={status}
+              canEdit={canEdit}
+              updatesHref={updatesHref}
+              onClose={closeDay}
+              onAdd={() => setForm(blankForm(date))}
+              onEdit={(item) => setForm(formFromItem(item as CalendarItem & { kind: CalendarKind }))}
+              onDelete={(item) => setRemoving(item)}
+            />
+          </DayInspector>
+        )}
       </div>
 
       {form && (

@@ -1,11 +1,12 @@
+import { Fragment } from 'react'
 import { agendaDays } from '../grid'
-import { longDay, rangeText, WEEKDAY_SHORT } from '../format'
+import { longDay, monthLabel, rangeText, WEEKDAY_SHORT } from '../format'
 import { isoWeekday } from '../off-days'
-import { KINDS } from '../kinds'
+import { entryMeta, entryTitle } from '../items'
 import type { CalendarItem } from '../types'
 import { KindShape } from './KindShape'
 
-/** The month as a list of the days that have something on them. The same content as the grid, in reading order. */
+/** What is ahead, day by day: holidays, closures, leave, events and batches starting and ending. */
 export function AgendaList({
   date,
   today,
@@ -17,51 +18,52 @@ export function AgendaList({
   items: CalendarItem[]
   onSelect: (date: string) => void
 }) {
-  const days = agendaDays(date, items)
+  const days = agendaDays(date, today, items)
 
   if (days.length === 0) {
-    return (
-      <p className="border-t border-[var(--cal-line)] px-4 py-12 text-center text-sm text-[var(--mute)]">
-        Nothing on the calendar this month.
-      </p>
-    )
+    return <p className="border-t border-[var(--cal-line)] py-4 text-[13px] text-[var(--mute)]">No events scheduled.</p>
   }
 
   return (
     <ol className="border-t border-[var(--cal-line)]">
-      {days.map(({ day, rows }) => (
-        <li key={day} className="flex gap-4 border-b border-[var(--cal-line)] px-4 py-3 last:border-b-0">
-          <button
-            type="button"
-            onClick={() => onSelect(day)}
-            aria-label={`Show ${longDay(day)}`}
-            className="w-14 shrink-0 cursor-pointer text-center"
-          >
-            <span className="block text-xs font-bold uppercase text-[var(--mute)]">
-              {WEEKDAY_SHORT[isoWeekday(day) - 1]}
-            </span>
+      {days.map(({ day, rows }, index) => (
+        <Fragment key={day}>
+          {index > 0 && days[index - 1].day.slice(0, 7) !== day.slice(0, 7) && (
+            <li className="border-b border-[var(--cal-line)] pb-1.5 pt-5 text-[13px] font-semibold text-[var(--text-heading)]">
+              {monthLabel(day)}
+            </li>
+          )}
+          <li className="flex gap-3 border-b border-[var(--cal-line)] py-1.5">
             <span
-              className={`block text-[22px] font-extrabold ${day === today ? 'text-[var(--g1)]' : 'text-[var(--text-heading)]'}`}
+              className={`flex w-16 shrink-0 gap-1.5 py-1.5 text-[13px] ${
+                day === today ? 'font-semibold text-[var(--cal-accent-text)]' : 'text-[var(--mute)]'
+              }`}
             >
-              {Number(day.slice(8))}
+              <span aria-hidden="true">{WEEKDAY_SHORT[isoWeekday(day) - 1]}</span>
+              <span aria-hidden="true">{Number(day.slice(8))}</span>
+              <span className="sr-only">{longDay(day)}</span>
             </span>
-          </button>
-          <ul className="flex min-w-0 flex-1 flex-col gap-1.5">
-            {rows.map((item) => (
-              <li
-                key={item.key}
-                className={`flex min-w-0 items-center gap-2.5 rounded-xl border px-3 py-2 ${KINDS[item.kind].chip}`}
-              >
-                <KindShape kind={item.kind} />
-                <span className="truncate text-[13.5px] font-bold">{item.title}</span>
-                <span className="truncate text-[12.5px] font-medium">
-                  {item.detail}
-                  {rangeText(item) ? ` · ${rangeText(item)}` : ''}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </li>
+            <ul className="min-w-0 flex-1">
+              {rows.map((item) => (
+                <li key={item.key}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(day)}
+                    className="flex min-h-8 w-full min-w-0 cursor-pointer items-baseline gap-2.5 rounded px-2 py-1.5 text-left hover:bg-[var(--cal-hover)]"
+                  >
+                    <KindShape kind={item.kind} />
+                    <span className="flex min-w-0 flex-wrap items-baseline gap-x-2.5">
+                      <span className="break-words text-[13px] font-medium text-[var(--text)]">{entryTitle(item)}</span>
+                      <span className="text-xs text-[var(--mute)]">
+                        {[entryMeta(item), rangeText(item)].filter(Boolean).join(' · ')}
+                      </span>
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </li>
+        </Fragment>
       ))}
     </ol>
   )

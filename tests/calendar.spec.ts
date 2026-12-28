@@ -10,7 +10,7 @@ test('an admin adds a holiday, finds it on the calendar and removes it', async (
     await admin.goto('/calendar?view=agenda&date=2031-03-12')
     await expect(admin.getByRole('heading', { name: 'Calendar', exact: true })).toBeVisible()
 
-    await admin.getByRole('button', { name: 'Add to calendar' }).first().click()
+    await admin.getByRole('button', { name: 'New event' }).click()
     const dialog = admin.getByRole('dialog', { name: 'Add to calendar' })
     await dialog.getByLabel('Name').fill(title)
     await dialog.getByLabel('From').fill('2031-03-12')
@@ -31,8 +31,8 @@ test('staff read the calendar but cannot change it', async ({ page }) => {
   await page.goto('/calendar')
   await expect(page.getByRole('heading', { name: 'Calendar', exact: true })).toBeVisible()
   await expect(page.getByRole('grid')).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Add to calendar' })).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Add to this day' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'New event' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Add event' })).toHaveCount(0)
 
   const res = await page.request.post('/api/calendar', {
     data: { kind: 'event', title: 'Staff should not add this', startDate: '2031-03-13' },
@@ -57,20 +57,23 @@ test('the keyboard moves through the days and the heading follows the month', as
   await expect(page.getByRole('heading', { level: 2, name: 'May 2030' })).toBeVisible()
 })
 
-test('the whole calendar fits one desktop screen, with nothing to scroll', async ({ page }) => {
+test('a five-week month fits a desktop screen, and the page is the only thing that scrolls', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto('/calendar')
-  const grid = page.getByRole('grid')
-  await expect(grid).toBeVisible()
+  await page.goto('/calendar?date=2031-05-14')
+  await expect(page.getByRole('grid')).toBeVisible()
 
-  // The page is as tall as the window: the area that would scroll has no more to show than it holds,
-  // and the last week of the month ends inside the window.
   await expect
     .poll(() => page.locator('#main-content').evaluate((main) => main.scrollHeight - main.clientHeight))
     .toBeLessThanOrEqual(1)
-  const box = await grid.boundingBox()
-  expect(box).not.toBeNull()
-  expect(box!.y + box!.height).toBeLessThanOrEqual(900)
+
+  // Nothing inside the calendar has a scrollbar of its own.
+  const scrollers = await page
+    .locator('.cal-root')
+    .evaluate(
+      (root) =>
+        [...root.querySelectorAll('*')].filter((el) => /auto|scroll/.test(getComputedStyle(el).overflowY)).length,
+    )
+  expect(scrollers).toBe(0)
 })
 
 test('the week view moves a week at a time and the keyboard follows', async ({ page }) => {

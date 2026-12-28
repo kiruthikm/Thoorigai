@@ -8,7 +8,6 @@ const nav = vi.hoisted(() => ({ push: vi.fn(), refresh: vi.fn() }))
 vi.mock('next/navigation', () => ({ useRouter: () => nav }))
 
 import { CalendarView } from '@/modules/calendar/components/CalendarView'
-import { lanesThatFit } from '@/modules/calendar/components/MonthGrid'
 import type { CalendarData, CalendarEvent } from '@/modules/calendar/types'
 
 const event = (over: Partial<CalendarEvent> & { id: string }): CalendarEvent => ({
@@ -62,6 +61,7 @@ function setup(over: Partial<React.ComponentProps<typeof CalendarView>> = {}) {
       today="2027-01-10"
       initialDate="2027-01-13"
       initialView="month"
+      initialOpen
       canEdit
       isManager
       people={people}
@@ -74,25 +74,6 @@ beforeEach(() => vi.clearAllMocks())
 afterEach(cleanup)
 
 const day = (iso: string) => document.querySelector<HTMLElement>(`[data-date="${iso}"]`)!
-
-describe('fitting the month on one screen', () => {
-  it('shows as many rows of bars as the height of a day allows, between one and four', () => {
-    expect(lanesThatFit(138)).toBe(3) // a day on a 1080p screen
-    expect(lanesThatFit(158)).toBe(4)
-    expect(lanesThatFit(157)).toBe(3)
-    expect(lanesThatFit(100)).toBe(1)
-    expect(lanesThatFit(40)).toBe(1) // never none: the day still shows something
-    expect(lanesThatFit(600)).toBe(4)
-  })
-
-  it('points the grid at the keyboard help, which is in the page even when there is no room to show it', () => {
-    setup()
-    const help = document.getElementById('calendar-keys')
-    expect(help).not.toBeNull()
-    expect(screen.getByRole('grid')).toHaveAttribute('aria-describedby', 'calendar-keys')
-    expect(help).toHaveTextContent('arrow keys move by day or week')
-  })
-})
 
 describe('the month grid', () => {
   it('has one tab stop, on the selected day, and names each day with what is on it', () => {
@@ -165,7 +146,7 @@ describe('the month grid', () => {
     setup()
     await user.click(day('2027-01-26'))
     const panel = screen.getByRole('region', { name: /Tuesday, 26 January/ })
-    expect(within(panel).getByText('Holiday · Republic Day')).toBeInTheDocument()
+    expect(within(panel).getByText('Republic Day')).toBeInTheDocument()
     expect(within(panel).getByText('Public holiday · classes closed')).toBeInTheDocument()
   })
 
@@ -175,6 +156,7 @@ describe('the month grid', () => {
     await user.click(day('2027-01-27'))
     const panel = screen.getByRole('region', { name: /Wednesday, 27 January/ })
     expect(within(panel).getByText('Half day · Closes at 1 pm')).toBeInTheDocument()
+    expect(within(panel).getByText('Half day')).toBeInTheDocument()
   })
 })
 
@@ -182,7 +164,7 @@ describe('what each person sees', () => {
   it('lets admins and moderators add, edit and delete', async () => {
     const user = userEvent.setup()
     setup()
-    expect(screen.getByRole('button', { name: 'Add to calendar' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'New event' })).toBeInTheDocument()
     await user.click(day('2027-01-26'))
     expect(screen.getByRole('button', { name: 'Edit Republic Day' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Delete Republic Day' })).toBeInTheDocument()
@@ -191,9 +173,9 @@ describe('what each person sees', () => {
   it('gives staff the calendar to read with nothing to change', async () => {
     const user = userEvent.setup()
     setup({ canEdit: false, isManager: false })
-    expect(screen.queryByRole('button', { name: 'Add to calendar' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'New event' })).not.toBeInTheDocument()
     await user.click(day('2027-01-26'))
-    expect(screen.queryByRole('button', { name: 'Add to this day' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Add event' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Edit / })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /^Delete / })).not.toBeInTheDocument()
   })
@@ -219,16 +201,16 @@ describe('what each person sees', () => {
   it('links managers to the day in Daily updates, and staff only to today', async () => {
     const user = userEvent.setup()
     const { unmount } = setup({ initialDate: '2027-01-08' })
-    expect(screen.getByRole('link', { name: /Open 8 Jan in Daily updates/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Open daily updates' })).toHaveAttribute(
       'href',
       '/daily-updates?view=team&date=2027-01-08',
     )
     unmount()
 
     setup({ isManager: false, canEdit: false, initialDate: '2027-01-08' })
-    expect(screen.queryByRole('link', { name: /in Daily updates/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Open daily updates' })).not.toBeInTheDocument()
     await user.click(day('2027-01-09'))
-    expect(screen.queryByRole('link', { name: /in Daily updates/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Open daily updates' })).not.toBeInTheDocument()
   })
 })
 
@@ -240,17 +222,16 @@ describe('views and layers', () => {
     // The agenda is the one ordered list on the page; it lists the days that have something on them.
     const agenda = document.querySelector('ol')!
     expect(within(agenda).getByText('Republic Day')).toBeInTheDocument()
-    expect(within(agenda).getByText('Python starts')).toBeInTheDocument()
+    expect(within(agenda).getByText('Priya Raman on leave')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Year' }))
     expect(screen.getByRole('heading', { level: 2, name: '2027' })).toBeInTheDocument()
-    // The half-day closing at 1 pm counts as a closure; the leave and the batch do not.
-    expect(screen.getByText(/2027: 1 public holiday, 1 office closure so far\./)).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'January' })).toHaveTextContent('26 Jan: Republic Day')
   })
 
-  it('hides a kind when its button is turned off, and the count follows the month', async () => {
+  it('hides a kind when its filter is turned off', async () => {
     const user = userEvent.setup()
     setup()
-    const leaveButton = screen.getByRole('button', { name: /^Leave 2$/ })
+    const leaveButton = screen.getByRole('button', { name: 'Leave' })
     expect(leaveButton).toHaveAttribute('aria-pressed', 'true')
     expect(day('2027-01-13')).toHaveAccessibleName(/on leave/)
     await user.click(leaveButton)
@@ -260,17 +241,54 @@ describe('views and layers', () => {
   })
 })
 
-describe('the header pills', () => {
-  it('shows the three answers as one-line pills, each with its sentence for a screen reader', () => {
+describe('the header and toolbar', () => {
+  it('says how many working days are left beside the current month only', async () => {
+    const user = userEvent.setup()
     setup()
-    const list = screen.getByRole('list', { name: 'At a glance' })
-    const pills = within(list).getAllByRole('listitem')
-    expect(pills).toHaveLength(3)
-    expect(pills[0]).toHaveTextContent('Next day off')
-    expect(pills[0]).toHaveTextContent('Republic Day · in 16 days')
-    expect(pills[1]).toHaveTextContent('Out today')
-    expect(pills[1]).toHaveTextContent('Everyone is in')
-    expect(pills[2]).toHaveTextContent('working days left')
+    // 10-31 January 2027: four Sundays and Republic Day are not worked.
+    expect(screen.getByText('17 working days left')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Next month' }))
+    expect(screen.queryByText(/working days? left/)).not.toBeInTheDocument()
+  })
+})
+
+describe('the day inspector', () => {
+  it('is closed until a day is chosen, and closing it puts the focus back on that day', async () => {
+    const user = userEvent.setup()
+    setup({ initialOpen: false })
+    expect(screen.queryByRole('complementary', { name: 'Selected day' })).not.toBeInTheDocument()
+    expect(day('2027-01-13')).not.toHaveAttribute('data-selected')
+    await user.click(day('2027-01-26'))
+    expect(screen.getByRole('complementary', { name: 'Selected day' })).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Close day details' }))
+    expect(screen.queryByRole('complementary', { name: 'Selected day' })).not.toBeInTheDocument()
+    expect(day('2027-01-26')).toHaveFocus()
+  })
+
+  it('opens from the keyboard with Enter and closes with Escape', async () => {
+    const user = userEvent.setup()
+    setup({ initialOpen: false })
+    day('2027-01-13').focus()
+    await user.keyboard('{ArrowRight}')
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+    await user.keyboard('{Enter}')
+    expect(day('2027-01-14')).toHaveFocus()
+    await user.keyboard('{Escape}')
+    expect(screen.queryByRole('complementary')).not.toBeInTheDocument()
+  })
+
+  it('says so on an empty day', () => {
+    setup({ initialDate: '2027-01-08' })
+    expect(screen.getByText('No events scheduled.')).toBeInTheDocument()
+  })
+
+  it('draws three entries on a day and counts the rest', () => {
+    const many = [1, 2, 3, 4, 5].map((n) =>
+      event({ id: `e${n}`, kind: 'event', title: `Talk ${n}`, startDate: '2027-01-08', endDate: '2027-01-08' }),
+    )
+    setup({ data: { ...data, events: many } })
+    expect(day('2027-01-08').querySelectorAll('[title]')).toHaveLength(3)
+    expect(day('2027-01-08')).toHaveTextContent('+2 more')
   })
 })
 
@@ -281,77 +299,54 @@ describe('today and the selected day', () => {
     const selectedCell = document.querySelector('[data-date="2027-01-13"]') as HTMLElement
     expect(todayCell).toHaveAttribute('aria-current', 'date')
     expect(selectedCell).not.toHaveAttribute('aria-current')
-    expect(todayCell.querySelector('.ring-\\[var\\(--g1\\)\\]')).not.toBeNull()
-    expect(selectedCell.className).toContain('--cal-select')
-    expect(todayCell.className).not.toContain('--cal-select')
+    expect(todayCell.querySelector('.bg-\\[var\\(--g1\\)\\]')).not.toBeNull()
+    expect(selectedCell).toHaveAttribute('data-selected')
+    expect(todayCell).not.toHaveAttribute('data-selected')
   })
 
-  it('says Selected day in the side panel, and Today with a dot when the selected day is today', async () => {
+  it('says Today in the inspector when the selected day is today', async () => {
     const user = userEvent.setup()
     setup()
     const panel = screen.getByRole('complementary', { name: 'Selected day' })
-    expect(within(panel).getByText('Selected day')).toBeInTheDocument()
+    expect(within(panel).getByText('Working day')).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Today' }))
-    expect(within(panel).getByText('Today')).toBeInTheDocument()
-    expect(within(panel).queryByText('Selected day')).not.toBeInTheDocument()
+    expect(within(panel).getByText('Today · Weekly off')).toBeInTheDocument()
   })
 })
 
 describe('the words on a bar', () => {
-  it('puts the kind in front of a short name and keeps the whole title in the tooltip', () => {
+  it('shows the title and keeps the rest in the tooltip', () => {
     setup()
     const cell = document.querySelector('[data-date="2027-01-26"]') as HTMLElement
     const bar = cell.querySelector('[title]') as HTMLElement
-    expect(bar).toHaveTextContent('Holiday · Republic Day')
+    expect(bar).toHaveTextContent('Republic Day')
     expect(bar).toHaveAttribute('title', 'Republic Day · Public holiday · classes closed')
     const leave = (document.querySelector('[data-date="2027-01-12"]') as HTMLElement).querySelector('[title]')
-    expect(leave).toHaveTextContent('Leave · Priya')
+    expect(leave).toHaveTextContent('Priya Raman on leave')
     expect(leave).toHaveAttribute('title', expect.stringContaining('Priya Raman on leave'))
   })
 })
 
-describe('the keyboard shortcuts button', () => {
-  it('opens the list from the toolbar and closes on Escape with the focus back on the button', async () => {
+describe('the agenda', () => {
+  it('lists what is ahead from today, into later months, and a row opens its day', async () => {
     const user = userEvent.setup()
-    setup()
-    const button = screen.getByRole('button', { name: 'Keyboard shortcuts' })
-    expect(button).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('group', { name: 'Keyboard shortcuts for the month' })).not.toBeInTheDocument()
-    await user.click(button)
-    expect(button).toHaveAttribute('aria-expanded', 'true')
-    const list = screen.getByRole('group', { name: 'Keyboard shortcuts for the month' })
-    expect(list).toHaveTextContent('Previous or next month')
-    expect(button).toHaveAttribute('aria-controls', list.id)
-    await user.keyboard('{Escape}')
-    expect(screen.queryByRole('group', { name: 'Keyboard shortcuts for the month' })).not.toBeInTheDocument()
-    expect(button).toHaveFocus()
-  })
-
-  it('closes on a click anywhere else, and is only offered on the month', async () => {
-    const user = userEvent.setup()
-    setup()
-    await user.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }))
-    await user.click(document.body)
-    expect(screen.queryByRole('group', { name: 'Keyboard shortcuts for the month' })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Agenda' }))
-    expect(screen.queryByRole('button', { name: 'Keyboard shortcuts' })).not.toBeInTheDocument()
-  })
-})
-
-describe('coming up', () => {
-  it('shows batches that end together as one line with how many', () => {
     setup({
+      initialOpen: false,
+      initialView: 'agenda',
       data: {
         ...data,
         batches: [
-          { kind: 'end', date: '2027-01-30', course: 'Elite Course', batch: 'B1', students: 4 },
-          { kind: 'end', date: '2027-01-30', course: 'Elite Course', batch: 'B2', students: 3 },
+          { kind: 'start', date: '2027-01-04', course: 'Python', batch: null, students: 8 },
+          { kind: 'end', date: '2027-03-30', course: 'Elite Course', batch: 'B1', students: 4 },
         ],
       },
     })
-    const coming = screen.getByRole('region', { name: 'Coming up entries' })
-    expect(within(coming).getAllByText('Elite Course ends')).toHaveLength(1)
-    expect(within(coming).getByText('2 batches')).toBeInTheDocument()
+    const agenda = document.querySelector('ol')!
+    expect(within(agenda).queryByText('Python starts')).not.toBeInTheDocument() // the 4th has gone by
+    expect(within(agenda).getByText('March 2027')).toBeInTheDocument()
+    await user.click(within(agenda).getByRole('button', { name: /Elite Course ends/ }))
+    const panel = screen.getByRole('complementary', { name: 'Selected day' })
+    expect(within(panel).getByRole('heading', { name: 'Tuesday, 30 March' })).toBeInTheDocument()
   })
 })
 
@@ -376,10 +371,8 @@ describe('the week view', () => {
       '2027-01-16',
       '2027-01-17',
     ])
-    // Three days of leave, one card each, with the kind and the person's first name as on a month bar.
-    const cards = within(week).getAllByText('Priya')
-    expect(cards).toHaveLength(3)
-    expect(within(week).getAllByText('Leave')).toHaveLength(3)
+    // Three days of leave, one row on each day.
+    expect(within(week).getAllByText('Priya Raman on leave')).toHaveLength(3)
     expect(tiles[2]).toHaveAccessibleName(/Wednesday, 13 January, 1 entry/)
     expect(tiles[0]).toHaveAccessibleName(/Monday, 11 January, nothing scheduled/)
     expect(tiles[6]).toHaveAccessibleName(/weekly off/)
@@ -445,17 +438,6 @@ describe('the week view', () => {
     await user.click(document.querySelector('[data-date="2027-01-15"]')!)
     const panel = screen.getByRole('complementary', { name: 'Selected day' })
     expect(within(panel).getByRole('heading', { level: 2, name: 'Friday, 15 January' })).toBeInTheDocument()
-  })
-
-  it('counts the layers for the week, and the shortcuts button lists the week’s keys', async () => {
-    const user = userEvent.setup()
-    await openWeek(user)
-    expect(screen.getByRole('button', { name: /^Leave 1$/ })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Public holiday 0$/ })).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Keyboard shortcuts' }))
-    const keys = screen.getByRole('group', { name: 'Keyboard shortcuts for the week' })
-    expect(keys).toHaveTextContent('Previous or next week')
-    expect(keys).not.toHaveTextContent('Previous or next year')
   })
 
   it('is described to a screen reader by its own keys', async () => {
@@ -567,7 +549,7 @@ describe('searching the calendar', () => {
   it('says so when nothing matches, and finds an entry whose layer is turned off', async () => {
     const user = userEvent.setup()
     setup()
-    await user.click(screen.getByRole('button', { name: /^Public holiday 1$/ })) // turn the holiday layer off
+    await user.click(screen.getByRole('button', { name: 'Public holiday' })) // turn the holiday layer off
     await user.click(screen.getByRole('button', { name: 'Search the calendar' }))
     const box = screen.getByRole('combobox')
     await user.type(box, 'zzz')

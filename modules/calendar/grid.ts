@@ -103,27 +103,29 @@ export function itemsOn(date: string, items: readonly CalendarItem[]): CalendarI
 }
 
 /**
- * The days of a month that start something, for the agenda: each item once, on the day it starts (or on the 1st when
- * it began in an earlier month), so a week of leave is one line and not seven.
+ * The agenda: what is ahead, grouped by day. It runs from today when the month shown is this month, otherwise from
+ * that month's 1st, to the end of what is loaded. Each item appears once, on the day it starts (or on the first day
+ * listed when it began earlier), so a week of leave is one line and not seven.
  */
-export function agendaDays(date: string, items: readonly CalendarItem[]): { day: string; rows: CalendarItem[] }[] {
-  const first = monthStart(date)
-  const last = isoOf(
-    Number(date.slice(0, 4)),
-    Number(date.slice(5, 7)),
-    daysInMonth(Number(date.slice(0, 4)), Number(date.slice(5, 7))),
-  )
+export function agendaDays(
+  date: string,
+  today: string,
+  items: readonly CalendarItem[],
+): { day: string; rows: CalendarItem[] }[] {
+  const from = date.slice(0, 7) === today.slice(0, 7) ? today : monthStart(date)
   const byDay = new Map<string, CalendarItem[]>()
   for (const item of items) {
-    if (item.end < first || item.start > last) continue
-    const day = item.start < first ? first : item.start
+    if (item.end < from) continue
+    const day = item.start < from ? from : item.start
     byDay.set(day, [...(byDay.get(day) ?? []), item])
   }
   return [...byDay.keys()].sort().map((day) => ({
     day,
-    rows: [...(byDay.get(day) ?? [])].sort(
-      (a, b) => kindRank(a.kind) - kindRank(b.kind) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key),
-    ),
+    rows: byDay
+      .get(day)!
+      .sort(
+        (a, b) => kindRank(a.kind) - kindRank(b.kind) || a.title.localeCompare(b.title) || a.key.localeCompare(b.key),
+      ),
   }))
 }
 

@@ -1,64 +1,31 @@
 import type { CalendarItemKind } from './types'
 
 /**
- * How each kind looks. The palette classes are darkened by app/dark.css, so there is no separate dark set.
- * Colour is never the only signal: every kind has its own shape (diamond, square, circle, triangle) and a word.
- * Holidays are rose, not amber: amber already means "needs action" everywhere else in the app.
+ * How each kind looks: a muted colour (set in calendar.css) and a little shape. Colour is never the only signal:
+ * every kind has its own shape (diamond, square, circle, triangle, and a hollow ring for batches) and a word.
  */
 export const SHAPES = {
   diamond: 'polygon(50% 0, 100% 50%, 50% 100%, 0 50%)',
-  square: 'polygon(0 0, 100% 0, 100% 100%, 0 100%)',
+  square: 'polygon(8% 8%, 92% 8%, 92% 92%, 8% 92%)',
   circle: 'circle(50%)',
   triangle: 'polygon(50% 0, 100% 100%, 0 100%)',
 } as const
 
 export type KindStyle = {
   label: string
-  /** Surface and text of a chip, panel row or legend button. */
-  chip: string
-  /** Colour of the little shape. */
-  dot: string
+  /** The category colour, a CSS value. */
+  color: string
   clip: string
-  /** Border of the legend button when it is on. */
-  ring: string
+  /** Drawn as an outline instead of filled. */
+  hollow?: boolean
 }
 
 export const KINDS: Record<CalendarItemKind, KindStyle> = {
-  holiday: {
-    label: 'Public holiday',
-    chip: 'bg-pink-100 text-pink-800 border-pink-100',
-    dot: 'bg-pink-700',
-    clip: SHAPES.diamond,
-    ring: 'border-pink-700',
-  },
-  closed: {
-    label: 'Office closed',
-    chip: 'bg-slate-200 text-slate-800 border-slate-200',
-    dot: 'bg-slate-700',
-    clip: SHAPES.square,
-    ring: 'border-slate-700',
-  },
-  leave: {
-    label: 'Leave',
-    chip: 'bg-sky-100 text-sky-800 border-sky-100',
-    dot: 'bg-sky-700',
-    clip: SHAPES.circle,
-    ring: 'border-sky-700',
-  },
-  event: {
-    label: 'Event',
-    chip: 'bg-violet-100 text-violet-800 border-violet-100',
-    dot: 'bg-violet-700',
-    clip: SHAPES.triangle,
-    ring: 'border-violet-700',
-  },
-  batch: {
-    label: 'Batches',
-    chip: 'bg-white text-slate-700 border-slate-400 border-dashed',
-    dot: 'bg-slate-500',
-    clip: SHAPES.circle,
-    ring: 'border-slate-400 border-dashed',
-  },
+  holiday: { label: 'Public holiday', color: 'var(--cal-holiday)', clip: SHAPES.diamond },
+  closed: { label: 'Office closed', color: 'var(--cal-closed)', clip: SHAPES.square },
+  leave: { label: 'Leave', color: 'var(--cal-leave)', clip: SHAPES.circle },
+  event: { label: 'Event', color: 'var(--cal-event)', clip: SHAPES.triangle },
+  batch: { label: 'Batches', color: 'var(--cal-batch)', clip: SHAPES.circle, hollow: true },
 }
 
 /** Legend and sort order: what stops the day first, batches last. */

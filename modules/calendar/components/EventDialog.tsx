@@ -1,7 +1,6 @@
 'use client'
 
 import { useId, useRef, useState } from 'react'
-import { CalendarPlus, Info, Sparkles } from 'lucide-react'
 import { useDialog } from '@/lib/hooks/useDialog'
 import { ModalFrame } from '@/components/shared/ModalFrame'
 import { sendCalendar } from '../client'
@@ -12,10 +11,10 @@ import type { CalendarItem, CalendarKind, CalendarPerson, WeeklyOffRule } from '
 import { KindShape } from './KindShape'
 
 const FIELD =
-  'mt-1.5 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 text-sm text-[var(--text)] focus:border-[var(--g1)] focus:outline-none focus:ring-2 focus:ring-[var(--g4)]'
-const LABEL = 'text-[13px] font-bold text-[var(--text-heading)]'
+  'mt-1.5 w-full rounded-md border border-[var(--border)] bg-[var(--card)] px-3.5 py-2.5 text-sm text-[var(--text)] focus:border-[var(--g1)] focus:outline-none focus:ring-2 focus:ring-[var(--g4)]'
+const LABEL = 'text-[13px] font-semibold text-[var(--text-heading)]'
 const CHOICE =
-  'inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border px-3.5 text-[13px] font-bold transition-colors'
+  'inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-md border px-3.5 text-[13px] font-semibold transition-colors'
 
 const FORM_KINDS = KIND_ORDER.filter((kind): kind is CalendarKind => kind !== 'batch')
 
@@ -77,7 +76,6 @@ export function EventDialog({
       dialogRef={dialogRef}
       ariaLabel={editing ? 'Edit calendar entry' : 'Add to calendar'}
       title={editing ? 'Edit calendar entry' : 'Add to calendar'}
-      icon={<CalendarPlus size={18} />}
       onClose={onClose}
       closeDisabled={busy}
       maxWidth="max-w-xl"
@@ -88,7 +86,6 @@ export function EventDialog({
             <legend className={LABEL}>What is it?</legend>
             <div className="mt-2 flex flex-wrap gap-2">
               {FORM_KINDS.map((kind) => {
-                const style = KINDS[kind]
                 const on = form.kind === kind
                 return (
                   <button
@@ -96,10 +93,10 @@ export function EventDialog({
                     type="button"
                     aria-pressed={on}
                     onClick={() => patch({ kind })}
-                    className={`${CHOICE} ${on ? `${style.chip} ${style.ring} border-2` : 'border-[var(--border)] bg-[var(--card)] text-[var(--text)]'}`}
+                    className={`${CHOICE} ${on ? 'border-[var(--g1)] bg-[var(--g4)] text-[var(--text)]' : 'border-[var(--border)] bg-[var(--card)] text-[var(--text)]'}`}
                   >
                     <KindShape kind={kind} />
-                    {style.label}
+                    {KINDS[kind].label}
                   </button>
                 )
               })}
@@ -108,8 +105,8 @@ export function EventDialog({
 
           {dayOff && !editing && (
             <div>
-              <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-[var(--mute)]">
-                <Sparkles size={13} aria-hidden="true" /> Tap to fill
+              <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-[var(--mute)]">
+                Tap to fill
               </p>
               <div className="mt-2 flex flex-wrap gap-2">
                 {FIXED_DATE_HOLIDAYS.map((day) => {
@@ -219,8 +216,8 @@ export function EventDialog({
           </div>
 
           {dayOff && (
-            <div className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-3.5">
-              <label className="flex cursor-pointer items-center gap-2.5 text-[13.5px] font-bold text-[var(--text-heading)]">
+            <div className="space-y-3 rounded-md border border-[var(--border)] bg-[var(--panel)] p-3.5">
+              <label className="flex cursor-pointer items-center gap-2.5 text-[13.5px] font-semibold text-[var(--text-heading)]">
                 <input
                   type="checkbox"
                   checked={form.halfDay}
@@ -246,13 +243,13 @@ export function EventDialog({
                         type="button"
                         aria-pressed={form.closesClasses === closes}
                         onClick={() => patch({ closesClasses: closes })}
-                        className={`flex cursor-pointer flex-col items-start rounded-xl border px-3.5 py-2.5 text-left ${
+                        className={`flex cursor-pointer flex-col items-start rounded-md border px-3.5 py-2.5 text-left ${
                           form.closesClasses === closes
                             ? 'border-2 border-[var(--g1)] bg-[var(--g4)]'
                             : 'border-[var(--border)] bg-[var(--card)]'
                         }`}
                       >
-                        <span className="text-[13.5px] font-bold text-[var(--text-heading)]">{label}</span>
+                        <span className="text-[13.5px] font-semibold text-[var(--text-heading)]">{label}</span>
                         <span className="text-xs text-[var(--mute)]">{sub}</span>
                       </button>
                     ))}
@@ -284,9 +281,9 @@ export function EventDialog({
           {warnings.length > 0 && (
             <section
               aria-label="Heads-up"
-              className="rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-amber-900"
+              className="rounded-md border border-amber-200 bg-amber-50 p-3.5 text-amber-900"
             >
-              <h3 className="text-[13px] font-extrabold">Heads-up</h3>
+              <h3 className="text-[13px] font-semibold">Heads-up</h3>
               <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[13px]">
                 {warnings.map((warning) => (
                   <li key={warning}>{warning}</li>
@@ -297,10 +294,10 @@ export function EventDialog({
 
           <section
             aria-label="What this changes"
-            className="rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-3.5"
+            className="rounded-md border border-[var(--border)] bg-[var(--panel)] p-3.5"
           >
-            <h3 className="flex items-center gap-1.5 text-[13px] font-extrabold text-[var(--text-heading)]">
-              <Info size={14} aria-hidden="true" /> What this changes
+            <h3 className="flex items-center gap-1.5 text-[13px] font-semibold text-[var(--text-heading)]">
+              What this changes
             </h3>
             <ul className="mt-1.5 list-disc space-y-1 pl-5 text-[13px] text-[var(--text)]">
               {effects.map((effect) => (
@@ -310,7 +307,7 @@ export function EventDialog({
           </section>
 
           {error && (
-            <p role="alert" className="rounded-xl border px-3 py-2 text-sm font-semibold">
+            <p role="alert" className="rounded-md border px-3 py-2 text-sm font-semibold">
               {error}
             </p>
           )}
@@ -319,10 +316,19 @@ export function EventDialog({
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] px-5 py-3.5 sm:px-6">
           <p className="min-w-0 flex-1 text-xs text-[var(--mute)]">{problem ?? ''}</p>
           <div className="flex gap-2">
-            <button type="button" className="btn-ghost min-h-11" onClick={onClose} disabled={busy}>
+            <button
+              type="button"
+              className="cal-control min-h-11 border border-[var(--border)] px-4"
+              onClick={onClose}
+              disabled={busy}
+            >
               Cancel
             </button>
-            <button type="submit" className="btn-primary min-h-11 min-w-28" disabled={busy || problem !== null}>
+            <button
+              type="submit"
+              className="cal-primary min-h-11 min-w-28 justify-center disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={busy || problem !== null}
+            >
               {busy ? 'Saving…' : editing ? 'Save changes' : 'Add'}
             </button>
           </div>

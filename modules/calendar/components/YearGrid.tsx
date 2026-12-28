@@ -5,6 +5,8 @@ import { dayStatus } from '../off-days'
 import type { CalendarEvent, WeeklyOffRule } from '../types'
 
 const LETTERS = ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+const HOLIDAY = 'bg-[color-mix(in_srgb,var(--cal-holiday)_28%,transparent)]'
+const CLOSED = 'shadow-[inset_0_0_0_1px_var(--cal-closed)]'
 
 /**
  * The year at a glance: twelve small months with the days off marked. Also the page to print or share as the yearly
@@ -25,16 +27,9 @@ export function YearGrid({
   events: readonly CalendarEvent[]
   onPickMonth: (month: number) => void
 }) {
-  const holidays = events.filter((e) => e.kind === 'holiday' && e.startDate.startsWith(String(year))).length
-  const closures = events.filter((e) => e.kind === 'closed' && e.startDate.startsWith(String(year))).length
-
   return (
-    <div className="border-t border-[var(--cal-line)] p-4">
-      <p className="text-[13.5px] font-semibold text-[var(--text)]">
-        {year}: {holidays} public {holidays === 1 ? 'holiday' : 'holidays'}, {closures} office{' '}
-        {closures === 1 ? 'closure' : 'closures'} so far.
-      </p>
-      <div className="mt-4 grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-4 gap-y-5">
+    <div className="border-t border-[var(--cal-line)] pt-4">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(190px,1fr))] gap-x-6 gap-y-5">
         {yearMonths(year).map(({ month, blanks, days }) => {
           const off = days
             .map((day) => ({ day, status: dayStatus(day, rules, events) }))
@@ -44,13 +39,13 @@ export function YearGrid({
               <button
                 type="button"
                 onClick={() => onPickMonth(month)}
-                className="mb-1.5 block w-full cursor-pointer px-0.5 py-1 text-left text-[13.5px] font-extrabold text-[var(--text-heading)] hover:text-[var(--g1)]"
+                className="mb-1.5 block w-full cursor-pointer px-0.5 py-1 text-left text-[13px] font-semibold text-[var(--text-heading)] hover:text-[var(--cal-accent-text)]"
               >
                 {MONTH_NAMES[month - 1]}
               </button>
               <div aria-hidden="true" className="grid grid-cols-7 gap-0.5 text-center">
                 {LETTERS.map((letter, i) => (
-                  <span key={i} className="grid h-6 place-items-center text-[11px] font-bold text-[var(--mute)]">
+                  <span key={i} className="grid h-6 place-items-center text-[11px] text-[var(--mute)]">
                     {letter}
                   </span>
                 ))}
@@ -61,25 +56,22 @@ export function YearGrid({
                   const { state } = dayStatus(day, rules, events)
                   const tone =
                     state === 'holiday'
-                      ? 'bg-pink-100 font-extrabold text-pink-800'
+                      ? `${HOLIDAY} font-semibold`
                       : state === 'closed'
-                        ? 'bg-slate-200 font-extrabold text-slate-800'
+                        ? `${CLOSED} font-semibold`
                         : state === 'half-day'
-                          ? 'bg-[var(--cal-canvas)] font-bold'
+                          ? 'bg-[var(--cal-surface)]'
                           : state === 'weekly-off'
                             ? 'text-[var(--mute)]'
                             : ''
-                  const ring =
+                  const mark =
                     day === today
-                      ? 'ring-2 ring-inset ring-[var(--g1)]'
+                      ? '!bg-[var(--g1)] font-semibold !text-white'
                       : day === selected
-                        ? 'ring-1 ring-inset ring-[var(--g1)]'
+                        ? 'underline underline-offset-4'
                         : ''
                   return (
-                    <span
-                      key={day}
-                      className={`grid h-[26px] place-items-center rounded-md text-[11.5px] ${tone} ${ring}`}
-                    >
+                    <span key={day} className={`grid h-[26px] place-items-center rounded text-xs ${tone} ${mark}`}>
                       {Number(day.slice(8))}
                     </span>
                   )
@@ -99,9 +91,16 @@ export function YearGrid({
           )
         })}
       </div>
-      <p className="mt-4 text-xs text-[var(--mute)]">
-        Rose days are public holidays, slate days are office closures, and fainter days are the weekly off.
-      </p>
+      {/* Plain elements, not a paragraph: each sample is the look it names, so colour is not the only signal. */}
+      <div className="mt-5 flex flex-wrap gap-x-5 gap-y-1 text-xs text-[var(--mute)]">
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className={`size-3 rounded ${HOLIDAY}`} /> Public holiday
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span aria-hidden="true" className={`size-3 rounded ${CLOSED}`} /> Office closed
+        </span>
+        <span>Faded numbers are the weekly off.</span>
+      </div>
     </div>
   )
 }

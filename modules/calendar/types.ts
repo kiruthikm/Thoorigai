@@ -48,7 +48,7 @@ export type CalendarItem = {
   /** Stable across renders; used as the React key and to keep a bar in one lane. */
   key: string
   kind: CalendarItemKind
-  /** The full name, as the day panel and agenda show it. A month cell shows a shorter label: see chipParts in items.ts. */
+  /** The full name, as the day panel and agenda show it. A half day adds a prefix: see entryTitle in items.ts. */
   title: string
   start: string
   end: string

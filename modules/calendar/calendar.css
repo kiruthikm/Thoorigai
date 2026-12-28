@@ -1,42 +1,109 @@
 /*
- * The calendar's layered surfaces. Every part of the page reads these variables, so the layers are set in one place.
- *
- * Dark mode stacks four slate layers, each a step above the last:
- *   canvas  the deepest: the page behind the calendar, days off the working week, days outside the month
- *   panel   the main surfaces: the month, the side panels and a working day
- *   card    raised: buttons, the pills in the header, rows and the date blocks inside a panel
- *   select  the selected day, and the header of the side panel that shows it
- * Light mode keeps the app's own tokens, so it looks as it did, except for --cal-mute: the app's muted grey is
- * 4.2 to 4.4 : 1 on the tinted days (the selected day, a day off), under the 4.5 : 1 the accessibility check asks
- * for, so small text on those days uses a darker slate.
+ * The calendar workspace's own tokens. Flat surfaces, one line colour and five muted category colours.
+ * The brand colour is the app's accent (--g1), so it follows the accent chosen in Settings.
  */
 .cal-root {
-  --cal-canvas: var(--panel);
-  --cal-panel: var(--card);
-  --cal-card: var(--card);
-  --cal-line: var(--border);
-  --cal-hover: var(--g4);
-  --cal-select: var(--g4);
-  --cal-select-line: var(--g1);
-  --cal-off: #fdf2f8;
-  --cal-mute: #475569;
+  --cal-bg: #ffffff;
+  --cal-surface: #f7f7f8;
+  --cal-hover: #f0f0f2;
+  --cal-line: #e4e4e7;
+  --cal-select-line: #71717a;
+  --cal-accent-text: var(--g1);
+  --text: #18181b;
+  --text-heading: #18181b;
+  --mute: #5f5f68;
+  /* globals.css gives every border this colour, over any utility. */
+  --border: var(--cal-line);
+
+  --cal-holiday: #b0425a;
+  --cal-closed: #64748b;
+  --cal-leave: #35689c;
+  --cal-event: #6a56a6;
+  --cal-batch: #3f7a74;
 }
 
 [data-theme='dark'] .cal-root {
-  --cal-canvas: #0b0d10;
-  --cal-panel: #12161c;
-  --cal-card: #181d25;
-  --cal-line: rgba(255, 255, 255, 0.07);
-  --cal-hover: #1e242d;
-  --cal-select: #1d2531;
-  --cal-select-line: rgba(148, 163, 184, 0.45);
-  --cal-off: #19141a;
-  --cal-mute: var(--mute);
+  --cal-bg: #101012;
+  --cal-surface: #151517;
+  --cal-hover: #1d1d20;
+  --cal-line: #29292d;
+  --cal-select-line: #8a8a93;
+  --cal-accent-text: color-mix(in srgb, var(--g1) 50%, #ffffff);
+  --text: #ededef;
+  --text-heading: #ededef;
+  --mute: #96969e;
+  /* Dialogs opened from the calendar sit on the calendar's surface. */
+  --card: #151517;
+
+  --cal-holiday: #d9808f;
+  --cal-closed: #97a3b6;
+  --cal-leave: #7ca8d6;
+  --cal-event: #a895da;
+  --cal-batch: #72b0a8;
 }
 
-/* The page itself is the canvas. Only the area behind the calendar changes; the sidebar and top bar keep their own. */
+/* The workspace is one flat surface edge to edge, with even padding. Only the area behind the calendar changes. */
+#main-content:has(.cal-root) {
+  background: #ffffff;
+}
 [data-theme='dark'] #main-content:has(.cal-root) {
-  background-color: #0b0d10;
+  background: #101012;
+}
+@media (min-width: 640px) {
+  .content:has(.cal-root) {
+    padding: 24px;
+  }
+}
+
+/* Buttons stay put: no lift, shadow or glow. */
+.cal-primary {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  gap: 6px;
+  border-radius: 6px;
+  background: var(--g1);
+  padding: 0 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+.cal-primary:hover {
+  filter: brightness(1.08);
+}
+
+.cal-control {
+  display: inline-flex;
+  min-height: 32px;
+  min-width: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+.cal-control:hover {
+  background: var(--cal-hover);
+}
+
+.cal-root :is(button, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--cal-accent-text);
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .cal-primary,
+  .cal-control {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* One entry in a day: a faint wash of its category colour. The mark and the words say what it is. */
+.cal-entry {
+  background: color-mix(in srgb, var(--k) 12%, transparent);
+  color: var(--text);
 }
 
 /*
@@ -46,20 +113,20 @@
 @keyframes cal-slide-next {
   from {
     opacity: 0;
-    transform: translateX(28px);
+    transform: translateX(12px);
   }
 }
 @keyframes cal-slide-prev {
   from {
     opacity: 0;
-    transform: translateX(-28px);
+    transform: translateX(-12px);
   }
 }
 .cal-slide-next {
-  animation: cal-slide-next 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: cal-slide-next 180ms ease-out;
 }
 .cal-slide-prev {
-  animation: cal-slide-prev 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: cal-slide-prev 180ms ease-out;
 }
 @media (prefers-reduced-motion: reduce) {
   .cal-slide-next,
