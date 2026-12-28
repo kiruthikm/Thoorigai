@@ -1628,8 +1628,8 @@ export type Database = {
         Args: { p_object_name: string }
         Returns: boolean
       }
-      classes_closed_on: { Args: { p_date: string }; Returns: boolean }
       cancel_leave_request: { Args: { p_id: string }; Returns: undefined }
+      classes_closed_on: { Args: { p_date: string }; Returns: boolean }
       compute_payment_tax: {
         Args: { p_amount: number; p_inclusive: boolean; p_rate: number }
         Returns: {
