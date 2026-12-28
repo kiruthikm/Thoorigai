@@ -129,7 +129,7 @@ export function MyDayEditor({
             </span>
             <div>
               <p className="text-base font-bold text-sky-900">You are on leave {dayWord}</p>
-              <p className="mt-1 text-sm text-sky-800">Nothing else to post. Your manager sees you as on leave.</p>
+              <p className="mt-1 text-sm text-sky-800">Nothing else to post. The admins can see you are on leave.</p>
             </div>
             <button type="button" className="btn-secondary min-h-11" onClick={() => setWriting(true)}>
               Cancel leave &amp; write update
