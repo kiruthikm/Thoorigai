@@ -3,10 +3,10 @@
 import { useMemo, useRef, type KeyboardEvent } from 'react'
 import { assignLanes, barsOn, itemsOn, keyTarget, monthGrid, type BarPart } from '../grid'
 import { longDay, MONTH_NAMES, monthLabel, WEEKDAY_FULL, WEEKDAY_SHORT } from '../format'
-import { entryTitle, entryTooltip } from '../items'
+import { entryTooltip } from '../items'
 import type { DayStatus } from '../off-days'
 import type { CalendarItem } from '../types'
-import { kindVar } from './Entry'
+import { EntryLine, EntryMark, kindVar, washOf } from './Entry'
 import { KindShape } from './KindShape'
 import { useSlide, type Slide } from './useSlide'
 
@@ -19,13 +19,13 @@ function Bar({ part }: { part: BarPart }) {
     <span
       // The whole title, what it is and when, for a row too narrow to say it.
       title={entryTooltip(item)}
-      className={`cal-entry flex h-5 shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap px-1.5 text-xs ${
+      className={`${washOf(item)} flex h-5 shrink-0 items-center gap-1.5 overflow-hidden whitespace-nowrap px-1.5 text-xs ${
         joinsLeft ? '-ml-1' : 'rounded-l'
       } ${joinsRight ? '-mr-[5px]' : 'rounded-r'}`}
       style={kindVar(item)}
     >
-      {label && <KindShape kind={item.kind} size={7} />}
-      {label && <span className="min-w-0 truncate">{entryTitle(item)}</span>}
+      {label && <EntryMark item={item} />}
+      {label && <EntryLine item={item} />}
     </span>
   )
 }
@@ -101,7 +101,7 @@ export function MonthGrid({
             key={short}
             role="columnheader"
             aria-label={WEEKDAY_FULL[index]}
-            className="border-b border-r border-[var(--cal-line)] px-1 py-1.5 text-center text-xs font-medium text-[var(--mute)] sm:px-2 sm:text-left"
+            className="border-b border-r border-[var(--cal-line)] px-2 py-1.5 text-left text-xs font-medium text-[var(--mute)]"
           >
             <span aria-hidden="true">{short}</span>
           </div>
@@ -139,17 +139,23 @@ export function MonthGrid({
                     aria-current={isToday ? 'date' : undefined}
                     onClick={() => onSelect(day)}
                     onKeyDown={onKeyDown}
-                    className={`flex min-w-0 flex-1 cursor-pointer flex-col items-stretch gap-0.5 border-b border-r border-[var(--cal-line)] p-1 text-left text-[var(--text)] hover:bg-[var(--cal-hover)] focus-visible:!-outline-offset-2 ${
+                    className={`flex min-w-0 flex-1 cursor-pointer flex-col items-stretch gap-0.5 border-b border-r border-[var(--cal-line)] p-1 text-left hover:bg-[var(--cal-hover)] focus-visible:!-outline-offset-2 ${
+                      day < today ? 'cal-past' : 'text-[var(--text)]'
+                    } ${
                       selected
-                        ? 'bg-[var(--cal-hover)] shadow-[inset_0_0_0_1px_var(--cal-select-line)]'
+                        ? 'bg-[var(--cal-surface)] shadow-[inset_0_0_0_1px_var(--cal-select-line)]'
                         : off
                           ? 'bg-[var(--cal-surface)]'
                           : ''
                     }`}
                   >
                     <span
-                      className={`mb-0.5 grid h-[22px] min-w-[22px] place-items-center self-start rounded px-1 text-xs font-medium ${
-                        isToday ? 'bg-[var(--g1)] font-semibold text-white' : inMonth ? '' : 'text-[var(--mute)]'
+                      className={`mb-0.5 flex h-[22px] items-center self-start rounded px-1 text-xs font-medium ${
+                        isToday
+                          ? 'min-w-[22px] justify-center bg-[var(--g1)] font-semibold text-white'
+                          : inMonth
+                            ? ''
+                            : 'text-[var(--mute)]'
                       }`}
                     >
                       {dayNumber === 1 && !inMonth

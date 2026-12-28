@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildItems, entryMeta, entryTitle, entryTooltip } from './items'
+import { batchStarts, batchWords, buildItems, entryMeta, entryTitle, entryTooltip, groupBatches } from './items'
 import type { CalendarData, CalendarEvent } from './types'
 
 const event = (over: Partial<CalendarEvent> & { id: string }): CalendarEvent => ({
@@ -148,5 +148,37 @@ describe('the words on an entry', () => {
       endDate: '2027-01-14',
     })
     expect(entryTooltip(leave)).toBe('Priya Raman on leave · 12–14 Jan')
+  })
+})
+
+describe('batches on the month and the week', () => {
+  const items = buildItems(
+    data({
+      events: [event({ id: 'h', kind: 'holiday', startDate: '2026-12-31', endDate: '2026-12-31' })],
+      batches: [
+        { kind: 'end', date: '2026-12-31', course: 'Elite Course', batch: 'B1', students: 4 },
+        { kind: 'end', date: '2026-12-31', course: 'Elite Course', batch: 'B2', students: 3 },
+        { kind: 'end', date: '2027-01-02', course: 'Elite Course', batch: 'B3', students: 2 },
+        { kind: 'start', date: '2026-12-31', course: 'Elite Course', batch: 'B4', students: 6 },
+      ],
+    }),
+  )
+
+  it('makes one row of the same course doing the same thing on the same day', () => {
+    const rows = groupBatches(items)
+    expect(rows.map((row) => [row.title, row.start, row.count])).toEqual([
+      [items[0].title, '2026-12-31', undefined],
+      ['Elite Course ends', '2026-12-31', 2],
+      ['Elite Course ends', '2027-01-02', undefined],
+      ['Elite Course starts', '2026-12-31', undefined],
+    ])
+    expect(entryTooltip(rows[1])).toBe('Elite Course ends · 2 batches · 4 students · B1, 3 students · B2')
+    expect(items).toHaveLength(5) // the details still have every batch
+  })
+
+  it('splits the course from what happens, and tells a start from an end', () => {
+    expect(batchWords(items[1])).toEqual({ course: 'Elite Course', action: 'ends' })
+    expect(batchWords(items[0])).toBeNull()
+    expect(items.map(batchStarts)).toEqual([false, false, false, false, true])
   })
 })

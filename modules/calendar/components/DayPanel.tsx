@@ -4,7 +4,7 @@ import { longDay, rangeText } from '../format'
 import { entryMeta, entryTitle } from '../items'
 import type { DayStatus } from '../off-days'
 import type { CalendarItem } from '../types'
-import { KindShape } from './KindShape'
+import { EntryMark } from './Entry'
 
 const STATUS: Record<DayStatus['state'], string> = {
   working: 'Working day',
@@ -63,7 +63,9 @@ export function DayPanel({
         <ul className="mt-4 border-t border-[var(--cal-line)]">
           {items.map((item) => (
             <li key={item.key} className="flex items-start gap-2.5 border-b border-[var(--cal-line)] py-2.5">
-              <KindShape kind={item.kind} className="mt-[6px]" />
+              <span className="mt-[6px] flex">
+                <EntryMark item={item} size={8} />
+              </span>
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="break-words text-[13px] font-medium text-[var(--text)]">{entryTitle(item)}</span>
                 <span className="text-xs text-[var(--mute)]">

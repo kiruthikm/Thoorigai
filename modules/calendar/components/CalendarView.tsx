@@ -10,7 +10,7 @@ import { sendCalendar } from '../client'
 import { blankForm, formFromItem, type EventForm } from '../form'
 import { monthLabel, plural, weekLabel } from '../format'
 import { daysInMonth, isoOf, itemsOn, monthStart, shiftMonth, weekStart } from '../grid'
-import { buildItems } from '../items'
+import { buildItems, groupBatches } from '../items'
 import { KIND_ORDER, KINDS } from '../kinds'
 import { dayStatus, workingDaysBetween } from '../off-days'
 import type { CalendarData, CalendarItem, CalendarItemKind, CalendarKind, CalendarPerson } from '../types'
@@ -119,6 +119,7 @@ export function CalendarView({
 
   const items = useMemo(() => buildItems(data), [data])
   const visible = useMemo(() => items.filter((item) => layers[item.kind]), [items, layers])
+  const rows = useMemo(() => groupBatches(visible), [visible])
   const statusOf = (day: string) => dayStatus(day, data.weeklyOff, data.events)
 
   // Hand the focus to the day the keyboard moved to, once it has been drawn.
@@ -306,7 +307,7 @@ export function CalendarView({
           </div>
 
           {view !== 'year' && (
-            <div role="group" aria-label="Show on calendar" className="my-2 flex flex-wrap items-center gap-x-1">
+            <div role="group" aria-label="Show on calendar" className="-ml-2 my-2 flex flex-wrap items-center gap-x-1">
               {KIND_ORDER.map((kind) => (
                 <button
                   key={kind}
@@ -328,7 +329,7 @@ export function CalendarView({
             <MonthGrid
               date={date}
               today={today}
-              items={visible}
+              items={rows}
               showSelection={open}
               statusOf={statusOf}
               onSelect={(day) => openDay(day)}
@@ -340,7 +341,7 @@ export function CalendarView({
             <WeekView
               date={date}
               today={today}
-              items={visible}
+              items={rows}
               showSelection={open}
               statusOf={statusOf}
               onSelect={(day) => openDay(day)}
