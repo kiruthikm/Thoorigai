@@ -255,7 +255,7 @@ export function LeaveRequests({
     <div className="cal-root flex w-full min-w-0 max-w-4xl flex-col gap-5 text-[var(--text)]">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-3xl font-extrabold tracking-tight text-[var(--text-heading)]">Leave requests</h1>
-        {!asking && (
+        {!asking && lists.length > 0 && (
           <button type="button" className="btn-primary min-h-11" onClick={() => setAsking(true)}>
             Request leave
           </button>
@@ -273,7 +273,21 @@ export function LeaveRequests({
         />
       )}
 
-      {lists.length === 0 && <div className="cal-card p-5 text-[13px] text-[var(--mute)]">No leave requests.</div>}
+      {lists.length === 0 && !asking && (
+        <div className="cal-card flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-[15px] font-bold text-[var(--text-heading)]">No leave requests yet</h2>
+            <div className="mt-0.5 text-[13px] text-[var(--mute)]">
+              {canAnswer
+                ? 'When someone asks for leave, you approve or reject it here.'
+                : 'Ask for the days you need. An admin answers, and approved leave goes on the calendar.'}
+            </div>
+          </div>
+          <button type="button" className="btn-primary min-h-11 whitespace-nowrap" onClick={() => setAsking(true)}>
+            Request leave
+          </button>
+        </div>
+      )}
       {lists.map((list) => (
         <section key={list.title} aria-label={list.title} className="cal-card">
           <h2 className="px-5 py-3 text-[15px] font-bold text-[var(--text-heading)]">{list.title}</h2>

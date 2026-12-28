@@ -1,10 +1,11 @@
 'use client'
 
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { AlertTriangle, ArrowRight, Check, CheckCircle2, Palmtree, Plus, Sparkles } from 'lucide-react'
+import { CheckCircle2, Minus, Palmtree, Plus } from 'lucide-react'
 import { formatIndiaDate } from '@/lib/dates'
-import { activityDraft, activityLines } from '../draft'
+import { activityDraft, activityLines, nextBullet, trimBullets } from '../draft'
+import { addItems, textItems } from '../quickfill'
 import type { DailyActivity, DailyUpdate, DailyUpdateStatus } from '../types'
 import { PlanChips, QuickFill } from './QuickFill'
 import { postJson } from './UpdateCard'
@@ -48,7 +49,9 @@ export function MyDayEditor({
   const [message, setMessage] = useState<{ kind: 'error' | 'saved'; text: string } | null>(null)
   // A day marked as leave shows a short card; "Cancel leave & write update" opens the form again.
   const [writing, setWriting] = useState(false)
-  const lines = activityLines(day.activity)
+  // A new update starts with what the person did in the app; a saved one offers whatever has been added since.
+  const written = new Set(textItems(form.done))
+  const missing = day.update ? activityLines(day.activity).filter((line) => !written.has(line)) : []
   const onLeave = form.status === 'leave' && !writing
   const dayWord = which === 'today' ? 'today' : 'that day'
 
@@ -65,7 +68,13 @@ export function MyDayEditor({
     setMessage(null)
     const error = await postJson(
       '/api/daily-updates',
-      { workDate: day.date, status, done: form.done, nextPlan: form.nextPlan, blockers: form.blockers },
+      {
+        workDate: day.date,
+        status,
+        done: trimBullets(form.done),
+        nextPlan: trimBullets(form.nextPlan),
+        blockers: form.blockers,
+      },
       'Could not save your update.',
     )
     setBusy(false)
@@ -85,7 +94,7 @@ export function MyDayEditor({
   }
 
   return (
-    <section aria-labelledby="my-day-heading" className={`${CARD} min-w-0 overflow-hidden`}>
+    <section aria-labelledby="my-day-heading" className={`${CARD} min-w-0`}>
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--border)] p-4 sm:px-5">
         <div>
           <h2 id="my-day-heading" className="text-lg font-extrabold text-[var(--text-heading)]">
@@ -138,38 +147,7 @@ export function MyDayEditor({
           {message && <Message message={message} />}
         </div>
       ) : (
-        <form onSubmit={submit} className="space-y-4 p-4 sm:p-5">
-          {lines.length > 0 && (
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="flex items-center gap-1.5 text-xs font-bold text-[var(--text-heading)]">
-                  <Sparkles size={14} aria-hidden="true" /> From the app on this day
-                </p>
-                {day.update && (
-                  <button
-                    type="button"
-                    className="inline-flex min-h-8 items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--card)] px-3 text-xs font-bold text-[var(--text-heading)] cursor-pointer"
-                    onClick={() =>
-                      setForm((f) => ({
-                        ...f,
-                        done: `${f.done.trimEnd()}\n${activityDraft(day.activity)}`.trimStart(),
-                      }))
-                    }
-                  >
-                    <Plus size={13} aria-hidden="true" /> Add these to “What I did”
-                  </button>
-                )}
-              </div>
-              <ul className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5">
-                {lines.map((line) => (
-                  <li key={line} className="text-xs font-medium text-[var(--text)]">
-                    {line}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-
+        <form onSubmit={submit} className="space-y-4 px-4 pt-4 sm:px-5 sm:pt-5 [&_:is(button,textarea)]:scroll-mb-24">
           <QuickFill
             key={day.date}
             date={day.date}
@@ -180,30 +158,46 @@ export function MyDayEditor({
           />
 
           <div>
-            <FieldLabel htmlFor="update-done" icon={<Check size={15} />} tone="bg-emerald-50 text-emerald-700">
-              What I did <span aria-hidden="true">*</span>
-            </FieldLabel>
-            <p id="update-done-hint" className="mt-1 text-xs text-[var(--mute)]">
-              Filled in as you tap above. Edit it, or add anything else.
-            </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <label htmlFor="update-done" className="text-sm font-bold text-[var(--text-heading)]">
+                What I did <span aria-hidden="true">*</span>
+              </label>
+              {missing.length > 0 && (
+                <button
+                  type="button"
+                  className="inline-flex min-h-9 cursor-pointer items-center gap-1 text-xs font-semibold text-[var(--mute)] hover:text-[var(--text)]"
+                  onClick={() => setForm((f) => ({ ...f, done: addItems(f.done, missing) }))}
+                >
+                  <Plus size={13} aria-hidden="true" /> Add work done in the app
+                </button>
+              )}
+            </div>
             <textarea
               id="update-done"
-              aria-describedby="update-done-hint"
+              required
               value={form.done}
               onChange={(e) => setForm((f) => ({ ...f, done: e.target.value }))}
+              onKeyDown={(event) => {
+                const box = event.currentTarget
+                const plain = event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey
+                if (!plain || event.nativeEvent.isComposing || box.selectionStart !== box.value.length) return
+                const next = nextBullet(box.value)
+                if (!next) return
+                event.preventDefault()
+                setForm((f) => ({ ...f, done: next }))
+              }}
               maxLength={4000}
               rows={5}
               className={fieldClass}
+              placeholder="Tap the choices above, or write it here"
             />
           </div>
-          <div className="grid gap-4 md:grid-cols-2">
-            <div>
-              <FieldLabel htmlFor="update-next" icon={<ArrowRight size={15} />} tone="bg-sky-50 text-sky-700">
-                Plan for tomorrow
-              </FieldLabel>
+
+          <div key={day.date} className="border-t border-[var(--border)]">
+            <Optional title="Plan for tomorrow" text={form.nextPlan}>
               <PlanChips plan={form.nextPlan} onChange={(nextPlan) => setForm((f) => ({ ...f, nextPlan }))} />
               <textarea
-                id="update-next"
+                aria-label="Plan for tomorrow"
                 value={form.nextPlan}
                 onChange={(e) => setForm((f) => ({ ...f, nextPlan: e.target.value }))}
                 maxLength={2000}
@@ -211,17 +205,10 @@ export function MyDayEditor({
                 className={fieldClass}
                 placeholder="What you will pick up next"
               />
-            </div>
-            <div>
-              <FieldLabel
-                htmlFor="update-blockers"
-                icon={<AlertTriangle size={15} />}
-                tone="bg-amber-50 text-amber-700"
-              >
-                Blockers / help needed
-              </FieldLabel>
+            </Optional>
+            <Optional title="Blockers / help needed" text={form.blockers}>
               <textarea
-                id="update-blockers"
+                aria-label="Blockers / help needed"
                 value={form.blockers}
                 onChange={(e) => setForm((f) => ({ ...f, blockers: e.target.value }))}
                 maxLength={2000}
@@ -229,30 +216,36 @@ export function MyDayEditor({
                 className={fieldClass}
                 placeholder="Anything a manager should know or help with"
               />
-            </div>
+            </Optional>
           </div>
 
-          {message && <Message message={message} />}
-
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border)] pt-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                className="btn-secondary min-h-11"
-                disabled={busy || day.update?.status === 'leave'}
-                onClick={() => void save('leave')}
-              >
-                <Palmtree size={15} aria-hidden="true" /> On leave {dayWord}
-              </button>
-              {writing && (
-                <button type="button" className="btn-ghost min-h-11" onClick={() => setWriting(false)}>
-                  Keep leave
+          {/* Always in sight, however long the form is. Solid, because the form passes under it. */}
+          <div className="sticky bottom-0 z-10 -mx-4 rounded-b-[21px] border-t border-[var(--border)] bg-[var(--input-bg)] px-4 py-3 sm:-mx-5 sm:px-5">
+            {message && <Message message={message} />}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  className="btn-secondary min-h-11 max-sm:!px-4"
+                  disabled={busy || day.update?.status === 'leave'}
+                  onClick={() => void save('leave')}
+                >
+                  <Palmtree size={15} aria-hidden="true" /> On leave {dayWord}
                 </button>
-              )}
+                {writing && (
+                  <button type="button" className="btn-ghost min-h-11" onClick={() => setWriting(false)}>
+                    Keep leave
+                  </button>
+                )}
+              </div>
+              <button
+                type="submit"
+                className="btn-primary min-h-11 max-sm:!px-4 sm:min-w-40"
+                disabled={busy || !trimBullets(form.done).trim()}
+              >
+                {busy ? 'Saving…' : day.update?.status === 'posted' ? 'Save changes' : 'Post update'}
+              </button>
             </div>
-            <button type="submit" className="btn-primary min-h-11 min-w-40" disabled={busy || !form.done.trim()}>
-              {busy ? 'Saving…' : day.update?.status === 'posted' ? 'Save changes' : 'Post update'}
-            </button>
           </div>
         </form>
       )}
@@ -260,24 +253,29 @@ export function MyDayEditor({
   )
 }
 
-function FieldLabel({
-  htmlFor,
-  icon,
-  tone,
-  children,
-}: {
-  htmlFor: string
-  icon: React.ReactNode
-  tone: string
-  children: React.ReactNode
-}) {
+/** A part most days do not need: closed until it is opened, and saying what is in it when it is closed again. */
+function Optional({ title, text, children }: { title: string; text: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(text.trim() !== '')
+  const id = useId()
+  const first = textItems(text)[0]
+  const Icon = open ? Minus : Plus
   return (
-    <label htmlFor={htmlFor} className="flex items-center gap-2 text-sm font-bold text-[var(--text-heading)]">
-      <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-lg ${tone}`}>
-        {icon}
-      </span>
-      <span>{children}</span>
-    </label>
+    <div className="border-b border-[var(--border)] last:border-b-0">
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => setOpen(!open)}
+        className="flex min-h-12 w-full cursor-pointer items-center gap-2.5 text-left text-sm font-bold text-[var(--text-heading)]"
+      >
+        <Icon size={15} aria-hidden="true" className="shrink-0 text-[var(--mute)]" />
+        <span className="shrink-0">{title}</span>
+        {!open && first && <span className="min-w-0 truncate text-[13px] font-normal text-[var(--mute)]">{first}</span>}
+      </button>
+      <div id={id} hidden={!open} className="pb-4">
+        {children}
+      </div>
+    </div>
   )
 }
 
@@ -285,7 +283,7 @@ function Message({ message }: { message: { kind: 'error' | 'saved'; text: string
   return (
     <p
       role={message.kind === 'error' ? 'alert' : 'status'}
-      className="mt-3 rounded-xl border px-3 py-2 text-sm font-semibold"
+      className="mb-3 rounded-xl border px-3 py-2 text-sm font-semibold"
     >
       {message.text}
     </p>
@@ -293,8 +291,8 @@ function Message({ message }: { message: { kind: 'error' | 'saved'; text: string
 }
 
 function StatusChip({ update }: { update: DailyUpdate | null }) {
-  const base = 'inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wide'
+  const base = 'inline-flex items-center gap-1 text-xs font-semibold'
   if (!update) return <span className={`${base} text-[var(--mute)]`}>Not posted yet</span>
   if (update.status === 'leave') return <span className={`${base} text-sky-700`}>On leave</span>
-  return <span className={`${base} text-emerald-700`}>Posted · still editable</span>
+  return <span className={`${base} text-emerald-700`}>Posted, still editable</span>
 }

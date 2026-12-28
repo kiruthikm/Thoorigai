@@ -57,8 +57,18 @@ export function activityLines(activity: DailyActivity): string[] {
   return lines
 }
 
-/** Text to start the "What I did" box with: one bullet per activity line, then a line to add the rest. */
+/** Text to start the "What I did" box with: one bullet per activity line. */
 export function activityDraft(activity: DailyActivity): string {
-  const lines = activityLines(activity)
-  return lines.length === 0 ? '' : `${lines.map((line) => `- ${line}`).join('\n')}\n- `
+  return activityLines(activity)
+    .map((line) => `- ${line}`)
+    .join('\n')
 }
+
+/** What Enter does at the end of a list: starts the next bullet. Null when the text does not end in a bulleted line. */
+export function nextBullet(text: string): string | null {
+  const last = text.slice(text.lastIndexOf('\n') + 1)
+  return /^- \S/.test(last) ? `${text}\n- ` : null
+}
+
+/** The text without the empty lines and empty bullets left at its end. */
+export const trimBullets = (text: string): string => text.replace(/(^|\n)(\s*-?\s*(\n|$))+$/, '')
