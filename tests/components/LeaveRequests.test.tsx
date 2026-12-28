@@ -45,7 +45,7 @@ describe('someone asking for leave', () => {
   it('sends the days and the reason, then closes the form', async () => {
     const user = userEvent.setup()
     show([])
-    expect(screen.getByText('No leave requests.')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'No leave requests yet' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: 'Request leave' }))
     await user.type(screen.getByLabelText(/^Reason/), 'fever')
     await user.click(screen.getByRole('button', { name: 'Send request' }))

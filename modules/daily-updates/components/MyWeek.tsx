@@ -7,26 +7,18 @@ import { CARD } from './styles'
 
 type State = 'posted' | 'leave' | 'off' | 'today' | 'missed' | 'ahead'
 
-const STATES: Record<State, { label: string; tile: string; icon: React.ReactNode }> = {
-  posted: { label: 'Posted', tile: 'border-emerald-200 bg-emerald-50 text-emerald-800', icon: <Check size={14} /> },
-  leave: { label: 'Leave', tile: 'border-sky-200 bg-sky-50 text-sky-800', icon: <Palmtree size={14} /> },
+const STATES: Record<State, { label: string; tone: string; icon: React.ReactNode }> = {
+  posted: { label: 'Posted', tone: 'text-emerald-700', icon: <Check size={14} /> },
+  leave: { label: 'Leave', tone: 'text-sky-700', icon: <Palmtree size={14} /> },
   // The label is replaced by the kind of day off ("Holiday", "Office closed").
-  off: {
-    label: 'Day off',
-    tile: 'border-[var(--border)] bg-[var(--panel)] text-[var(--mute)]',
-    icon: <CalendarOff size={14} />,
-  },
-  today: { label: 'To post', tile: 'border-amber-300 bg-amber-50 text-amber-800', icon: <PencilLine size={14} /> },
-  missed: {
-    label: 'Missed',
-    tile: 'border-dashed border-[var(--border)] text-[var(--mute)]',
-    icon: <Minus size={14} />,
-  },
-  ahead: { label: 'Ahead', tile: 'border-[var(--border)] text-[var(--mute)]', icon: null },
+  off: { label: 'Day off', tone: 'text-[var(--mute)]', icon: <CalendarOff size={14} /> },
+  today: { label: 'To post', tone: 'text-amber-700', icon: <PencilLine size={14} /> },
+  missed: { label: 'Missed', tone: 'text-[var(--mute)]', icon: <Minus size={14} /> },
+  ahead: { label: 'Ahead', tone: 'text-[var(--mute)]', icon: null },
 }
 
 /**
- * Your own Monday to Saturday: which days are in, and which are still open. A holiday or closure, and a day the
+ * One slim row, your own Monday to Saturday: which days are in, and which are still open. A holiday or closure, and a day the
  * calendar has you on leave, is not a day you owe an update for.
  */
 export function MyWeek({
@@ -58,16 +50,19 @@ export function MyWeek({
   }
 
   return (
-    <section aria-labelledby="my-week-heading" className={`${CARD} p-4 sm:p-5`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="my-week-heading" className="text-base font-bold text-[var(--text-heading)]">
+    <section
+      aria-labelledby="my-week-heading"
+      className={`${CARD} flex flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3 sm:px-5`}
+    >
+      <div className="flex w-full items-baseline justify-between gap-3 lg:w-auto lg:flex-col lg:gap-0">
+        <h2 id="my-week-heading" className="text-sm font-bold text-[var(--text-heading)]">
           This week
         </h2>
-        <p className="text-xs font-semibold text-[var(--mute)]">
+        <span className="text-xs text-[var(--mute)]">
           {done} of {due.length} {due.length === 1 ? 'day' : 'days'} in
-        </p>
+        </span>
       </div>
-      <ol className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-6">
+      <ol className="grid min-w-0 flex-1 grid-cols-3 gap-x-3 gap-y-2 sm:grid-cols-6">
         {days.map((day) => {
           const kind = stateOf(day)
           const state = STATES[kind]
@@ -79,15 +74,15 @@ export function MyWeek({
               key={day}
               aria-current={day === today ? 'date' : undefined}
               title={off?.title ?? undefined}
-              className={`rounded-2xl border px-3 py-2.5 ${state.tile} ${
-                day === today ? 'ring-2 ring-[var(--g1)] ring-offset-1 ring-offset-transparent' : ''
-              }`}
+              className={`min-w-0 border-l-2 py-0.5 pl-3 ${day === today ? '!border-[var(--g1)]' : ''}`}
             >
-              <span className="block text-sm font-extrabold">
+              <span
+                className={`block text-[13px] ${day === today ? 'font-extrabold text-[var(--text-heading)]' : 'font-semibold text-[var(--text)]'}`}
+              >
                 {weekday} {date}
               </span>
-              <span className="mt-1 flex items-center gap-1 text-xs font-semibold">
-                <span aria-hidden="true">{state.icon}</span>
+              <span className={`flex items-center gap-1 text-xs font-medium ${state.tone}`}>
+                {state.icon && <span aria-hidden="true">{state.icon}</span>}
                 {off ? offDayLabel(off) : state.label}
                 {off?.title && <span className="sr-only">: {off.title}</span>}
               </span>

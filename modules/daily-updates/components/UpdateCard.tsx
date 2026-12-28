@@ -38,6 +38,7 @@ export function UpdateCard({
   canAcknowledge = false,
   showDate = true,
   compact = false,
+  bare = false,
 }: {
   update: DailyUpdate
   /** Shown instead of the date, e.g. the person's name in the team view. */
@@ -46,6 +47,8 @@ export function UpdateCard({
   showDate?: boolean
   /** Narrow column (your own history): tighter, without the app activity list. */
   compact?: boolean
+  /** Inside another card (a row of your history): no card of its own. */
+  bare?: boolean
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -69,7 +72,11 @@ export function UpdateCard({
 
   return (
     <article
-      className={`${CARD} ${compact ? 'p-4' : 'p-4 sm:p-5'} ${hasBlockers ? '!border-amber-300 border-l-4' : ''}`}
+      className={
+        bare
+          ? 'px-4 pb-4 sm:px-5'
+          : `${CARD} ${compact ? 'p-4' : 'p-4 sm:p-5'} ${hasBlockers ? '!border-amber-300 border-l-4' : ''}`
+      }
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">

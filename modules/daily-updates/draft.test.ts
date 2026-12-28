@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activityDraft, activityLines, parseActivity } from './draft'
+import { activityDraft, activityLines, nextBullet, parseActivity, trimBullets } from './draft'
 
 describe('parseActivity', () => {
   it('reads the counts from the database', () => {
@@ -66,13 +66,30 @@ describe('activityLines', () => {
 })
 
 describe('activityDraft', () => {
-  it('turns the lines into bullets and leaves a bullet for the rest of the day', () => {
+  it('turns the lines into bullets', () => {
     expect(activityDraft(parseActivity({ studentsAdded: 2, paymentsRecorded: 1 }))).toBe(
-      '- Added 2 new students\n- Recorded 1 payment\n- ',
+      '- Added 2 new students\n- Recorded 1 payment',
     )
   })
 
   it('starts empty when nothing happened in the app', () => {
     expect(activityDraft(parseActivity({}))).toBe('')
+  })
+})
+
+describe('writing a list by hand', () => {
+  it('starts the next bullet after a bulleted line, and leaves plain or empty lines alone', () => {
+    expect(nextBullet('- One')).toBe('- One\n- ')
+    expect(nextBullet('- One\n- Two')).toBe('- One\n- Two\n- ')
+    expect(nextBullet('One')).toBeNull()
+    expect(nextBullet('- One\n- ')).toBeNull()
+    expect(nextBullet('')).toBeNull()
+  })
+
+  it('drops empty bullets and lines from the end only', () => {
+    expect(trimBullets('- One\n- \n-\n\n')).toBe('- One')
+    expect(trimBullets('- One\n\n- Two')).toBe('- One\n\n- Two')
+    expect(trimBullets('Ends with a dash -')).toBe('Ends with a dash -')
+    expect(trimBullets('- ')).toBe('')
   })
 })

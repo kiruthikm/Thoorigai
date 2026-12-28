@@ -65,8 +65,11 @@ describe('MyDayEditor', () => {
       />,
     )
     const done = screen.getByLabelText(/What I did/)
-    expect(done).toHaveValue('- Marked attendance for 3 students\n- Added 1 new student\n- ')
-    await user.type(done, 'Called two parents')
+    expect(done).toHaveValue('- Marked attendance for 3 students\n- Added 1 new student')
+    // Enter carries on the list, and the empty bullet it leaves at the end is not saved.
+    await user.type(done, '{Enter}Called two parents{Enter}')
+    expect(done).toHaveValue('- Marked attendance for 3 students\n- Added 1 new student\n- Called two parents\n- ')
+    await user.click(screen.getByRole('button', { name: 'Blockers / help needed' }))
     await user.type(screen.getByLabelText('Blockers / help needed'), 'Projector broken')
     await user.click(screen.getByRole('button', { name: 'Post update' }))
 
@@ -93,7 +96,7 @@ describe('MyDayEditor', () => {
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Yesterday' }))
-    expect(screen.getByLabelText(/What I did/)).toHaveValue('- Recorded 2 payments\n- ')
+    expect(screen.getByLabelText(/What I did/)).toHaveValue('- Recorded 2 payments')
     await user.click(screen.getByRole('button', { name: /On leave that day/ }))
     expect(sentBody()).toMatchObject({ workDate: '2026-12-03', status: 'leave' })
   })
@@ -160,6 +163,7 @@ describe('filling in by tapping', () => {
     await user.click(fill.getByRole('button', { name: '20 calls' }))
     // Another count replaces the first one.
     await user.click(fill.getByRole('button', { name: '30 calls' }))
+    await user.click(screen.getByRole('button', { name: 'Plan for tomorrow' }))
     await user.click(
       within(screen.getByRole('group', { name: 'Quick plan' })).getByRole('button', { name: 'Projects' }),
     )
@@ -187,6 +191,50 @@ describe('filling in by tapping', () => {
     // "Guided interns" was posted on two days, so it is offered; a second tap takes it out.
     await user.click(fill.getByRole('button', { name: 'Guided interns' }))
     expect(done).toHaveValue('- Morning: Took Gen-AI class\n- Morning: Prepared class notes')
+  })
+})
+
+describe('keeping the form short', () => {
+  it('shows a few choices until More, and keeps a picked one in sight after Fewer', async () => {
+    const user = userEvent.setup()
+    render(<MyDayEditor today={day('2026-12-04', 'Today')} yesterday={day('2026-12-03', 'Yesterday')} />)
+    const fill = within(screen.getByRole('group', { name: 'Quick fill' }))
+    expect(fill.queryByRole('button', { name: 'Meeting' })).not.toBeInTheDocument()
+    await user.click(fill.getByRole('button', { name: 'More' }))
+    await user.click(fill.getByRole('button', { name: 'Meeting' }))
+    await user.click(fill.getByRole('button', { name: 'Fewer' }))
+    expect(fill.getByRole('button', { name: 'Meeting' })).toHaveAttribute('aria-pressed', 'true')
+    expect(fill.queryByRole('button', { name: 'Learning' })).not.toBeInTheDocument()
+  })
+
+  it('opens the plan when it holds something, and says what is in it once closed', async () => {
+    const user = userEvent.setup()
+    render(
+      <MyDayEditor
+        today={day('2026-12-04', 'Today', update({ nextPlan: '- Guide interns' }))}
+        yesterday={day('2026-12-03', 'Yesterday')}
+      />,
+    )
+    const plan = screen.getByRole('button', { name: 'Plan for tomorrow' })
+    expect(plan).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Blockers / help needed' })).toHaveAttribute('aria-expanded', 'false')
+    await user.click(plan)
+    expect(plan).toHaveTextContent('Guide interns')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(sentBody()).toMatchObject({ nextPlan: '- Guide interns' })
+  })
+
+  it('offers work done in the app since the update was saved, once', async () => {
+    const user = userEvent.setup()
+    render(
+      <MyDayEditor
+        today={day('2026-12-04', 'Today', update({ done: '- My own words' }), { paymentsRecorded: 1 })}
+        yesterday={day('2026-12-03', 'Yesterday')}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: /work done in the app/ }))
+    expect(screen.getByLabelText(/What I did/)).toHaveValue('- My own words\n- Recorded 1 payment')
+    expect(screen.queryByRole('button', { name: /work done in the app/ })).not.toBeInTheDocument()
   })
 })
 

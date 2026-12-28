@@ -32,24 +32,24 @@ function updates(count: number): DailyUpdate[] {
   })
 }
 
-const cards = () => within(screen.getByRole('list', { name: 'Your history' })).getAllByRole('article')
+const cards = () => within(screen.getByRole('list', { name: 'Your history' })).getAllByRole('listitem')
 
 describe('MyHistory', () => {
   it('shows the latest few first, with how many there are in all', () => {
     render(<MyHistory updates={updates(25)} />)
-    expect(cards()).toHaveLength(6)
+    expect(cards()).toHaveLength(8)
     expect(screen.getByText('Work number 1')).toBeInTheDocument()
-    expect(screen.queryByText('Work number 7')).not.toBeInTheDocument()
+    expect(screen.queryByText('Work number 9')).not.toBeInTheDocument()
     expect(screen.getByRole('heading', { name: /Your history/ })).toHaveTextContent('25 updates')
-    expect(screen.getByRole('button', { name: 'Show earlier updates (19 more)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show earlier updates (17 more)' })).toBeInTheDocument()
   })
 
   it('adds ten more each time “Show earlier” is pressed, and stops offering it at the end', async () => {
     const user = userEvent.setup()
     render(<MyHistory updates={updates(25)} />)
     await user.click(screen.getByRole('button', { name: /Show earlier updates/ }))
-    expect(cards()).toHaveLength(16)
-    expect(screen.getByRole('button', { name: 'Show earlier updates (9 more)' })).toBeInTheDocument()
+    expect(cards()).toHaveLength(18)
+    expect(screen.getByRole('button', { name: 'Show earlier updates (7 more)' })).toBeInTheDocument()
     await user.click(screen.getByRole('button', { name: /Show earlier updates/ }))
     expect(cards()).toHaveLength(25)
     expect(screen.getByText('Work number 25')).toBeInTheDocument()
@@ -66,16 +66,43 @@ describe('MyHistory', () => {
 
   it('says so when the page could not load any more, once all of what it did load is showing', async () => {
     const user = userEvent.setup()
-    render(<MyHistory updates={updates(8)} limit={8} />)
-    expect(screen.queryByText('These are your latest 8 updates.')).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Show earlier updates (2 more)' }))
-    expect(cards()).toHaveLength(8)
-    expect(screen.getByText('These are your latest 8 updates.')).toBeInTheDocument()
+    render(<MyHistory updates={updates(9)} limit={9} />)
+    expect(screen.queryByText('These are your latest 9 updates.')).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Show earlier updates (1 more)' }))
+    expect(cards()).toHaveLength(9)
+    expect(screen.getByText('These are your latest 9 updates.')).toBeInTheDocument()
   })
 
   it('says nothing about a limit when fewer than the limit were loaded', () => {
     render(<MyHistory updates={updates(5)} limit={8} />)
     expect(screen.queryByText(/latest \d+ updates/)).not.toBeInTheDocument()
+  })
+
+  it('is a line per day that opens the whole update, with blockers and replies flagged', async () => {
+    const user = userEvent.setup()
+    const [latest, older] = updates(2)
+    const reply = {
+      id: 'r',
+      authorId: 'm',
+      authorName: 'Asha',
+      body: 'Good to hear',
+      createdAt: '2026-12-28T12:00:00Z',
+    }
+    render(
+      <MyHistory
+        updates={[
+          { ...latest, replies: [reply] },
+          { ...older, blockers: 'Need data' },
+        ]}
+      />,
+    )
+    // Someone answered the latest one, so it starts open.
+    expect(screen.getByText('Good to hear')).toBeInTheDocument()
+    const row = screen.getByRole('button', { name: /27 Dec.*Work number 2.*Blocker/ })
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Need data')).not.toBeInTheDocument()
+    await user.click(row)
+    expect(screen.getByText('Need data')).toBeInTheDocument()
   })
 
   it('keeps the empty state', () => {

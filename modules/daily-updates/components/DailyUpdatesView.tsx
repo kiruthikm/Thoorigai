@@ -42,13 +42,11 @@ export function DailyUpdatesView(props: DailyUpdatesViewProps) {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-3xl font-extrabold tracking-tight text-[var(--text-heading)]">Daily updates</h1>
-          <p className="mt-1 text-sm text-[var(--mute)]">
-            {isManager
-              ? view === 'team'
-                ? 'What everyone did each day. Acknowledge and reply to the team’s updates.'
-                : 'Post what you did today. Your updates sit alongside the team’s.'
-              : 'Post what you did each day. Your manager reads it and may reply.'}
-          </p>
+          {view === 'team' && (
+            <p className="mt-1 text-sm text-[var(--mute)]">
+              What everyone did each day. Acknowledge and reply to the team’s updates.
+            </p>
+          )}
         </div>
         {isManager && (
           <nav
