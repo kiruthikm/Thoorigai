@@ -881,6 +881,73 @@ export type Database = {
         }
         Relationships: []
       }
+      leave_requests: {
+        Row: {
+          calendar_event_id: string | null
+          comment: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          end_date: string
+          id: string
+          reason: string
+          start_date: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          calendar_event_id?: string | null
+          comment?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          end_date: string
+          id?: string
+          reason?: string
+          start_date: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          calendar_event_id?: string | null
+          comment?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          end_date?: string
+          id?: string
+          reason?: string
+          start_date?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leave_requests_calendar_event_id_fkey"
+            columns: ["calendar_event_id"]
+            isOneToOne: false
+            referencedRelation: "calendar_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leave_requests_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leave_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification_reads: {
         Row: {
           notification_id: string
@@ -1562,6 +1629,7 @@ export type Database = {
         Returns: boolean
       }
       classes_closed_on: { Args: { p_date: string }; Returns: boolean }
+      cancel_leave_request: { Args: { p_id: string }; Returns: undefined }
       compute_payment_tax: {
         Args: { p_amount: number; p_inclusive: boolean; p_rate: number }
         Returns: {
@@ -1594,6 +1662,10 @@ export type Database = {
         Returns: Json
       }
       current_india_date: { Args: never; Returns: string }
+      decide_leave_request: {
+        Args: { p_comment?: string; p_decision: string; p_id: string }
+        Returns: undefined
+      }
       delete_calendar_event: { Args: { p_id: string }; Returns: undefined }
       get_app_readiness: {
         Args: { p_expected_migration: string }
@@ -1612,6 +1684,7 @@ export type Database = {
         Args: { p_end_date: string; p_start_date: string }
         Returns: Json
       }
+      get_leave_requests: { Args: never; Returns: Json }
       get_working_calendar: {
         Args: { p_from: string; p_to: string }
         Returns: Json
@@ -1769,6 +1842,10 @@ export type Database = {
       refresh_automatic_batch_ends: { Args: never; Returns: number }
       remove_signatory: { Args: { p_name: string }; Returns: undefined }
       remove_signature: { Args: { p_profile_id: string }; Returns: undefined }
+      request_leave: {
+        Args: { p_end_date?: string; p_reason?: string; p_start_date: string }
+        Returns: Json
+      }
       save_calendar_event: {
         Args: {
           p_closes_classes?: boolean

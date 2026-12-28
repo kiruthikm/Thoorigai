@@ -21,6 +21,7 @@ export function DayPanel({
   items,
   status,
   canEdit,
+  canEditLeave,
   updatesHref,
   onClose,
   onAdd,
@@ -33,6 +34,8 @@ export function DayPanel({
   items: CalendarItem[]
   status: DayStatus
   canEdit: boolean
+  /** Leave is for admins to add, change and remove. */
+  canEditLeave: boolean
   /** Where this day's daily updates are read; null when there is nothing to read (a coming day, a day off). */
   updatesHref: string | null
   onClose: () => void
@@ -73,7 +76,7 @@ export function DayPanel({
                 </span>
                 {item.note && <span className="break-words text-xs text-[var(--text)]">{item.note}</span>}
               </span>
-              {canEdit && item.eventId && (
+              {canEdit && item.eventId && (item.kind !== 'leave' || canEditLeave) && (
                 <span className="flex shrink-0">
                   <button
                     type="button"

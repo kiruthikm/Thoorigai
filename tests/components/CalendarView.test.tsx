@@ -64,6 +64,7 @@ function setup(over: Partial<React.ComponentProps<typeof CalendarView>> = {}) {
       initialOpen
       canEdit
       isManager
+      canManageLeave
       people={people}
       {...over}
     />,
@@ -168,6 +169,21 @@ describe('what each person sees', () => {
     await user.click(day('2027-01-26'))
     expect(screen.getByRole('button', { name: 'Edit Republic Day' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Delete Republic Day' })).toBeInTheDocument()
+  })
+
+  it('leaves leave to admins: a moderator can neither add nor change it, and an admin sees how many wait', async () => {
+    const user = userEvent.setup()
+    const { unmount } = setup({ canManageLeave: false })
+    expect(screen.queryByRole('button', { name: 'Edit Priya Raman on leave' })).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Leave requests' })).toHaveAttribute('href', '/calendar/leave')
+    await user.click(screen.getByRole('button', { name: 'New event' }))
+    const kinds = within(screen.getByRole('group', { name: 'What is it?' }))
+    expect(kinds.getByRole('button', { name: 'Event' })).toBeInTheDocument()
+    expect(kinds.queryByRole('button', { name: 'Leave' })).not.toBeInTheDocument()
+    unmount()
+    setup({ leaveWaiting: 2 })
+    expect(screen.getByRole('button', { name: 'Edit Priya Raman on leave' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Leave requests (2)' })).toBeInTheDocument()
   })
 
   it('gives staff the calendar to read with nothing to change', async () => {

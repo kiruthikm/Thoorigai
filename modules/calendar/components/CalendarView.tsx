@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
 import '../calendar.css'
@@ -74,6 +75,8 @@ export function CalendarView({
   viewChosen = true,
   canEdit,
   isManager,
+  canManageLeave,
+  leaveWaiting = 0,
   people,
 }: {
   data: CalendarData
@@ -90,9 +93,14 @@ export function CalendarView({
   canEdit: boolean
   /** Admins and moderators read everyone's daily updates. */
   isManager: boolean
+  /** Admins answer leave requests, and so are the ones who put leave on the calendar. */
+  canManageLeave: boolean
+  /** How many leave requests wait for this person to answer. */
+  leaveWaiting?: number
   people: CalendarPerson[]
 }) {
   const router = useRouter()
+  const waiting = leaveWaiting > 0 ? ` (${leaveWaiting})` : ''
   const [date, setDate] = useState(initialDate)
   const [view, setView] = useState<CalendarViewMode>(initialView)
   const [open, setOpen] = useState(() => pendingOpen ?? initialOpen)
@@ -221,8 +229,22 @@ export function CalendarView({
     <div className="cal-root flex w-full min-w-0 flex-[1_0_auto] flex-col gap-4 text-[var(--text)]">
       <header className="flex items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold text-[var(--text-heading)]">Calendar</h1>
+        <Link
+          href="/calendar/leave"
+          aria-label={`Leave requests${waiting}`}
+          className="cal-control ml-auto whitespace-nowrap px-2.5"
+        >
+          <span>
+            Leave<span className="max-sm:hidden"> requests</span>
+            {waiting}
+          </span>
+        </Link>
         {canEdit && (
-          <button type="button" className="cal-primary cursor-pointer" onClick={() => setForm(blankForm(date))}>
+          <button
+            type="button"
+            className="cal-primary cursor-pointer whitespace-nowrap"
+            onClick={() => setForm(blankForm(date))}
+          >
             <Plus size={15} aria-hidden="true" /> New event
           </button>
         )}
@@ -381,6 +403,7 @@ export function CalendarView({
               items={itemsOn(date, items)}
               status={status}
               canEdit={canEdit}
+              canEditLeave={canManageLeave}
               updatesHref={updatesHref}
               onClose={closeDay}
               onAdd={() => setForm(blankForm(date))}
@@ -397,6 +420,7 @@ export function CalendarView({
           items={items}
           rules={data.weeklyOff}
           people={people}
+          canAddLeave={canManageLeave}
           today={today}
           viewedYear={year}
           onClose={() => setForm(null)}

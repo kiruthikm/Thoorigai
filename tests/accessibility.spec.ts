@@ -34,6 +34,7 @@ test.describe('authenticated admin pages', () => {
     ['/calendar?view=week', 'calendar week'],
     ['/calendar?view=agenda', 'calendar agenda'],
     ['/calendar?view=year', 'calendar year'],
+    ['/calendar/leave', 'leave requests'],
     ['/settings/brand', 'brand settings'],
     ['/settings/gst', 'GST settings'],
   ] as const) {

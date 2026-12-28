@@ -24,6 +24,7 @@ export function EventDialog({
   items,
   rules,
   people,
+  canAddLeave,
   today,
   viewedYear,
   onClose,
@@ -34,6 +35,8 @@ export function EventDialog({
   items: CalendarItem[]
   rules: readonly WeeklyOffRule[]
   people: CalendarPerson[]
+  /** Only admins put leave on the calendar; everyone else asks for it. */
+  canAddLeave: boolean
   today: string
   viewedYear: number
   onClose: () => void
@@ -85,7 +88,7 @@ export function EventDialog({
           <fieldset className="min-w-0 border-0 p-0">
             <legend className={LABEL}>What is it?</legend>
             <div className="mt-2 flex flex-wrap gap-2">
-              {FORM_KINDS.map((kind) => {
+              {FORM_KINDS.filter((kind) => canAddLeave || kind !== 'leave').map((kind) => {
                 const on = form.kind === kind
                 return (
                   <button

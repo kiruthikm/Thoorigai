@@ -25,6 +25,7 @@ const sectionNames: Record<Resource, string> = {
   updates: 'Daily updates',
   signatures: 'Signatures',
   calendar: 'The calendar',
+  leave: 'Leave requests',
 }
 
 const actions: readonly Action[] = ['read', 'create', 'update', 'delete', 'issue', 'grade', 'export', 'manage']

@@ -17,6 +17,7 @@ const readable = (message: string) => message.replace(/^CALENDAR_[A-Z_]+:\s*/, '
 
 function calendarError(error: { code?: string; message?: string } | null): never {
   const message = error?.message ?? ''
+  if (message.startsWith('LEAVE_ADMIN')) throw new ForbiddenError('Only admins add, change or remove leave.')
   if (error?.code === '42501') throw new ForbiddenError('Only admins and moderators change the calendar.')
   if (error?.code === '23505' || message.includes('CALENDAR_DUPLICATE')) throw new ConflictError(readable(message))
   if (error?.code === 'P0002' || message.includes('CALENDAR_NOT_FOUND')) {
