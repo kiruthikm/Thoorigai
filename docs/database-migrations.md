@@ -115,6 +115,10 @@ The repository includes `supabase/config.toml`; `pnpm test:ci` uses only this lo
 - Triggers on `calendar_events` refuse a leave entry added, changed or removed by anyone but an admin (**moderators could before**), and keep a request in step with its entry. A script with no signed-in person is not held to it. Existing leave entries are not changed.
 - Rollback notes are at the top of the file. Apply it in the SQL editor and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
 
+## Daily leave notifies admins
+
+`20270104120000_daily_leave_notifies_admins.sql` tells each other admin when someone marks a day as leave in Daily updates, through triggers on `daily_updates`. It adds no table and changes no existing data. Rollback notes are at the top of the file. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
+
 ## Before a remote push
 
 1. Confirm the CLI is linked to the intended staging Supabase project and inspect `pnpm exec supabase migration list --linked`.

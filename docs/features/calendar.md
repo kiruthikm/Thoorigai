@@ -79,7 +79,7 @@ The note on a leave entry is a private reason. The database function `get_calend
 - A waiting request can be withdrawn by the person. Once approved, an admin changes it on the calendar: new dates there are new dates on the request, and removing the entry marks the request cancelled.
 - An answer is final. An admin may answer their own request.
 - Because approval is for admins, only admins can put leave on the calendar directly. The database enforces this, not only the screen.
-- Marking "On leave today" in Daily updates still shows on the calendar without a request: it records the day, it does not ask for it.
+- Marking "On leave today" in Daily updates still shows on the calendar without a request: it records the day (a sick day, for example), it does not ask for it. Each admin gets a notification, unless the calendar already has that person on leave that day. Changing the day back to an ordinary update takes the notification back.
 
 ## Working days for the team
 
