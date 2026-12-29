@@ -153,7 +153,7 @@ describe('AddStudent', () => {
     await user.type(screen.getByLabelText('Custom length'), '20')
     // 20 days from Monday 21 Dec is Sunday 10 Jan: the last class day before it is Friday 8 Jan.
     expect(screen.getByTestId('custom-end-result')).toHaveTextContent('Ends 8 Jan 2027')
-    expect(screen.getByTestId('custom-end-result')).toHaveTextContent('the course would end 19 Mar 2027')
+    expect(screen.getByTestId('custom-end-result')).toHaveTextContent('The course would end 19 Mar 2027')
     expect(screen.getByLabelText('Custom end date')).toHaveValue('2027-01-08')
 
     await user.type(screen.getByLabelText(/Student Name/), 'Asha Kumar')

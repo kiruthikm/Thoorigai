@@ -28,7 +28,7 @@ import { CERTIFICATE_QR_OPTIONS } from '@/modules/certificates/qr'
 import { VerifyChrome } from '../VerifyChrome'
 import { VerifyCodeForm } from '../VerifyCodeForm'
 import { InvoiceCopy } from '@/modules/payments/components/InvoiceCopy'
-import { CredentialActions, VerificationLink } from './CredentialActions'
+import { CredentialActions } from './CredentialActions'
 import { pdfFileName } from './download-certificate'
 import { DocumentStage } from './DocumentStage'
 import '@/modules/payments/invoice-paper.css'
@@ -46,8 +46,8 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const what = credential.kind === 'certificate' ? credential.courseName || 'Certificate' : 'Invoice'
   const title =
     credential.kind === 'certificate'
-      ? `${credential.holderName} — ${what}`
-      : `Invoice ${credential.invoiceNumber ?? ''} — ${credential.holderName}`.trim()
+      ? `${credential.holderName}, ${what}`
+      : `Invoice ${credential.invoiceNumber ?? ''}, ${credential.holderName}`
   const description =
     credential.kind === 'certificate'
       ? `Verified certificate issued to ${credential.holderName} by ${credential.issuerName} on ${formatCredentialDate(credential.issueDate)}.`
@@ -130,12 +130,6 @@ function IssuerCard({ issuerName }: { issuerName: string }) {
             {brand.legalName} · {brand.tagline}
           </div>
         </div>
-      </div>
-      <div className="mt-3 text-xs text-[#475569]">
-        Questions about this credential:{' '}
-        <a className="font-semibold text-[#0f172a] underline" href={`mailto:${brand.supportEmail}`}>
-          {brand.supportEmail}
-        </a>
       </div>
     </section>
   )
@@ -244,7 +238,6 @@ async function CertificateView({ credential }: { credential: Valid }) {
           see your name, course, issue date, certificate ID, skills and the signatories. Share it only with people you
           want to see these. To correct a detail or have a certificate withdrawn, contact the academy office.
         </p>
-        <VerificationLink url={url} />
       </aside>
     </div>
   )
@@ -291,7 +284,7 @@ async function InvoiceView({ credential }: { credential: Valid }) {
             Invoice <span className="font-mono">{number}</span>
           </h1>
           <div className="mt-1 text-sm text-[#64748b]">
-            Compare these details with the invoice you were given. If any differ, the document has been altered.
+            Check that these details match the invoice you were given. If something is different, contact us.
           </div>
         </div>
         <dl className="verify-cert-details divide-y divide-black/5 border-y border-black/5">
@@ -327,7 +320,6 @@ async function InvoiceView({ credential }: { credential: Valid }) {
           the whole invoice, including the mobile number, student ID, amounts, balance and payment details. Share it
           only with people you want to see these. To correct a detail, contact the academy office.
         </p>
-        <VerificationLink url={url} />
       </aside>
     </div>
   )

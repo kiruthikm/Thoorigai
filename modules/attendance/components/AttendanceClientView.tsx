@@ -846,7 +846,7 @@ export function AttendanceClientView({
               <div>
                 <h2 className="text-base font-bold text-slate-900">Attendance by Course</h2>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  Percentage of attended sessions across active curricula, with risk alerts for rates below 75%.
+                  Share of classes attended in each course. Anything below 75% is flagged.
                 </p>
               </div>
               <button
@@ -952,9 +952,7 @@ export function AttendanceClientView({
               <div className="p-4 sm:p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/50">
                 <div>
                   <h2 className="text-base font-bold text-slate-900">Student Attendance Breakdown</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Individual attendance logs for students enrolled in the selected course.
-                  </p>
+                  <p className="text-xs text-slate-500 mt-0.5">Attendance of each student in the selected course.</p>
                 </div>
                 <button
                   type="button"

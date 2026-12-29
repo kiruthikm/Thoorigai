@@ -300,9 +300,7 @@ export function CertificatePrint({
           <aside className="edit-sidebar edit-sidebar-light">
             <div className="edit-sidebar-header edit-sidebar-header-light">
               <h1 className="edit-form-heading">Certificate Details</h1>
-              <p className="edit-form-sub">
-                Fill in the fields below — the certificate on the right updates instantly.
-              </p>
+              <p className="edit-form-sub">Fill in the fields below. The certificate updates as you type.</p>
             </div>
 
             <div className="edit-sidebar-body">

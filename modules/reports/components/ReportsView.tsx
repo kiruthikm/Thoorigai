@@ -206,7 +206,7 @@ export function ReportsView({
           <div className="panel-header chart-panel-header">
             <div>
               <h2>Payment method totals</h2>
-              <p>Revenue distribution by payment channel (selected period)</p>
+              <p>Money received by each payment method in the selected dates</p>
             </div>
           </div>
 
@@ -222,7 +222,7 @@ export function ReportsView({
           <div className="panel-header chart-panel-header">
             <div>
               <h2>Enrollment by course</h2>
-              <p>Student density across active training programs</p>
+              <p>Number of students in each course</p>
             </div>
           </div>
 
@@ -234,7 +234,7 @@ export function ReportsView({
           <div className="panel-header chart-panel-header">
             <div>
               <h2>Acquisition channels</h2>
-              <p>How registered students discovered the institute</p>
+              <p>How students found the academy</p>
             </div>
           </div>
 
@@ -262,7 +262,7 @@ export function ReportsView({
           <div className="panel-header chart-panel-header">
             <div>
               <h2>Payment clearance status</h2>
-              <p>Clearance ratio & active balances</p>
+              <p>Students who have paid in full and those with a balance</p>
             </div>
           </div>
 
@@ -281,7 +281,7 @@ export function ReportsView({
           <div className="panel-header chart-panel-header">
             <div>
               <h2>Gender demographics</h2>
-              <p>Cohort gender distribution & representation</p>
+              <p>Number of female and male students</p>
             </div>
           </div>
 

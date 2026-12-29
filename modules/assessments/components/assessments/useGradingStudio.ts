@@ -105,7 +105,7 @@ export function useGradingStudio(assessment: Assessment | null, { onError, onNot
         throw new Error(apiErrorMessage(errorData, 'Failed to save bulk scores'))
       }
       await loadResults(assessmentId)
-      onNotice(`Saved ${entries.length} scores successfully.`)
+      onNotice(`Saved ${entries.length} scores.`)
     } catch (err) {
       onError(err instanceof Error ? err.message : 'Failed to save bulk scores')
     } finally {

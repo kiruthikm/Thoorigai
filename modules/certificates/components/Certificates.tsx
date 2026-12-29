@@ -93,11 +93,7 @@ export function Certificates({
         <div className="panel-header">
           <div>
             <h2>{tab === 'eligibility' ? 'Student Eligibility' : 'Issued Certificates'}</h2>
-            <p>
-              {tab === 'eligibility'
-                ? 'Review and generate completion certificates for eligible students'
-                : 'Previously issued completion certificates — searchable audit trail'}
-            </p>
+            <p>{tab === 'eligibility' ? 'Students who can get a certificate' : 'Certificates already issued'}</p>
           </div>
           <div className="tabs-inline">
             <button

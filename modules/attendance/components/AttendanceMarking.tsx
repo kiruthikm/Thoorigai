@@ -881,7 +881,7 @@ export function AttendanceMarking({
           <kbd className="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono font-bold text-slate-700 shadow-2xs">
             E
           </kbd>
-          <span>for instant status (Present, Absent, Exempt).</span>
+          <span>to mark Present, Absent or Exempt.</span>
         </span>
         <span className="text-[11px] text-slate-500">All changes save automatically</span>
       </div>

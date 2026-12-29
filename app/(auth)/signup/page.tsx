@@ -180,7 +180,7 @@ export default function SignupPage() {
           </div>
 
           <span className="inline-block px-3 py-1 rounded-full text-[11px] font-bold bg-amber-100 text-amber-900 uppercase tracking-wider mb-2">
-            Awaiting Admin Clearance
+            Waiting for approval
           </span>
 
           <h1 id="approval-title" className="text-2xl font-extrabold text-slate-900 tracking-tight mb-2">
@@ -189,7 +189,7 @@ export default function SignupPage() {
 
           <p className="text-xs sm:text-sm text-slate-700 mb-6 leading-relaxed">
             Thank you, <strong className="text-slate-900 font-semibold">{fullName}</strong>. Your registration for{' '}
-            <strong className="text-slate-900 font-semibold">{email}</strong> has been received by academy operations.
+            <strong className="text-slate-900 font-semibold">{email}</strong> has been sent to the academy admins.
           </p>
 
           <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 text-left text-xs text-slate-700 mb-6 space-y-2">
@@ -198,8 +198,7 @@ export default function SignupPage() {
               <span>Next Steps</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed">
-              An academy administrator will review your staff access request. Once approved, you can immediately sign in
-              with your email and password.
+              An admin will review your request. Once it is approved, you can sign in with your email and password.
             </p>
           </div>
 
@@ -249,10 +248,10 @@ export default function SignupPage() {
 
           <p className="text-xs sm:text-sm text-slate-700 mb-6 leading-relaxed">
             {isAdmin
-              ? 'Your administrator invite code was verified. Your administrative account is active and ready for immediate operations.'
+              ? 'Your invite code was accepted. Your administrator account is active.'
               : registeredRole === 'moderator'
-                ? 'Your moderator invite code was verified. Your moderator account is active and ready for immediate operations.'
-                : 'Your academy invite code was verified. Your faculty staff account is active and ready for immediate operations.'}
+                ? 'Your invite code was accepted. Your moderator account is active.'
+                : 'Your invite code was accepted. Your staff account is active.'}
           </p>
 
           <Link
@@ -286,8 +285,8 @@ export default function SignupPage() {
           </h1>
           <p className="mt-1 text-xs text-slate-600 leading-relaxed font-normal max-w-sm mx-auto">
             {activeTab === 'otp'
-              ? 'Enter your invite code for immediate clearance without waiting for approval.'
-              : 'Register your details to request an authorized faculty account from an administrator.'}
+              ? 'With an invite code you do not need to wait for approval.'
+              : 'Fill in your details. An admin will approve your account.'}
           </p>
         </div>
 
@@ -353,7 +352,7 @@ export default function SignupPage() {
 
               {/* Real-time verification badge */}
               {verifyingCode && (
-                <span className="text-[11px] text-slate-600 mt-2 block font-medium">Verifying code with server...</span>
+                <span className="text-[11px] text-slate-600 mt-2 block font-medium">Checking the code...</span>
               )}
               {verifiedCode && !verifyingCode && (
                 <div className="mt-2.5">
@@ -367,7 +366,7 @@ export default function SignupPage() {
                           : verifiedCode.role === 'moderator'
                             ? 'Moderator'
                             : 'Staff'}{' '}
-                        Code — Instant activation granted!
+                        code. You can sign in as soon as you register.
                       </span>
                     </div>
                   ) : (
@@ -406,13 +405,13 @@ export default function SignupPage() {
             </div>
           </div>
 
-          {/* Institutional Email */}
+          {/* Email address */}
           <div>
             <label
               htmlFor="email"
               className="block text-[11px] sm:text-xs font-bold uppercase tracking-wider text-slate-800 mb-1"
             >
-              Institutional Email
+              Email address
             </label>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-500">
@@ -567,7 +566,7 @@ export default function SignupPage() {
                 onClick={() => setActiveTab('otp')}
                 className="text-xs text-emerald-800 hover:text-emerald-950 hover:underline font-bold cursor-pointer text-center"
               >
-                Have an invite code? Switch to instant activation
+                Have an invite code? Use it here
               </button>
             </div>
           )}

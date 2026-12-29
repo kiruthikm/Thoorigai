@@ -8,10 +8,8 @@ export function CategoryPerformanceTiers({ categoryStats }: { categoryStats: Cat
     <section className="panel mb-6 p-5">
       <div className="panel-header border-b border-gray-100 pb-3 mb-4 flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-bold text-gray-900">Curriculum Tier Performance</h2>
-          <p className="text-xs text-gray-500">
-            Enrollment volume, total tuition value, and fee realization by duration tier
-          </p>
+          <h2 className="text-lg font-bold text-gray-900">Course categories</h2>
+          <p className="text-xs text-gray-500">Students, total fees and fees collected in each category</p>
         </div>
       </div>
 

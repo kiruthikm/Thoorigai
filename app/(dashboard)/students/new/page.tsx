@@ -27,8 +27,8 @@ export default async function NewStudentPage() {
           <h1>New student</h1>
           <p className="subcopy">
             {profile.role === 'staff'
-              ? 'Create a new learner profile and assign them to an active batch.'
-              : 'Create an enrollment record.'}
+              ? 'Add the student and put them in a batch.'
+              : 'Add the student, their course and their fees.'}
           </p>
         </div>
       </div>

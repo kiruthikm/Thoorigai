@@ -60,7 +60,7 @@ export function GenderDemographicsChart({
               }}
               onMouseEnter={() => setActiveGender('Female')}
               onMouseLeave={() => setActiveGender(null)}
-              title={`Female: ${femaleStudents.length} (${femalePct}%) — Light Theme Tone`}
+              title={`Female: ${femaleStudents.length} (${femalePct}%)`}
             />
           )}
           {malePct > 0 && (
@@ -76,7 +76,7 @@ export function GenderDemographicsChart({
               }}
               onMouseEnter={() => setActiveGender('Male')}
               onMouseLeave={() => setActiveGender(null)}
-              title={`Male: ${maleStudents.length} (${malePct}%) — Dark Theme Tone`}
+              title={`Male: ${maleStudents.length} (${malePct}%)`}
             />
           )}
           {otherPct > 0 && (

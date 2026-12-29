@@ -157,7 +157,7 @@ export function Assessments({
       setAssessments((prev) => [data.data, ...prev])
       setAssessmentTotalCount((count) => count + 1)
       setActiveTab('library')
-      setNotice('Assessment created successfully.')
+      setNotice('Assessment created.')
       return true
     } catch (err) {
       setError(err instanceof Error ? err.message : 'An error occurred while creating assessment')
@@ -273,7 +273,7 @@ export function Assessments({
         existingResults={studio.results}
         onImportSuccess={() => {
           studio.refreshResults()
-          setNotice('Google Forms responses imported successfully.')
+          setNotice('Google Forms responses imported.')
         }}
       />
 

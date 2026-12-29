@@ -231,7 +231,7 @@ export function SkillTagsManager({
       setSkills(updated)
       setNewSkillName('')
       onSkillsChange?.(updated)
-      showNotification(`Skill tag "${created.name}" created successfully.`)
+      showNotification(`Skill tag "${created.name}" created.`)
     } catch (err) {
       showNotification(errorMessage(err, 'Failed to add skill tag'), true)
     } finally {

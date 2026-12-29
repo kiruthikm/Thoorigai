@@ -306,7 +306,7 @@ export function RecordPaymentForm({
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900">Student Account</h2>
-              <p className="text-xs text-slate-500">Selected enrollee receiving this fee credit</p>
+              <p className="text-xs text-slate-500">The student this payment is for</p>
             </div>
           </div>
         </div>
@@ -741,14 +741,14 @@ export function RecordPaymentForm({
               {/* Internal Notes */}
               <div>
                 <label htmlFor="custom-note" className="block text-xs font-bold text-slate-800 mb-1.5">
-                  Internal Notes / Ledger Memo <span className="text-slate-400 font-normal">(Optional)</span>
+                  Internal note <span className="text-slate-400 font-normal">(Optional)</span>
                 </label>
                 <input
                   id="custom-note"
                   type="text"
                   value={customNote}
                   onChange={(e) => setCustomNote(e.target.value)}
-                  placeholder="Additional audit or ledger remarks for this instalment..."
+                  placeholder="Anything to remember about this payment"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs"
                 />
               </div>

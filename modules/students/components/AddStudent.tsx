@@ -706,7 +706,7 @@ export function AddStudent({
                         Ends <strong className="text-slate-800">{formatIndiaDate(customEnd)}</strong>{' '}
                         <span className="text-slate-500">({weekdayName(customEnd)})</span>
                         {standardEnd && customEnd !== standardEnd && (
-                          <span className="text-slate-500"> — the course would end {formatIndiaDate(standardEnd)}</span>
+                          <span className="text-slate-500">. The course would end {formatIndiaDate(standardEnd)}</span>
                         )}
                       </>
                     ) : (

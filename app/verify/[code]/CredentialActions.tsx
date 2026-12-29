@@ -52,29 +52,6 @@ function useCopy(url: string) {
   return { copied, copy }
 }
 
-/** The page's own address, written out: clicking it copies it. */
-export function VerificationLink({ url }: { url: string }) {
-  const { copied, copy } = useCopy(url)
-
-  return (
-    <div className="text-[11px] text-[#64748b] break-all">
-      Verification link:{' '}
-      <button
-        type="button"
-        onClick={() => void copy()}
-        title="Click to copy"
-        className="cursor-pointer rounded text-left hover:text-[#0f172a] hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g1)]"
-      >
-        <span className="sr-only">Copy verification link </span>
-        <span className="font-mono">{url}</span>
-      </button>
-      <span aria-live="polite" className="ml-1.5 font-semibold text-[#14532d]">
-        {copied ? 'Copied' : ''}
-      </span>
-    </div>
-  )
-}
-
 const menuItem =
   'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-xs font-semibold text-[var(--ink)] cursor-pointer hover:bg-[var(--panel)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--g1)]'
 
