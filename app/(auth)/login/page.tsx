@@ -108,7 +108,7 @@ export default function LoginPage() {
             Sign in to {brand.displayName}
           </h1>
           <p className="mt-1.5 text-xs sm:text-sm text-slate-700 leading-relaxed font-normal">
-            Enter your institutional credentials to access your administrative dashboard.
+            Use your academy email and password.
           </p>
         </div>
 
@@ -190,10 +190,10 @@ export default function LoginPage() {
             <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-xs text-amber-950 space-y-2">
               <div className="font-bold flex items-center gap-2 text-amber-900">
                 <Clock size={16} className="text-amber-700 shrink-0" aria-hidden="true" />
-                <span>Account Awaiting Administrator Approval</span>
+                <span>Your account is waiting for approval</span>
               </div>
               <p className="text-xs text-amber-900 leading-relaxed font-normal">
-                Your account was created but requires admin clearance before signing in.
+                An admin has to approve your account before you can sign in.
               </p>
               <div className="pt-1">
                 <Link
@@ -253,7 +253,7 @@ export default function LoginPage() {
           <p className="text-xs text-slate-700 font-normal">
             Have an invite code?{' '}
             <Link href="/signup?tab=otp" className="font-bold text-emerald-800 hover:text-emerald-950 hover:underline">
-              Activate instantly
+              Use it here
             </Link>
           </p>
         </div>

@@ -54,7 +54,7 @@ export function GstSettingsPage({
     setSaving(true)
     try {
       await onSave({ rate: r, gstin: gstin.trim() || null, enabled })
-      setSuccess('GST settings saved successfully.')
+      setSuccess('GST settings saved.')
       setTimeout(() => setSuccess(''), 3000)
     } catch (err) {
       setError(errorMessage(err, 'Failed to save settings.'))

@@ -29,7 +29,7 @@ Every certificate and invoice gets a random verification code when it is issued.
   - **Share:** shares the page on LinkedIn.
   - **Copy link**.
   - **Print:** prints only the certificate, on one A4 page. Choose "Save as PDF" in the print dialog for a PDF copy.
-- **About the issuer:** logo, legal name and contact email.
+- **About the issuer:** logo, legal name and tagline. The contact email is in the page footer.
 
 ### Valid invoice
 
