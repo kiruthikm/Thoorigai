@@ -273,7 +273,13 @@ async function InvoiceView({ credential }: { credential: Valid }) {
             label={`Invoice ${number}, billed to ${credential.holderName}`}
           >
             <article className="ttk-invoice-paper">
-              <InvoiceCopy {...sheet} qrCode={qrCode} verificationCode={credential.code} copy="Customer Copy" />
+              <InvoiceCopy
+                {...sheet}
+                qrCode={qrCode}
+                verificationCode={credential.code}
+                copy="Customer Copy"
+                digitallyVerified
+              />
             </article>
           </DocumentStage>
         </div>

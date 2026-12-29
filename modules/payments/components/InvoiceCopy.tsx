@@ -32,6 +32,7 @@ export function InvoiceCopy({
   verificationCode,
   qrCode,
   signature,
+  digitallyVerified = false,
   copy,
   balanceAfter,
   cancelled = false,
@@ -47,6 +48,8 @@ export function InvoiceCopy({
   verificationCode?: string
   qrCode: string | null
   signature?: string
+  /** The public verification page: says the page itself is the proof, where a printed invoice is signed. */
+  digitallyVerified?: boolean
   copy: string
   balanceAfter?: number
   cancelled?: boolean
@@ -225,10 +228,16 @@ export function InvoiceCopy({
             <li>Refunds are not allowed under normal circumstances.</li>
           </ol>
         </div>
-        <div className="ttk-authorized">
-          {signature && <img className="ttk-signature" src={signature} alt="Authorized signature" />}
-          Authorized Signature
-        </div>
+        {digitallyVerified ? (
+          <p className="ttk-verified-note">
+            <strong>Digitally verified by {brand.displayName}.</strong> No signature needed on this page.
+          </p>
+        ) : (
+          <div className="ttk-authorized">
+            {signature && <img className="ttk-signature" src={signature} alt="Authorized signature" />}
+            Authorized Signature
+          </div>
+        )}
       </div>
     </section>
   )
