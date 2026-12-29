@@ -14,3 +14,18 @@ test('staff can navigate to Students and Reports from the dashboard', async ({ p
   await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible()
   await expect(page.getByRole('link', { name: /Download CSV/i })).toBeVisible()
 })
+
+test.describe('sign-up on a short laptop screen', () => {
+  test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 1366, height: 480 } })
+
+  test('the end of the form can be scrolled to', async ({ page }) => {
+    await page.route('**/api/auth/verify-invite**', (route) => route.fulfill({ json: { valid: true, role: 'staff' } }))
+    await page.goto('/signup?code=STAFF-0000-TEST')
+    await expect(page.getByText('Staff invite')).toBeVisible()
+    // The wheel, not scrollIntoView: a script can scroll a locked page that a visitor cannot.
+    await page.mouse.move(683, 240)
+    await page.mouse.wheel(0, 5000)
+    await expect(page.getByRole('button', { name: 'Create account' })).toBeInViewport({ ratio: 1 })
+    await expect(page.getByRole('link', { name: 'Sign in' })).toBeInViewport({ ratio: 1 })
+  })
+})
