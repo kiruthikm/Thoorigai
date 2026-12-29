@@ -96,13 +96,12 @@ describe('InvoiceCopy: the signature corner', () => {
     renderCopy({}, { signature: 'data:image/png;base64,AA==' })
     expect(screen.getByAltText('Authorized signature')).toBeInTheDocument()
     expect(screen.getByText('Authorized Signature')).toBeInTheDocument()
-    expect(screen.queryByText(/Digitally verified/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('img', { name: /Digitally verified/ })).not.toBeInTheDocument()
   })
 
-  it('says it is digitally verified on the public page, with no empty signature line', () => {
+  it('has the digitally verified seal on the public page, with no empty signature line', () => {
     renderCopy({}, { digitallyVerified: true })
-    expect(screen.getByText('Digitally verified by Test Academy.')).toBeInTheDocument()
-    expect(screen.getByText(/No signature needed on this page/)).toBeInTheDocument()
+    expect(screen.getByRole('img', { name: 'Digitally verified by Test Academy' })).toBeInTheDocument()
     expect(screen.queryByText('Authorized Signature')).not.toBeInTheDocument()
   })
 })

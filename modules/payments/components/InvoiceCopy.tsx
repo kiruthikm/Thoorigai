@@ -1,6 +1,7 @@
 import { money } from '@/lib/formatters'
 import { amountInWords, rupeesToPaise } from '@/lib/money'
 import { brand } from '@/lib/brand'
+import { VerifiedSeal } from './VerifiedSeal'
 import { isOpeningBalanceReceipt } from '@/lib/invoice-number'
 import type { InvoiceFormState } from '../invoice-document'
 
@@ -48,7 +49,7 @@ export function InvoiceCopy({
   verificationCode?: string
   qrCode: string | null
   signature?: string
-  /** The public verification page: says the page itself is the proof, where a printed invoice is signed. */
+  /** The public verification page: a round "Digitally verified" seal, where a printed invoice is signed. */
   digitallyVerified?: boolean
   copy: string
   balanceAfter?: number
@@ -229,9 +230,7 @@ export function InvoiceCopy({
           </ol>
         </div>
         {digitallyVerified ? (
-          <p className="ttk-verified-note">
-            <strong>Digitally verified by {brand.displayName}.</strong> No signature needed on this page.
-          </p>
+          <VerifiedSeal issuer={brand.displayName} />
         ) : (
           <div className="ttk-authorized">
             {signature && <img className="ttk-signature" src={signature} alt="Authorized signature" />}
