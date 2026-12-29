@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn(), replace: vi.fn(), push: vi.fn() }) }))
@@ -32,45 +32,42 @@ const profile = {
   metadata: {},
 }
 
-const openTab = (name: string) => fireEvent.click(screen.getByRole('tab', { name }))
-
 describe('UserSettingsView', () => {
-  it('has a tab for every section and shows one section at a time', () => {
-    render(<UserSettingsView initialProfile={profile} />)
-    const tabs = screen.getAllByRole('tab')
-    expect(tabs.map((tab) => tab.textContent)).toEqual(['Account', 'Contact', 'Work details', 'Signature', 'Security'])
-    for (const tab of tabs) {
-      fireEvent.click(tab)
-      expect(tab).toHaveAttribute('aria-selected', 'true')
-      expect(screen.getAllByRole('tabpanel')).toHaveLength(1)
-      expect(screen.getByRole('tabpanel')).toHaveAttribute('id', tab.getAttribute('aria-controls'))
+  it('is one page: every section is there, with a link to each that lights up when clicked', () => {
+    const { container } = render(<UserSettingsView initialProfile={profile} />)
+    const links = within(screen.getByRole('navigation', { name: 'Settings sections' })).getAllByRole('link')
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Account',
+      'Contact',
+      'Work details',
+      'Signature',
+      'Security',
+    ])
+    for (const link of links) {
+      expect(container.querySelector(link.getAttribute('href')!)).toBeVisible()
+      fireEvent.click(link)
+      expect(links.filter((item) => item.hasAttribute('aria-current'))).toEqual([link])
+      expect(window.location.hash).toBe(link.getAttribute('href'))
     }
   })
 
-  it('opens the tab named in the address, and moves between tabs with the arrow keys', () => {
+  it('starts at the section named in the address', () => {
     window.history.replaceState(null, '', '/settings/user#signature')
     render(<UserSettingsView initialProfile={profile} />)
-    const signature = screen.getByRole('tab', { name: 'Signature' })
-    expect(signature).toHaveAttribute('aria-selected', 'true')
-    fireEvent.keyDown(signature, { key: 'ArrowRight' })
-    expect(screen.getByRole('tab', { name: 'Security' })).toHaveFocus()
-    expect(window.location.hash).toBe('#security')
-    fireEvent.keyDown(screen.getByRole('tab', { name: 'Security' }), { key: 'ArrowRight' })
-    expect(screen.getByRole('tab', { name: 'Account' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('link', { name: 'Signature' })).toHaveAttribute('aria-current', 'true')
   })
 
-  it('shows the sign-in email in the Account tab, and says how the role changes', () => {
+  it('shows the sign-in email in the Account section, and says how the role changes', () => {
     render(<UserSettingsView initialProfile={profile} />)
     expect(screen.getByText('Sign-in email').parentElement).toHaveTextContent('priya@example.com')
     expect(screen.getByText(/is set by an admin/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Manage roles' })).toHaveAttribute('href', '/settings/users')
   })
 
-  it('offers Save only while something is unsaved, on every tab, and saves the joined name', async () => {
+  it('offers Save only while something is unsaved, and saves the joined name', async () => {
     render(<UserSettingsView initialProfile={profile} />)
     expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument()
     fireEvent.change(screen.getByLabelText('Last name'), { target: { value: 'Kumar M' } })
-    openTab('Security')
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
     await waitFor(() => expect(screen.getByText('Your settings were saved.')).toBeInTheDocument())
     const call = vi.mocked(fetch).mock.calls.find(([url]) => url === '/api/user/settings')
@@ -80,19 +77,16 @@ describe('UserSettingsView', () => {
     })
   })
 
-  it('opens the tab with the problem when a save is refused', () => {
+  it('goes to the field with the problem when a save is refused', () => {
     render(<UserSettingsView initialProfile={profile} />)
-    openTab('Contact')
     fireEvent.change(screen.getByLabelText('Phone number'), { target: { value: '12' } })
-    openTab('Signature')
     fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
-    expect(screen.getByRole('tab', { name: 'Contact' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByLabelText('Phone number')).toHaveFocus()
     expect(screen.getByText('Enter a phone number with 7 to 15 digits.')).toBeInTheDocument()
   })
 
   it('does not show the stored data as JSON', () => {
     render(<UserSettingsView initialProfile={profile} />)
-    openTab('Work details')
     expect(screen.queryByRole('button', { name: /stored data/i })).not.toBeInTheDocument()
   })
 
@@ -104,13 +98,11 @@ describe('UserSettingsView', () => {
 
   it('shows everyone only their own signature, with a way in to the team signatures for an admin alone', () => {
     const { unmount } = render(<UserSettingsView initialProfile={profile} />)
-    openTab('Signature')
     expect(screen.getByRole('heading', { name: 'Signature' })).toBeInTheDocument()
     expect(screen.getByText('Your signature')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'open Signatures' })).not.toBeInTheDocument()
     unmount()
     render(<UserSettingsView initialProfile={{ ...profile, role: 'admin' }} />)
-    openTab('Signature')
     expect(screen.getByText('Your signature')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'open Signatures' })).toHaveAttribute('href', '/settings/signatures')
     // Approving and the signatures kept by name moved to Settings > Signatures; nothing about the team is fetched here.
@@ -123,7 +115,6 @@ describe('UserSettingsView', () => {
 
   it('groups the password and sessions cards under one Security heading', () => {
     render(<UserSettingsView initialProfile={profile} />)
-    openTab('Security')
     expect(screen.getByRole('heading', { name: 'Security' })).toBeInTheDocument()
     expect(screen.getByRole('form', { name: 'Change password' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Sign out everywhere' })).toBeInTheDocument()
