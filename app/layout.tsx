@@ -5,6 +5,7 @@ import { SpeedInsights } from '@vercel/speed-insights/next'
 import type { Metadata, Viewport } from 'next'
 import { connection } from 'next/server'
 import { headers } from 'next/headers'
+import { CANVAS_COLORS } from '@/lib/theme'
 import { brand, brandCssVariables } from '@/lib/brand'
 import './globals.css'
 import { NonceProvider } from '@/components/NonceProvider'
@@ -65,7 +66,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   // The app follows the device's dark setting until a theme is chosen (the public /verify pages stay light).
   colorScheme: 'light dark',
-  themeColor: brand.theme.colors.navy,
+  // No themeColor here: the script below sets it, because the theme is chosen in the app, not only by the device.
   // Lets the layout use the full screen on notched phones; the header and bottom bars pad by env(safe-area-inset-*).
   viewportFit: 'cover',
 }
@@ -88,7 +89,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <script
           nonce={nonce}
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var t=location.pathname.indexOf('/verify')===0?'light':(localStorage.getItem('thoorigai_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));document.documentElement.setAttribute('data-theme',t);var a=localStorage.getItem('thoorigai_accent');if(a){document.documentElement.style.setProperty('--g1',a);}}catch(e){}})()`,
+            __html: `(function(){try{var t=location.pathname.indexOf('/verify')===0?'light':(localStorage.getItem('thoorigai_theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));document.documentElement.setAttribute('data-theme',t);var m=document.createElement('meta');m.name='theme-color';m.content=${JSON.stringify(CANVAS_COLORS)}[t]||'${CANVAS_COLORS.light}';document.head.appendChild(m);var a=localStorage.getItem('thoorigai_accent');if(a){document.documentElement.style.setProperty('--g1',a);}}catch(e){}})()`,
           }}
         />
       </head>
