@@ -130,6 +130,8 @@ export function AttendanceMarking({
   const exemptCount = rows.filter((r) => r.status === 'Exempt' || r.status === 'Excused').length
   const unmarkedCount = rows.filter((r) => !r.status).length
   const markedCount = rows.length - unmarkedCount
+  // Someone is left for "Mark all present": not marked yet, and their batch has started.
+  const canMarkRest = rows.some((r) => !r.status && !r.startsOn)
   const completionPct = rows.length > 0 ? Math.round((markedCount / rows.length) * 100) : 0
   const presentPct = rows.length > 0 ? Math.round((presentCount / rows.length) * 100) : 0
 
@@ -229,19 +231,11 @@ export function AttendanceMarking({
     }
   }
 
+  // Only fills in students with no mark yet; anyone already marked Present, Absent or Exempt
+  // (by anyone) is left exactly as they are, same as markRemainingAbsent below.
   const markAllPresent = () => {
-    const open = rows.filter((row) => !row.startsOn)
-    const othersDiffer = open.filter((row) => row.markedBy && row.status && row.status !== 'Present')
-    const one = othersDiffer.length === 1
-    const replace =
-      othersDiffer.length > 0 &&
-      window.confirm(
-        `${othersDiffer.length} ${one ? 'student was' : 'students were'} marked by someone else. Change ${one ? 'that mark' : 'those marks'} to Present too?`,
-      )
-    for (const row of open) {
-      // Someone else's mark is left alone unless it differs and the person agreed to change it.
-      if (row.markedBy && row.status && !(replace && othersDiffer.includes(row))) continue
-      void setStatus(row.registerId, 'Present', { overwrite: Boolean(row.markedBy), askOnConflict: false })
+    for (const row of rows.filter((r) => !r.status && !r.startsOn)) {
+      void setStatus(row.registerId, 'Present', { askOnConflict: false })
     }
   }
 
@@ -575,8 +569,8 @@ export function AttendanceMarking({
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            className="min-h-10 py-1.5 px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border border-emerald-300 text-emerald-800 bg-emerald-50/80 hover:bg-emerald-100 shadow-2xs transition-all cursor-pointer"
-            disabled={rows.length === 0}
+            className="min-h-10 py-1.5 px-4 rounded-xl text-xs sm:text-sm font-semibold inline-flex items-center gap-2 border border-emerald-300 text-emerald-800 bg-emerald-50/80 hover:bg-emerald-100 shadow-2xs transition-all cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+            disabled={!canMarkRest}
             onClick={markAllPresent}
           >
             <UserCheck size={16} className="text-emerald-700" />
@@ -731,8 +725,8 @@ export function AttendanceMarking({
             </span>
             <button
               type="button"
-              className="min-h-11 px-4 rounded-xl text-sm font-semibold inline-flex items-center gap-2 border border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 cursor-pointer"
-              disabled={rows.length === 0}
+              className="min-h-11 px-4 rounded-xl text-sm font-semibold inline-flex items-center gap-2 border border-emerald-300 text-emerald-800 bg-emerald-50 hover:bg-emerald-100 cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+              disabled={!canMarkRest}
               onClick={markAllPresent}
             >
               <UserCheck size={16} className="text-emerald-700" />
