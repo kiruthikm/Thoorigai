@@ -68,7 +68,7 @@ export function NamedSwitches({
 
 function Picture({ src, alt }: { src: string; alt: string }) {
   return (
-    <div className="rounded-xl border border-slate-200 bg-white px-3 py-2">
+    <div className="rounded-xl border border-slate-200 bg-[#ffffff] px-3 py-2">
       <img src={src} alt={alt} className="block max-h-20 w-auto max-w-full" />
     </div>
   )

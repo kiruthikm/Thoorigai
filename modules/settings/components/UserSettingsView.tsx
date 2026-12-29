@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -9,7 +9,6 @@ import {
   Building,
   CheckCircle2,
   Clock,
-  Code2,
   Globe,
   IdCard,
   Mail,
@@ -26,13 +25,13 @@ import {
 import type { Role, UserContactDetails, UserMetadata } from '@/lib/types'
 import { Card } from '@/components/ui/Card'
 import { PillButton } from '@/components/ui/PillButton'
-import { Tag } from '@/components/ui/Tag'
 import { apiErrorMessage } from '@/lib/api/error-message'
 import { SignOutEverywhere } from '@/components/SignOutEverywhere'
 import { ChangePasswordCard } from './ChangePasswordCard'
 import { SignatureCard } from './SignatureCard'
 import {
   COMMON_TIMEZONES,
+  CONTACT_KEYS,
   type ContactKey,
   type CustomField,
   type DetailKey,
@@ -44,6 +43,7 @@ import {
   payloadFromForm,
   validateForm,
 } from '../user-settings-form'
+import { joinName } from '@/lib/profile-fields'
 import { can, roleLabels } from '@/lib/auth/permissions'
 import { formatIndiaDate } from '@/lib/dates'
 
@@ -97,83 +97,77 @@ const SECTIONS = [
   { id: 'security', label: 'Security' },
 ] as const
 
-/**
- * Jump links that stay on screen while the page scrolls: a pill bar pinned to the top on small screens and a rail
- * beside the content on wide ones. The section in view is highlighted.
- */
-function SectionNav({ pinnedHeight }: { pinnedHeight: number }) {
-  const [active, setActive] = useState<string>(SECTIONS[0].id)
+type SectionId = (typeof SECTIONS)[number]['id']
 
-  useEffect(() => {
-    const targets = SECTIONS.map((section) => document.getElementById(section.id)).filter(
-      (el): el is HTMLElement => el !== null,
-    )
-    if (targets.length === 0 || typeof IntersectionObserver === 'undefined') return
-    // With the card pinned, the reading band starts below what covers the top of the screen.
-    const covered = pinnedHeight && pinnedHeight + (window.matchMedia('(min-width: 1280px)').matches ? 112 : 168)
-    const visible = new Set<string>()
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) visible.add(entry.target.id)
-          else visible.delete(entry.target.id)
-        }
-        // The first section (in page order) that is in the reading band wins.
-        const current = SECTIONS.find((section) => visible.has(section.id))
-        if (current) setActive(current.id)
-      },
-      { rootMargin: covered ? `-${covered}px 0px -40% 0px` : '-15% 0px -65% 0px' },
-    )
-    targets.forEach((el) => observer.observe(el))
-    return () => observer.disconnect()
-  }, [pinnedHeight])
-
-  return (
-    <nav
-      aria-label="Settings sections"
-      className="pinned-solid flex gap-1.5 overflow-x-auto rounded-full border border-[var(--border)] bg-[var(--card)]/95 p-1.5 shadow-xs backdrop-blur xl:flex-col xl:overflow-visible xl:rounded-[22px] xl:p-2"
-    >
-      {SECTIONS.map((section) => (
-        <a
-          key={section.id}
-          href={`#${section.id}`}
-          aria-current={active === section.id ? 'true' : undefined}
-          onClick={() => setActive(section.id)}
-          className={`inline-flex min-h-9 shrink-0 items-center rounded-full px-3.5 text-xs font-semibold transition-colors xl:rounded-2xl ${
-            active === section.id
-              ? 'bg-[var(--g4)] text-[var(--g1b)]'
-              : 'text-[var(--mute)] hover:bg-[var(--panel)] hover:text-[var(--ink)]'
-          }`}
-        >
-          {section.label}
-        </a>
-      ))}
-    </nav>
-  )
+/** The tab a form problem is on, so a failed save can open it. */
+function sectionOfField(id: string): SectionId {
+  if (id === 'firstName' || id === 'lastName') return 'account'
+  return (CONTACT_KEYS as readonly string[]).includes(id) ? 'contact' : 'work'
 }
 
-/** Keeps a section jumped to clear of the pinned card, and below xl of the pill bar under it. */
-const JUMP_OFFSET = 'scroll-mt-[calc(var(--pinned-h,0px)+6rem)] xl:scroll-mt-[calc(var(--pinned-h,0px)+2.5rem)]'
-
-/** The pinned card's height, or 0 where the screen is too short for it to be pinned. */
-function usePinnedHeight() {
-  const ref = useRef<HTMLDivElement>(null)
-  const [height, setHeight] = useState(0)
+/** The open tab. It is kept in the address (#signature), so a link can open one and a reload stays on it. */
+function useSection() {
+  const [active, setActive] = useState<SectionId>('account')
 
   useEffect(() => {
-    const element = ref.current
-    if (!element || typeof ResizeObserver === 'undefined') return
-    const measure = () => setHeight(getComputedStyle(element).position === 'sticky' ? element.offsetHeight : 0)
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    window.addEventListener('resize', measure)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('resize', measure)
+    const read = () => {
+      const section = SECTIONS.find(({ id }) => `#${id}` === window.location.hash)
+      if (section) setActive(section.id)
     }
+    read()
+    window.addEventListener('hashchange', read)
+    return () => window.removeEventListener('hashchange', read)
   }, [])
 
-  return [ref, height] as const
+  const open = (id: SectionId) => {
+    setActive(id)
+    window.history.replaceState(window.history.state, '', `#${id}`)
+    document.getElementById('main-content')?.scrollTo?.({ top: 0 })
+  }
+  return [active, open] as const
+}
+
+function SectionTabs({ active, onOpen }: { active: SectionId; onOpen: (id: SectionId) => void }) {
+  // Arrow keys, Home and End move between tabs; Tab moves on into the page.
+  const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    const index = SECTIONS.findIndex((section) => section.id === active)
+    const targets: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: -1 }
+    if (!(event.key in targets)) return
+    event.preventDefault()
+    const next = SECTIONS[(targets[event.key] + SECTIONS.length) % SECTIONS.length]
+    onOpen(next.id)
+    document.getElementById(`${next.id}-tab`)?.focus()
+  }
+
+  return (
+    <div
+      role="tablist"
+      aria-label="Settings sections"
+      className="flex gap-1 overflow-x-auto p-1 -m-1 [scrollbar-width:none]"
+    >
+      {SECTIONS.map((section) => {
+        const selected = section.id === active
+        return (
+          <button
+            key={section.id}
+            id={`${section.id}-tab`}
+            type="button"
+            role="tab"
+            aria-selected={selected}
+            aria-controls={section.id}
+            tabIndex={selected ? 0 : -1}
+            onClick={() => onOpen(section.id)}
+            onKeyDown={onKeyDown}
+            className={`min-h-9 shrink-0 cursor-pointer rounded-full px-4 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+              selected ? 'bg-white/25 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'
+            }`}
+          >
+            {section.label}
+          </button>
+        )
+      })}
+    </div>
+  )
 }
 
 function SectionHeader({ icon, title, description }: { icon: React.ReactNode; title: string; description: string }) {
@@ -194,12 +188,12 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
   const router = useRouter()
   const [saved, setSaved] = useState<SettingsForm>(() => formFromProfile(initialProfile))
   const [form, setForm] = useState<SettingsForm>(saved)
-  const [showJson, setShowJson] = useState(false)
   const [saving, setSaving] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
-  const [pinnedRef, pinnedHeight] = usePinnedHeight()
+  const [section, openSection] = useSection()
+  const fullName = joinName(form)
 
   const dirty = useMemo(() => hasChanges(form, saved), [form, saved])
   const errors: FormErrors = useMemo(() => validateForm(form), [form])
@@ -214,7 +208,7 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
     return () => window.removeEventListener('beforeunload', warn)
   }, [dirty])
 
-  const setName = (fullName: string) => setForm((f) => ({ ...f, fullName }))
+  const setName = (part: Partial<Pick<SettingsForm, 'firstName' | 'lastName'>>) => setForm((f) => ({ ...f, ...part }))
   const setContact = (key: ContactKey, value: string) =>
     setForm((f) => ({ ...f, contact: { ...f.contact, [key]: value } }))
   const setDetail = (key: DetailKey, value: string) =>
@@ -235,6 +229,8 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
     setErrorMsg('')
     setSuccessMsg('')
     if (errorCount > 0) {
+      const sections = Object.keys(errors).map(sectionOfField)
+      if (!sections.includes(section)) openSection(sections[0])
       setErrorMsg(
         errorCount === 1 ? 'Fix the highlighted field to save.' : `Fix the ${errorCount} highlighted fields to save.`,
       )
@@ -318,403 +314,437 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
     : [form.details.timezone, ...COMMON_TIMEZONES]
 
   return (
-    <div
-      className="max-w-[1400px] space-y-6 pb-16"
-      style={{ '--pinned-h': `${pinnedHeight}px` } as React.CSSProperties}
-    >
-      {/* Profile summary: stays on screen with the section links while the page scrolls. */}
-      <div ref={pinnedRef} className="pinned-header z-[31] rounded-[26px]">
+    <div className="max-w-[1400px] space-y-6 pb-16">
+      {/* Profile summary and tabs: stay on screen while the page scrolls. */}
+      <div className="pinned-header z-[31] rounded-[26px]">
         <div
-          className="relative overflow-hidden rounded-[26px] p-4 sm:p-8 text-white shadow-md"
+          className="relative overflow-hidden rounded-[26px] p-4 sm:px-8 sm:py-6 text-white shadow-md"
           style={{ background: 'var(--g-hero)' }}
         >
-          <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-            <div className="flex items-center gap-4 min-w-0">
-              <div className="w-11 h-11 text-lg sm:w-16 sm:h-16 sm:text-2xl shrink-0 rounded-2xl bg-white/20 flex items-center justify-center text-white font-extrabold shadow-inner border border-white/30 backdrop-blur-xs">
-                {(form.fullName.trim() || 'U').charAt(0).toUpperCase()}
-              </div>
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight text-white truncate">
-                    {form.fullName.trim() || 'Your profile'}
-                  </h2>
-                  <Tag variant="accent">
-                    <Shield size={11} className="inline mr-1" />
-                    {roleLabel(initialProfile.role)}
-                  </Tag>
+          <div className="relative z-10 space-y-4">
+            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+              <div className="flex items-center gap-4 min-w-0">
+                <div className="w-11 h-11 text-lg sm:w-14 sm:h-14 sm:text-xl shrink-0 rounded-2xl bg-white/20 flex items-center justify-center text-white font-extrabold shadow-inner border border-white/30 backdrop-blur-xs">
+                  {(fullName || 'U').charAt(0).toUpperCase()}
                 </div>
-                {initialProfile.signInEmail && (
-                  <p className="text-xs text-white/85 mt-1 truncate">{initialProfile.signInEmail}</p>
-                )}
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <h2 className="text-lg sm:text-2xl font-extrabold tracking-tight text-white truncate">
+                      {fullName || 'Your profile'}
+                    </h2>
+                    <span className="inline-flex items-center text-xs font-semibold text-white/90">
+                      <Shield size={11} className="inline mr-1" />
+                      {roleLabel(initialProfile.role)}
+                    </span>
+                  </div>
+                  {initialProfile.signInEmail && (
+                    <p className="text-xs text-white/85 mt-1 truncate">{initialProfile.signInEmail}</p>
+                  )}
+                </div>
+              </div>
+
+              <div className="hidden sm:flex items-center gap-2 text-xs text-white/90 font-medium">
+                <Clock size={14} />
+                <span>Member since {formatIndiaDate(initialProfile.createdAt)}</span>
               </div>
             </div>
-
-            <div className="hidden sm:flex items-center gap-2 text-xs text-white/90 font-medium">
-              <Clock size={14} />
-              <span>Member since {formatIndiaDate(initialProfile.createdAt)}</span>
-            </div>
+            <SectionTabs active={section} onOpen={openSection} />
           </div>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[200px_minmax(0,1fr)]">
-        <div
-          className="pinned-cover sticky top-0 z-30 xl:top-4"
-          style={pinnedHeight ? { top: pinnedHeight + 8 } : undefined}
+      <div className="space-y-6">
+        <form
+          id="user-settings-form"
+          onSubmit={handleSave}
+          noValidate
+          hidden={section === 'signature' || section === 'security'}
         >
-          <SectionNav pinnedHeight={pinnedHeight} />
-        </div>
+          {/* Account */}
+          <Card
+            id="account"
+            role="tabpanel"
+            aria-labelledby="account-tab"
+            hidden={section !== 'account'}
+            className="p-6 sm:p-7 space-y-6"
+          >
+            <div className="border-b border-[var(--border)] pb-4">
+              <SectionHeader
+                icon={<User size={16} />}
+                title="Account"
+                description="Your name as it appears across the app, in the audit log and on documents."
+              />
+            </div>
 
-        <div className="min-w-0 space-y-6">
-          <form onSubmit={handleSave} noValidate className="space-y-6">
-            {/* Account */}
-            <Card id="account" className={`${JUMP_OFFSET} p-6 sm:p-7 space-y-6`}>
-              <div className="border-b border-[var(--border)] pb-4">
-                <SectionHeader
-                  icon={<User size={16} />}
-                  title="Account"
-                  description="Your name as it appears across the app, in the audit log and on documents."
-                />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              {textField('firstName', 'First name', form.firstName, (firstName) => setName({ firstName }), {
+                placeholder: 'e.g. Priya',
+                autoComplete: 'given-name',
+                required: true,
+              })}
+              {textField('lastName', 'Last name', form.lastName, (lastName) => setName({ lastName }), {
+                placeholder: 'e.g. Raman',
+                autoComplete: 'family-name',
+              })}
+            </div>
+            {/* Read-only facts, with how each one changes. */}
+            <dl className="grid grid-cols-1 gap-5 border-t border-[var(--border)] pt-5 text-xs sm:grid-cols-2">
+              <div>
+                <dt className="font-semibold text-[var(--ink)]">Role</dt>
+                <dd className="mt-1 text-[var(--mute)]">
+                  <span className="font-semibold text-[var(--ink)]">{roleLabel(initialProfile.role)}</span>
+                  <br />
+                  Your role is set by an admin.{' '}
+                  {can(initialProfile.role, 'users', 'read') ? (
+                    <Link href="/settings/users" className="font-semibold text-[var(--g1)] hover:underline">
+                      Manage roles
+                    </Link>
+                  ) : (
+                    'Ask an admin if it needs to change.'
+                  )}
+                </dd>
               </div>
+              <div>
+                <dt className="font-semibold text-[var(--ink)]">Sign-in email</dt>
+                <dd className="mt-1 text-[var(--mute)]">
+                  <span className="font-semibold text-[var(--ink)] break-all">
+                    {initialProfile.signInEmail ?? 'Not available'}
+                  </span>
+                  <br />
+                  Used to sign in and for password resets. It can&apos;t be changed here.
+                </dd>
+              </div>
+            </dl>
+          </Card>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {textField('fullName', 'Full name', form.fullName, setName, {
-                  placeholder: 'e.g. Priya Raman',
-                  autoComplete: 'name',
-                  required: true,
-                })}
-              </div>
-              {/* Read-only facts, with how each one changes. */}
-              <dl className="grid grid-cols-1 gap-5 border-t border-[var(--border)] pt-5 text-xs sm:grid-cols-2">
-                <div>
-                  <dt className="font-semibold text-[var(--ink)]">Role</dt>
-                  <dd className="mt-1 text-[var(--mute)]">
-                    <span className="font-semibold text-[var(--ink)]">{roleLabel(initialProfile.role)}</span>
-                    <br />
-                    Your role is set by an admin.{' '}
-                    {can(initialProfile.role, 'users', 'read') ? (
-                      <Link href="/settings/users" className="font-semibold text-[var(--g1)] hover:underline">
-                        Manage roles
-                      </Link>
-                    ) : (
-                      'Ask an admin if it needs to change.'
-                    )}
-                  </dd>
+          {/* Contact details */}
+          <Card
+            id="contact"
+            role="tabpanel"
+            aria-labelledby="contact-tab"
+            hidden={section !== 'contact'}
+            className="p-6 sm:p-7 space-y-6"
+          >
+            <div className="border-b border-[var(--border)] pb-4">
+              <SectionHeader
+                icon={<Phone size={16} />}
+                title="Contact details"
+                description="How the academy can reach you. Visible to admins."
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              {textField('phone', 'Phone', form.contact.phone, (v) => setContact('phone', v), {
+                icon: <Phone size={14} />,
+                type: 'tel',
+                placeholder: '+91 98765 43210',
+                autoComplete: 'tel',
+                maxLength: 25,
+              })}
+              {textField('altPhone', 'Alternate phone', form.contact.altPhone, (v) => setContact('altPhone', v), {
+                icon: <Phone size={14} />,
+                type: 'tel',
+                placeholder: '+91 91234 56789',
+                maxLength: 25,
+              })}
+              {textField('email', 'Contact email', form.contact.email, (v) => setContact('email', v), {
+                icon: <Mail size={14} />,
+                type: 'email',
+                placeholder: 'If different from your sign-in email',
+                autoComplete: 'email',
+                maxLength: 254,
+              })}
+              {textField('city', 'City', form.contact.city, (v) => setContact('city', v), {
+                icon: <MapPin size={14} />,
+                placeholder: 'e.g. Madurai, Tamil Nadu',
+                autoComplete: 'address-level2',
+              })}
+              {textField('address', 'Work address', form.contact.address, (v) => setContact('address', v), {
+                placeholder: 'Branch or office address',
+                maxLength: 500,
+                wide: true,
+              })}
+              <fieldset className="sm:col-span-2 border-t border-[var(--border)] pt-5">
+                <legend className="sr-only">Emergency contact</legend>
+                <h4 aria-hidden="true" className="mb-3 text-xs font-bold text-[var(--ink)]">
+                  Emergency contact
+                </h4>
+                <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+                  {textField(
+                    'emergencyName',
+                    'Name',
+                    form.contact.emergencyName,
+                    (v) => setContact('emergencyName', v),
+                    { placeholder: 'e.g. Ravi Kumar' },
+                  )}
+                  {textField(
+                    'emergencyRelation',
+                    'Relation',
+                    form.contact.emergencyRelation,
+                    (v) => setContact('emergencyRelation', v),
+                    { placeholder: 'e.g. Father' },
+                  )}
+                  {textField(
+                    'emergencyPhone',
+                    'Phone number',
+                    form.contact.emergencyPhone,
+                    (v) => setContact('emergencyPhone', v),
+                    { type: 'tel', placeholder: '+91 98765 43210', maxLength: 25 },
+                  )}
                 </div>
-                <div>
-                  <dt className="font-semibold text-[var(--ink)]">Sign-in email</dt>
-                  <dd className="mt-1 text-[var(--mute)]">
-                    The address shown above. It is used to sign in and for password resets, and can&apos;t be changed
-                    here.
-                  </dd>
-                </div>
-              </dl>
-            </Card>
-
-            {/* Contact details */}
-            <Card id="contact" className={`${JUMP_OFFSET} p-6 sm:p-7 space-y-6`}>
-              <div className="border-b border-[var(--border)] pb-4">
-                <SectionHeader
-                  icon={<Phone size={16} />}
-                  title="Contact details"
-                  description="How the academy can reach you. Visible to admins."
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {textField('phone', 'Phone', form.contact.phone, (v) => setContact('phone', v), {
-                  icon: <Phone size={14} />,
-                  type: 'tel',
-                  placeholder: '+91 98765 43210',
-                  autoComplete: 'tel',
-                  maxLength: 25,
-                })}
-                {textField('altPhone', 'Alternate phone', form.contact.altPhone, (v) => setContact('altPhone', v), {
-                  icon: <Phone size={14} />,
-                  type: 'tel',
-                  placeholder: '+91 91234 56789',
-                  maxLength: 25,
-                })}
-                {textField('email', 'Contact email', form.contact.email, (v) => setContact('email', v), {
-                  icon: <Mail size={14} />,
-                  type: 'email',
-                  placeholder: 'If different from your sign-in email',
-                  autoComplete: 'email',
-                  maxLength: 254,
-                })}
-                {textField('city', 'City', form.contact.city, (v) => setContact('city', v), {
-                  icon: <MapPin size={14} />,
-                  placeholder: 'e.g. Madurai, Tamil Nadu',
-                  autoComplete: 'address-level2',
-                })}
-                {textField('address', 'Work address', form.contact.address, (v) => setContact('address', v), {
-                  placeholder: 'Branch or office address',
-                  maxLength: 500,
-                  wide: true,
-                })}
-                {textField(
-                  'emergencyContact',
-                  'Emergency contact',
-                  form.contact.emergencyContact,
-                  (v) => setContact('emergencyContact', v),
-                  { placeholder: 'Name and phone number', wide: true },
-                )}
-                {/* Notes are only set by older versions; shown so they can still be edited or cleared. */}
-                {(form.contact.notes || saved.contact.notes) && (
-                  <div className="sm:col-span-2">
-                    <label htmlFor="settings-notes" className="block text-xs font-semibold text-[var(--ink)] mb-1.5">
-                      Notes
-                    </label>
-                    <textarea
-                      id="settings-notes"
-                      rows={2}
-                      maxLength={1000}
-                      value={form.contact.notes}
-                      onChange={(e) => setContact('notes', e.target.value)}
-                      className="w-full px-4 py-3 text-xs rounded-2xl border border-[var(--border)] bg-[var(--panel)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--g1)] transition-colors"
-                    />
-                  </div>
-                )}
-              </div>
-            </Card>
-
-            {/* Work details and custom fields */}
-            <Card id="work" className={`${JUMP_OFFSET} p-6 sm:p-7 space-y-6`}>
-              <div className="border-b border-[var(--border)] pb-4">
-                <SectionHeader
-                  icon={<Sparkles size={16} />}
-                  title="Work details"
-                  description="Your department, title and staff ID, plus any extra fields you want on record."
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-                {textField('department', 'Department', form.details.department, (v) => setDetail('department', v), {
-                  icon: <Building size={14} />,
-                  placeholder: 'e.g. Training, Accounts, Admissions',
-                })}
-                {textField('designation', 'Job title', form.details.designation, (v) => setDetail('designation', v), {
-                  icon: <Briefcase size={14} />,
-                  placeholder: 'e.g. Lead Instructor',
-                  autoComplete: 'organization-title',
-                })}
-                {textField('employeeId', 'Staff ID', form.details.employeeId, (v) => setDetail('employeeId', v), {
-                  icon: <IdCard size={14} />,
-                  placeholder: 'e.g. EMP-2026-088',
-                  maxLength: 50,
-                  mono: true,
-                })}
-
-                <div>
-                  <label htmlFor="settings-timezone" className="block text-xs font-semibold text-[var(--ink)] mb-1.5">
-                    Time zone
-                  </label>
-                  <div className="relative">
-                    <Globe
-                      size={14}
-                      className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--mute)] pointer-events-none"
-                    />
-                    <select
-                      id="settings-timezone"
-                      value={form.details.timezone}
-                      onChange={(e) => setDetail('timezone', e.target.value)}
-                      className={`${inputClass(false, true)} appearance-none cursor-pointer`}
-                    >
-                      {timezoneOptions.map((zone) => (
-                        <option key={zone} value={zone}>
-                          {zone.replace(/_/g, ' ')}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
-
+              </fieldset>
+              {/* Notes are only set by older versions; shown so they can still be edited or cleared. */}
+              {(form.contact.notes || saved.contact.notes) && (
                 <div className="sm:col-span-2">
-                  <label htmlFor="settings-bio" className="block text-xs font-semibold text-[var(--ink)] mb-1.5">
-                    Bio
+                  <label htmlFor="settings-notes" className="block text-xs font-semibold text-[var(--ink)] mb-1.5">
+                    Notes
                   </label>
                   <textarea
-                    id="settings-bio"
-                    rows={3}
+                    id="settings-notes"
+                    rows={2}
                     maxLength={1000}
-                    value={form.details.bio}
-                    onChange={(e) => setDetail('bio', e.target.value)}
-                    placeholder="A short description of your role and responsibilities"
+                    value={form.contact.notes}
+                    onChange={(e) => setContact('notes', e.target.value)}
                     className="w-full px-4 py-3 text-xs rounded-2xl border border-[var(--border)] bg-[var(--panel)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--g1)] transition-colors"
                   />
-                  <p className="mt-1 pr-2 text-right text-[11px] text-[var(--mute)]">{form.details.bio.length}/1000</p>
+                </div>
+              )}
+            </div>
+          </Card>
+
+          {/* Work details and custom fields */}
+          <Card
+            id="work"
+            role="tabpanel"
+            aria-labelledby="work-tab"
+            hidden={section !== 'work'}
+            className="p-6 sm:p-7 space-y-6"
+          >
+            <div className="border-b border-[var(--border)] pb-4">
+              <SectionHeader
+                icon={<Sparkles size={16} />}
+                title="Work details"
+                description="Your department, title and staff ID, plus any extra fields you want on record."
+              />
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+              {textField('department', 'Department', form.details.department, (v) => setDetail('department', v), {
+                icon: <Building size={14} />,
+                placeholder: 'e.g. Training, Accounts, Admissions',
+              })}
+              {textField('designation', 'Job title', form.details.designation, (v) => setDetail('designation', v), {
+                icon: <Briefcase size={14} />,
+                placeholder: 'e.g. Lead Instructor',
+                autoComplete: 'organization-title',
+              })}
+              {textField('employeeId', 'Staff ID', form.details.employeeId, (v) => setDetail('employeeId', v), {
+                icon: <IdCard size={14} />,
+                placeholder: 'e.g. EMP-2026-088',
+                maxLength: 50,
+                mono: true,
+              })}
+
+              <div>
+                <label htmlFor="settings-timezone" className="block text-xs font-semibold text-[var(--ink)] mb-1.5">
+                  Time zone
+                </label>
+                <div className="relative">
+                  <Globe
+                    size={14}
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--mute)] pointer-events-none"
+                  />
+                  <select
+                    id="settings-timezone"
+                    value={form.details.timezone}
+                    onChange={(e) => setDetail('timezone', e.target.value)}
+                    className={`${inputClass(false, true)} appearance-none cursor-pointer`}
+                  >
+                    {timezoneOptions.map((zone) => (
+                      <option key={zone} value={zone}>
+                        {zone.replace(/_/g, ' ')}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
-              {/* Custom fields */}
-              <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div>
-                    <h4 className="text-xs font-bold text-[var(--ink)]">Custom fields</h4>
-                    <p className="text-[11px] text-[var(--mute)]">
-                      Extra details as name and value, e.g. qualification or blood_group.
-                    </p>
-                  </div>
-                  <PillButton
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    onClick={() => setCustom((fields) => [...fields, { id: newFieldId(), key: '', value: '' }])}
-                    icon={<Plus size={13} />}
-                    disabled={form.custom.length >= 30}
-                  >
-                    Add field
-                  </PillButton>
-                </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="settings-bio" className="block text-xs font-semibold text-[var(--ink)] mb-1.5">
+                  Bio
+                </label>
+                <textarea
+                  id="settings-bio"
+                  rows={3}
+                  maxLength={1000}
+                  value={form.details.bio}
+                  onChange={(e) => setDetail('bio', e.target.value)}
+                  placeholder="A short description of your role and responsibilities"
+                  className="w-full px-4 py-3 text-xs rounded-2xl border border-[var(--border)] bg-[var(--panel)] text-[var(--ink)] focus:outline-none focus:ring-2 focus:ring-[var(--g1)] transition-colors"
+                />
+                <p className="mt-1 pr-2 text-right text-[11px] text-[var(--mute)]">{form.details.bio.length}/1000</p>
+              </div>
+            </div>
 
-                {form.custom.length === 0 ? (
-                  <p className="p-4 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)] text-center text-xs text-[var(--mute)]">
-                    No custom fields.
+            {/* Custom fields */}
+            <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
+              <div className="flex items-center justify-between gap-3 flex-wrap">
+                <div>
+                  <h4 className="text-xs font-bold text-[var(--ink)]">Custom fields</h4>
+                  <p className="text-[11px] text-[var(--mute)]">
+                    Extra details as name and value, e.g. qualification or blood_group.
                   </p>
-                ) : (
-                  <ul className="space-y-2.5">
-                    {form.custom.map((field, index) => {
-                      const error = shownError(`custom:${field.id}`)
-                      const update = (patch: Partial<CustomField>) =>
-                        setCustom((fields) =>
-                          fields.map((item) => (item.id === field.id ? { ...item, ...patch } : item)),
-                        )
-                      return (
-                        <li key={field.id}>
-                          <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                </div>
+                <PillButton
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setCustom((fields) => [...fields, { id: newFieldId(), key: '', value: '' }])}
+                  icon={<Plus size={13} />}
+                  disabled={form.custom.length >= 30}
+                >
+                  Add field
+                </PillButton>
+              </div>
+
+              {form.custom.length === 0 ? (
+                <p className="p-4 rounded-2xl border border-dashed border-[var(--border)] bg-[var(--panel)] text-center text-xs text-[var(--mute)]">
+                  No custom fields.
+                </p>
+              ) : (
+                <ul className="space-y-2.5">
+                  {form.custom.map((field, index) => {
+                    const error = shownError(`custom:${field.id}`)
+                    const update = (patch: Partial<CustomField>) =>
+                      setCustom((fields) => fields.map((item) => (item.id === field.id ? { ...item, ...patch } : item)))
+                    return (
+                      <li key={field.id}>
+                        <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                          <input
+                            type="text"
+                            aria-label={`Custom field ${index + 1} name`}
+                            placeholder="Name"
+                            value={field.key}
+                            maxLength={50}
+                            onChange={(e) => update({ key: e.target.value })}
+                            aria-invalid={error ? true : undefined}
+                            className={`sm:w-1/3 font-mono ${inputClass(Boolean(error))}`}
+                          />
+                          <div className="flex items-center gap-2 flex-1">
                             <input
                               type="text"
-                              aria-label={`Custom field ${index + 1} name`}
-                              placeholder="Name"
-                              value={field.key}
-                              maxLength={50}
-                              onChange={(e) => update({ key: e.target.value })}
-                              aria-invalid={error ? true : undefined}
-                              className={`sm:w-1/3 font-mono ${inputClass(Boolean(error))}`}
+                              aria-label={`Custom field ${index + 1} value`}
+                              placeholder="Value"
+                              value={field.value}
+                              maxLength={1000}
+                              onChange={(e) => update({ value: e.target.value })}
+                              className={inputClass(false)}
                             />
-                            <div className="flex items-center gap-2 flex-1">
-                              <input
-                                type="text"
-                                aria-label={`Custom field ${index + 1} value`}
-                                placeholder="Value"
-                                value={field.value}
-                                maxLength={1000}
-                                onChange={(e) => update({ value: e.target.value })}
-                                className={inputClass(false)}
-                              />
-                              <button
-                                type="button"
-                                onClick={() => setCustom((fields) => fields.filter((item) => item.id !== field.id))}
-                                className="p-2 text-[var(--mute)] hover:text-[var(--danger)] hover:bg-[var(--panel)] rounded-full transition-colors cursor-pointer"
-                                aria-label={`Remove ${field.key.trim() || `custom field ${index + 1}`}`}
-                                title="Remove field"
-                              >
-                                <Trash2 size={14} />
-                              </button>
-                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setCustom((fields) => fields.filter((item) => item.id !== field.id))}
+                              className="p-2 text-[var(--mute)] hover:text-[var(--danger)] hover:bg-[var(--panel)] rounded-full transition-colors cursor-pointer"
+                              aria-label={`Remove ${field.key.trim() || `custom field ${index + 1}`}`}
+                              title="Remove field"
+                            >
+                              <Trash2 size={14} />
+                            </button>
                           </div>
-                          <FieldError id={`custom-${field.id}-error`} message={error} />
-                        </li>
-                      )
-                    })}
-                  </ul>
-                )}
-                <FieldError id="custom-error" message={errors.custom} />
+                        </div>
+                        <FieldError id={`custom-${field.id}-error`} message={error} />
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+              <FieldError id="custom-error" message={errors.custom} />
+            </div>
+          </Card>
+        </form>
 
-                <button
-                  type="button"
-                  onClick={() => setShowJson((value) => !value)}
-                  className="inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--mute)] hover:text-[var(--ink)] cursor-pointer"
-                  aria-expanded={showJson}
-                >
-                  <Code2 size={12} />
-                  {showJson ? 'Hide stored data' : 'Show stored data'}
-                </button>
-                {showJson && (
-                  <pre className="p-4 bg-[var(--panel)] text-[var(--ink)] rounded-2xl text-xs font-mono overflow-x-auto max-h-48 border border-[var(--border)]">
-                    {JSON.stringify(
-                      {
-                        contactDetails: payloadFromForm(form).contactDetails,
-                        metadata: payloadFromForm(form).metadata,
-                      },
-                      null,
-                      2,
-                    )}
-                  </pre>
-                )}
-              </div>
-            </Card>
+        <section
+          id="signature"
+          role="tabpanel"
+          aria-labelledby="signature-tab"
+          hidden={section !== 'signature'}
+          className="space-y-3"
+        >
+          <div>
+            <h2 className="text-base font-bold text-[var(--ink)]">Signature</h2>
+            <p className="text-xs text-[var(--mute)]">
+              Used on the documents an admin allows it on.
+              {can(initialProfile.role, 'signatures', 'manage') && (
+                <>
+                  {' '}
+                  To approve your team&apos;s signatures,{' '}
+                  <Link href="/settings/signatures" className="font-semibold text-[var(--g1)] hover:underline">
+                    open Signatures
+                  </Link>
+                  .
+                </>
+              )}
+            </p>
+          </div>
+          <SignatureCard isAdmin={initialProfile.role === 'admin'} />
+        </section>
 
-            {/* Save bar: sticks to the bottom of the screen while there are unsaved changes. */}
-            <div
-              className={`${dirty || errorMsg ? 'pinned-solid sticky bottom-4 z-20 shadow-lg' : ''} panel flex flex-wrap items-center justify-between gap-3 px-5 py-3`}
-            >
-              <div className="text-xs min-w-0" aria-live="polite">
-                {errorMsg ? (
-                  <p role="alert" className="flex items-center gap-2 font-medium text-[var(--danger)]">
-                    <AlertCircle size={15} className="shrink-0" />
-                    {errorMsg}
-                  </p>
-                ) : successMsg ? (
-                  <p role="status" className="flex items-center gap-2 font-medium text-[var(--g1b)]">
-                    <CheckCircle2 size={15} className="shrink-0" />
-                    {successMsg}
-                  </p>
-                ) : dirty ? (
-                  <p className="font-medium text-[var(--ink)]">You have unsaved changes.</p>
-                ) : (
-                  <p className="text-[var(--mute)]">All changes saved.</p>
-                )}
-              </div>
+        <section
+          id="security"
+          role="tabpanel"
+          aria-labelledby="security-tab"
+          hidden={section !== 'security'}
+          className="space-y-3"
+        >
+          <div>
+            <h2 className="text-base font-bold text-[var(--ink)]">Security</h2>
+            <p className="text-xs text-[var(--mute)]">Your password and where you are signed in.</p>
+          </div>
+          <ChangePasswordCard />
+          <SignOutEverywhere />
+        </section>
+
+        {/* Only there while something is unsaved (or was just saved), whichever tab is open. */}
+        <div aria-live="polite" className="sticky bottom-4 z-20">
+          {(dirty || saving) && (
+            <div className="pinned-solid panel flex flex-wrap items-center justify-between gap-3 px-5 py-3 shadow-lg">
+              {errorMsg ? (
+                <p role="alert" className="flex min-w-0 items-center gap-2 text-xs font-medium text-[var(--danger)]">
+                  <AlertCircle size={15} className="shrink-0" />
+                  {errorMsg}
+                </p>
+              ) : (
+                <p className="text-xs font-medium text-[var(--ink)]">You have unsaved changes.</p>
+              )}
               <div className="flex items-center gap-2">
                 <PillButton
                   type="button"
                   variant="ghost"
                   onClick={handleReset}
-                  disabled={saving || !dirty}
+                  disabled={saving}
                   icon={<RotateCcw size={13} />}
                 >
                   Discard
                 </PillButton>
-                <PillButton type="submit" variant="primary" disabled={saving || !dirty} icon={<Save size={14} />}>
+                <PillButton
+                  type="submit"
+                  form="user-settings-form"
+                  variant="primary"
+                  disabled={saving}
+                  icon={<Save size={14} />}
+                >
                   {saving ? 'Saving…' : 'Save changes'}
                 </PillButton>
               </div>
             </div>
-          </form>
-
-          <section id="signature" aria-labelledby="signature-heading" className={`${JUMP_OFFSET} space-y-3`}>
-            <div>
-              <h2 id="signature-heading" className="text-base font-bold text-[var(--ink)]">
-                Signature
-              </h2>
-              <p className="text-xs text-[var(--mute)]">
-                Used on the documents an admin allows it on.
-                {can(initialProfile.role, 'signatures', 'manage') && (
-                  <>
-                    {' '}
-                    To approve your team&apos;s signatures,{' '}
-                    <Link href="/settings/signatures" className="font-semibold text-[var(--g1)] hover:underline">
-                      open Signatures
-                    </Link>
-                    .
-                  </>
-                )}
+          )}
+          {!dirty && !saving && successMsg && (
+            <div className="pinned-solid panel px-5 py-3 shadow-lg">
+              <p role="status" className="flex items-center gap-2 text-xs font-medium text-[var(--g1b)]">
+                <CheckCircle2 size={15} className="shrink-0" />
+                {successMsg}
               </p>
             </div>
-            <SignatureCard isAdmin={initialProfile.role === 'admin'} />
-          </section>
-
-          <section id="security" aria-labelledby="security-heading" className={`${JUMP_OFFSET} space-y-3`}>
-            <div>
-              <h2 id="security-heading" className="text-base font-bold text-[var(--ink)]">
-                Security
-              </h2>
-              <p className="text-xs text-[var(--mute)]">Your password and where you are signed in.</p>
-            </div>
-            <ChangePasswordCard />
-            <SignOutEverywhere />
-          </section>
+          )}
         </div>
       </div>
     </div>
