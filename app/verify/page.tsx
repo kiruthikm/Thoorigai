@@ -37,7 +37,8 @@ export default async function VerifyIndexPage({
           Scan the QR code printed on a {brand.displayName} certificate or invoice to check it is genuine.
         </div>
         <div className="mt-6">
-          <QrScanner />
+          {/* Not while the visitor is correcting a code they typed. */}
+          <QrScanner startOnOpen={error === undefined} />
         </div>
         {/* For devices without a camera, a blocked camera, or a screen reader. Works without JavaScript. */}
         <details className="group mt-6 border-t border-black/5 pt-5" open={error !== undefined}>
