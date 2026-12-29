@@ -107,6 +107,15 @@ describe('Theme utilities', () => {
     expect(getStoredAccent()).toBe('#1f7d52')
   })
 
+  it('paints the window bar in the colour of the theme', () => {
+    document.head.innerHTML = '<meta name="theme-color" content="#ffffff">'
+    const bar = document.querySelector('meta[name="theme-color"]')
+    applyTheme('dark', DEFAULT_ACCENT)
+    expect(bar).toHaveProperty('content', '#000000')
+    applyTheme('light', DEFAULT_ACCENT)
+    expect(bar).toHaveProperty('content', '#ffffff')
+  })
+
   it('applies theme and CSS variables to documentElement', () => {
     applyTheme('dark', '#4f46e5')
 

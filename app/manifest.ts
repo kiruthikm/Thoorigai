@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { brand } from '@/lib/brand'
+import { CANVAS_COLORS } from '@/lib/theme'
 
 /** Lets phones install the dashboard to the home screen (mobile audit, 2026-11-20). */
 export default function manifest(): MetadataRoute.Manifest {
@@ -11,8 +12,9 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: '/',
     display: 'standalone',
     orientation: 'any',
-    background_color: '#ffffff',
-    theme_color: brand.theme.colors.navy,
+    background_color: CANVAS_COLORS.light,
+    // Only until the page has loaded: it then sets the colour of the theme in use (app/layout.tsx).
+    theme_color: CANVAS_COLORS.light,
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
       { src: '/icons/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },

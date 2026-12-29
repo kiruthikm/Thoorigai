@@ -1,5 +1,8 @@
 export type ThemeMode = 'light' | 'dark'
 
+/** The page's own background in each theme. Browsers and the installed app paint their window bar in it. */
+export const CANVAS_COLORS: Record<ThemeMode, string> = { light: '#ffffff', dark: '#000000' }
+
 export interface AccentSwatch {
   name: string
   hex: string
@@ -199,7 +202,7 @@ export function computeGlassmorphismTokens(theme: ThemeMode, config: GradientCon
       cardShadow: shadow,
       sidebarGlassBg: 'rgba(0, 0, 0, 0.88)',
       topbarGlassBg: 'rgba(0, 0, 0, 0.88)',
-      canvasColor: '#000000',
+      canvasColor: CANVAS_COLORS.dark,
     }
   }
 
@@ -224,7 +227,7 @@ export function computeGlassmorphismTokens(theme: ThemeMode, config: GradientCon
     cardShadow: shadow,
     sidebarGlassBg: 'rgba(255, 255, 255, 0.78)',
     topbarGlassBg: 'rgba(255, 255, 255, 0.78)',
-    canvasColor: '#ffffff',
+    canvasColor: CANVAS_COLORS.light,
   }
 }
 
@@ -389,6 +392,8 @@ export function applyTheme(theme: ThemeMode, accentHex: string, config?: Gradien
   if (root.getAttribute('data-theme') !== theme) {
     root.setAttribute('data-theme', theme)
   }
+  // The tag is added by the script in app/layout.tsx, before the page is painted.
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', CANVAS_COLORS[theme])
 
   // 2. Compute palette & apply CSS variables
   const accent = accentForTheme(accentHex, theme)
