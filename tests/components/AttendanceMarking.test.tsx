@@ -85,6 +85,20 @@ describe('AttendanceMarking', () => {
     )
   })
 
+  it('has nothing for mark all present to do once everyone is marked', () => {
+    render(
+      <AttendanceMarking
+        courseId="CRS-01"
+        sessionDate="2026-09-29"
+        roster={[
+          { registerId: 42, name: 'Asha', status: 'Present' },
+          { registerId: 43, name: 'Bala', status: 'Absent' },
+        ]}
+      />,
+    )
+    expect(screen.getByRole('button', { name: 'Mark all present' })).toBeDisabled()
+  })
+
   it('lets phones mark a student from the roster cards', async () => {
     const fetchMock = vi.fn().mockResolvedValue({ ok: true })
     vi.stubGlobal('fetch', fetchMock)
