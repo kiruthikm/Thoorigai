@@ -32,14 +32,14 @@ const base = { students: [], totalCount: 0, page: 1, pageSize: 15, today: '2026-
 describe('StudentsView preferences', () => {
   it('opens on the remembered view and the running filter', () => {
     render(<StudentsView {...base} initialView="grid" />)
-    expect(screen.getByRole('button', { name: 'Card view' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Cards view' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByLabelText('Batch status')).toHaveValue('running')
   })
 
   it('remembers a new choice in a cookie', async () => {
     const user = userEvent.setup()
     render(<StudentsView {...base} />)
-    await user.click(screen.getByRole('button', { name: 'Card view' }))
+    await user.click(screen.getByRole('button', { name: 'Cards view' }))
     expect(document.cookie).toContain('students-view=grid')
     await user.click(screen.getByRole('button', { name: 'Table view' }))
     expect(document.cookie).toContain('students-view=table')

@@ -2,7 +2,7 @@
 
 import { useRef, type KeyboardEvent } from 'react'
 import { itemsOn, weekDays, weekKeyTarget } from '../grid'
-import { longDay, WEEKDAY_SHORT, weekLabel } from '../format'
+import { MONTH_NAMES, WEEKDAY_SHORT, weekLabel } from '../format'
 import type { DayStatus } from '../off-days'
 import type { CalendarItem } from '../types'
 import { Entry } from './Entry'
@@ -62,7 +62,8 @@ export function WeekView({
         const off = status.state !== 'working' && status.state !== 'half-day'
         const here = itemsOn(day, items)
         const label = [
-          longDay(day),
+          // Starts with the words on the button, so asking for it by voice works.
+          `${WEEKDAY_SHORT[index]} ${Number(day.slice(8))} ${MONTH_NAMES[Number(day.slice(5, 7)) - 1]}`,
           isToday ? 'today' : '',
           status.state === 'weekly-off' ? 'weekly off' : '',
           status.state === 'half-day' ? 'half day' : '',
@@ -93,7 +94,7 @@ export function WeekView({
               onKeyDown={onKeyDown}
               className="flex min-h-11 w-20 shrink-0 cursor-pointer items-center gap-1.5 p-2 text-left text-xs font-medium text-[var(--mute)] hover:bg-[var(--cal-hover)] focus-visible:!-outline-offset-2 lg:w-auto"
             >
-              {WEEKDAY_SHORT[index]}
+              {WEEKDAY_SHORT[index]}{' '}
               <span
                 className={`grid h-[22px] min-w-[22px] place-items-center rounded-full px-1 ${
                   isToday ? 'bg-[var(--g1)] font-semibold text-white' : day < today ? '' : 'text-[var(--text)]'

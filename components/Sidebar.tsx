@@ -225,13 +225,13 @@ export function Sidebar({
         <LayoutGroup>
           <aside className={`sidebar${collapsed ? ' sidebar-collapsed' : ''}`}>
             {/* Brand Logo & Name */}
-            <Link href="/" className="brand" aria-label={`${brand.displayName} dashboard`} onClick={onNavigate}>
+            <Link href="/" className="brand" aria-label={`${brand.legalName} dashboard`} onClick={onNavigate}>
               <div className="brand-mark">
                 <Image src={brand.logoPath} alt="" width={72} height={72} sizes="72px" className="brand-mark-img" />
               </div>
               {!collapsed && (
                 <div>
-                  <div className="brand-name">{brand.shortName.toUpperCase()}</div>
+                  <div className="brand-name">{brand.shortName.toUpperCase()}</div>{' '}
                   <div className="brand-sub">INFOTECH LLP</div>
                 </div>
               )}

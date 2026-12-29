@@ -13,7 +13,7 @@ import type { CourseView } from '@/lib/course-view'
 // jsdom has no layout: give every element a position so the highlight has something to follow.
 const offsets: Record<string, number> = {
   'Table view': 4,
-  'Card view': 90,
+  'Cards view': 90,
   'My courses': 4,
   'All courses': 110,
   Marking: 4,
@@ -56,8 +56,8 @@ describe('segmented toggles', () => {
     expect(highlight(container).style.transform).toBe('translate(4px, 4px)')
     expect(highlight(container)).not.toHaveClass('transition-[transform,width,height]')
 
-    await user.click(screen.getByRole('button', { name: 'Card view' }))
-    expect(screen.getByRole('button', { name: 'Card view' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Cards view' }))
+    expect(screen.getByRole('button', { name: 'Cards view' })).toHaveAttribute('aria-pressed', 'true')
     expect(highlight(container).style.transform).toBe('translate(90px, 4px)')
     expect(highlight(container)).toHaveClass('transition-[transform,width,height]', 'motion-reduce:transition-none')
   })

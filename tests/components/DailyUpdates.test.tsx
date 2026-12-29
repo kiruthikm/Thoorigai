@@ -431,19 +431,19 @@ describe('TeamDayView', () => {
         .getAllByRole('heading', { level: 3 })
         .map((h) => h.textContent?.replace('Staff', '').trim())
 
-    await user.click(screen.getByRole('button', { name: 'Posted (1)' }))
+    await user.click(screen.getByRole('button', { name: '1 Posted' }))
     expect(cardNames()).toEqual(['Bala'])
     expect(screen.queryByRole('list', { name: 'Not posted' })).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'On leave (1)' }))
+    await user.click(screen.getByRole('button', { name: '1 On leave' }))
     expect(cardNames()).toEqual(['Devi'])
 
-    await user.click(screen.getByRole('button', { name: 'Not posted (1)' }))
+    await user.click(screen.getByRole('button', { name: '1 Not posted' }))
     expect(screen.queryByRole('list', { name: 'Team updates' })).not.toBeInTheDocument()
     expect(within(screen.getByRole('list', { name: 'Not posted' })).getByText('Anu')).toBeInTheDocument()
 
-    await user.click(screen.getByRole('button', { name: 'All (3)' }))
-    expect(screen.getByRole('button', { name: 'All (3)' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: '3 All' }))
+    expect(screen.getByRole('button', { name: '3 All' })).toHaveAttribute('aria-pressed', 'true')
     expect(cardNames()).toEqual(['Bala', 'Devi'])
   })
 

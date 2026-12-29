@@ -10,7 +10,12 @@ vi.mock('next/navigation', () => ({
 }))
 
 vi.mock('@/lib/brand', () => ({
-  brand: { displayName: 'Thoorigai Infotech', shortName: 'Thoorigai', logoPath: '/logo.png' },
+  brand: {
+    displayName: 'Thoorigai Infotech',
+    legalName: 'Thoorigai Infotech LLP',
+    shortName: 'Thoorigai',
+    logoPath: '/logo.png',
+  },
 }))
 vi.mock('next/image', () => ({
   default: ({ alt }: { alt: string }) => <img alt={alt} />,
@@ -76,6 +81,14 @@ describe('Sidebar', () => {
     render(<Sidebar role="admin" collapsed onRequestExpand={onRequestExpand} />)
     fireEvent.click(screen.getByRole('button', { name: 'Courses' }))
     expect(onRequestExpand).toHaveBeenCalledTimes(1)
+  })
+
+  it('names the logo link with the words shown on it', () => {
+    render(<Sidebar role="admin" />)
+    const link = screen.getByRole('link', { name: 'Thoorigai Infotech LLP dashboard' })
+    expect(link).toHaveAttribute('href', '/')
+    // With the space: the accessibility checker reads the two lines as one word without it.
+    expect(link).toHaveTextContent('THOORIGAI INFOTECH LLP')
   })
 
   it('keeps entries reachable by name when folded to the icon rail', () => {

@@ -117,7 +117,6 @@ export function UploadMaterialModal({
             }}
             role="button"
             tabIndex={0}
-            aria-label="Choose a file to upload"
             onClick={() => fileInputRef.current?.click()}
             onKeyDown={(e) => {
               if (e.key === 'Enter' || e.key === ' ') {
