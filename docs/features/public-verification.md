@@ -34,6 +34,7 @@ Every certificate and invoice gets a random verification code when it is issued.
 ### Valid invoice
 
 - **Verified invoice** banner naming the issuer, followed by the invoice number as the heading.
+- The invoice itself. Where a printed invoice is signed, it says "Digitally verified by ThoorigAI Infotech. No signature needed on this page." Signature images are never sent to the public page.
 - Details: billed to, course, invoice date, issued by, and amount paid including GST.
 - Copy link and Print actions, and the About the issuer card. There are no LinkedIn buttons: an invoice shows what someone paid, and is not something to post.
 

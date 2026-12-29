@@ -8,6 +8,7 @@ import type { InvoiceFormState } from '@/modules/payments/invoice-document'
 vi.mock('@/lib/brand', () => ({
   brand: {
     legalName: 'Test Academy LLP',
+    displayName: 'Test Academy',
     shortName: 'Test',
     tagline: 'Learn',
     address: '1 Test Street',
@@ -33,7 +34,10 @@ const form: InvoiceFormState = {
   transactionId: 'UTR-1',
 }
 
-function renderCopy(overrides: Partial<InvoiceFormState> = {}) {
+function renderCopy(
+  overrides: Partial<InvoiceFormState> = {},
+  extra: { signature?: string; digitallyVerified?: boolean } = {},
+) {
   return render(
     <InvoiceCopy
       form={{ ...form, ...overrides }}
@@ -46,6 +50,7 @@ function renderCopy(overrides: Partial<InvoiceFormState> = {}) {
       gstin={null}
       qrCode={null}
       copy="Original"
+      {...extra}
     />,
   )
 }
@@ -83,5 +88,21 @@ describe('InvoiceCopy: how it was paid', () => {
       ],
     })
     expect(screen.getByText('RCPT-42')).toBeInTheDocument()
+  })
+})
+
+describe('InvoiceCopy: the signature corner', () => {
+  it('has the signature and its line on a printed invoice', () => {
+    renderCopy({}, { signature: 'data:image/png;base64,AA==' })
+    expect(screen.getByAltText('Authorized signature')).toBeInTheDocument()
+    expect(screen.getByText('Authorized Signature')).toBeInTheDocument()
+    expect(screen.queryByText(/Digitally verified/)).not.toBeInTheDocument()
+  })
+
+  it('says it is digitally verified on the public page, with no empty signature line', () => {
+    renderCopy({}, { digitallyVerified: true })
+    expect(screen.getByText('Digitally verified by Test Academy.')).toBeInTheDocument()
+    expect(screen.getByText(/No signature needed on this page/)).toBeInTheDocument()
+    expect(screen.queryByText('Authorized Signature')).not.toBeInTheDocument()
   })
 })
