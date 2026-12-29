@@ -41,10 +41,31 @@ async function createDecoder(): Promise<(video: HTMLVideoElement) => Promise<str
   }
 }
 
-function cameraErrorMessage(error: unknown): string {
+/** The browser's stored answer for this site's camera, or null where the browser does not say. */
+async function cameraPermission(): Promise<PermissionState | null> {
+  try {
+    return (await navigator.permissions.query({ name: 'camera' as PermissionName })).state
+  } catch {
+    return null
+  }
+}
+
+/** False where asking on arrival could only end in an error: no camera, or one already blocked for this site. */
+async function canAskForCamera(): Promise<boolean> {
+  if (!navigator.mediaDevices?.getUserMedia) return false
+  const devices = await navigator.mediaDevices.enumerateDevices().catch(() => null)
+  if (devices && !devices.some((device) => device.kind === 'videoinput')) return false
+  return (await cameraPermission()) !== 'denied'
+}
+
+function cameraErrorMessage(error: unknown, permission: PermissionState | null): string {
   const name = error instanceof DOMException || error instanceof Error ? error.name : ''
-  if (name === 'NotAllowedError' || name === 'SecurityError')
-    return 'Camera access was blocked. Allow the camera for this site in your browser settings, or type the code instead.'
+  if (name === 'NotAllowedError' || name === 'SecurityError') {
+    // Only a stored "Block" stops the browser from asking again; a closed question can simply be asked again.
+    return permission === 'prompt'
+      ? 'The camera was not allowed. Try again to be asked once more, or type the code instead.'
+      : 'Camera access is blocked for this site. Allow it in your browser settings, or type the code instead.'
+  }
   if (name === 'NotFoundError' || name === 'OverconstrainedError')
     return 'No camera was found on this device. Type the code instead.'
   if (name === 'NotReadableError') return 'The camera is in use by another app. Close it and try again.'
@@ -53,17 +74,22 @@ function cameraErrorMessage(error: unknown): string {
 
 /**
  * Scans the QR code printed on a certificate or invoice and opens its credential page. The camera image is
- * decoded on the device and never uploaded. The camera starts only when the visitor asks, and stops as soon as a
- * code is found or they leave.
+ * decoded on the device and never uploaded. It stops as soon as a code is found or the visitor leaves.
+ *
+ * With `startOnOpen` the camera starts as the page opens, so the browser asks for access straight away. Without it,
+ * the camera waits for the button.
  */
-export function QrScanner() {
+export function QrScanner({ startOnOpen = false }: { startOnOpen?: boolean }) {
   const router = useRouter()
   const videoRef = useRef<HTMLVideoElement>(null)
   const streamRef = useRef<MediaStream | null>(null)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  // Goes up at every start and stop, so a camera granted after the visitor stopped or left is turned off again.
+  const attemptRef = useRef(0)
   const [state, setState] = useState<State>({ kind: 'idle' })
 
   const stop = useCallback(() => {
+    attemptRef.current += 1
     if (timerRef.current) clearTimeout(timerRef.current)
     timerRef.current = null
     streamRef.current?.getTracks().forEach((track) => track.stop())
@@ -72,22 +98,28 @@ export function QrScanner() {
 
   useEffect(() => stop, [stop])
 
-  const start = async () => {
+  const start = useCallback(async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
       setState({ kind: 'failed', message: 'This browser cannot use the camera here. Type the code instead.' })
       return
     }
+    const attempt = (attemptRef.current += 1)
     setState({ kind: 'starting' })
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: 'environment' } },
         audio: false,
       })
+      if (attempt !== attemptRef.current) {
+        stream.getTracks().forEach((track) => track.stop())
+        return
+      }
       streamRef.current = stream
       const video = videoRef.current!
       video.srcObject = stream
       await video.play()
       const decode = await createDecoder()
+      if (attempt !== attemptRef.current) return
       setState({ kind: 'scanning', wrongCode: false })
 
       const tick = async () => {
@@ -107,10 +139,24 @@ export function QrScanner() {
       }
       void tick()
     } catch (error) {
+      if (attempt !== attemptRef.current) return
       stop()
-      setState({ kind: 'failed', message: cameraErrorMessage(error) })
+      setState({ kind: 'failed', message: cameraErrorMessage(error, await cameraPermission()) })
     }
-  }
+  }, [router, stop])
+
+  useEffect(() => {
+    if (!startOnOpen) return
+    let cancelled = false
+    const opened = attemptRef.current
+    void canAskForCamera().then((ask) => {
+      // Not over a camera the visitor has already started with the button.
+      if (ask && !cancelled && attemptRef.current === opened) void start()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [startOnOpen, start])
 
   const live = state.kind === 'starting' || state.kind === 'scanning' || state.kind === 'opening'
 
@@ -172,7 +218,7 @@ export function QrScanner() {
 
       {/* Not role="status": globals.css paints every [role=status] green. aria-live announces the same way. */}
       <div aria-live="polite" className="min-h-5 text-center text-xs text-[#475569]">
-        {state.kind === 'starting' && 'Starting the camera…'}
+        {state.kind === 'starting' && 'Allow the camera if your browser asks.'}
         {state.kind === 'scanning' &&
           !state.wrongCode &&
           'Hold the QR code inside the square. The image stays on your device.'}
