@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
@@ -31,7 +31,6 @@ import { ChangePasswordCard } from './ChangePasswordCard'
 import { SignatureCard } from './SignatureCard'
 import {
   COMMON_TIMEZONES,
-  CONTACT_KEYS,
   type ContactKey,
   type CustomField,
   type DetailKey,
@@ -99,74 +98,137 @@ const SECTIONS = [
 
 type SectionId = (typeof SECTIONS)[number]['id']
 
-/** The tab a form problem is on, so a failed save can open it. */
-function sectionOfField(id: string): SectionId {
-  if (id === 'firstName' || id === 'lastName') return 'account'
-  return (CONTACT_KEYS as readonly string[]).includes(id) ? 'contact' : 'work'
-}
+/** Space kept between the pinned card and a section jumped to. */
+const JUMP_GAP = 20
 
-/** The open tab. It is kept in the address (#signature), so a link can open one and a reload stays on it. */
-function useSection() {
+/**
+ * The page is one long scroll; the links in the pinned card jump to a section and show which one is in view. The
+ * section is also in the address (#signature), so a link can open the page there.
+ */
+function useSectionScroll() {
+  const cardRef = useRef<HTMLDivElement>(null)
   const [active, setActive] = useState<SectionId>('account')
+  // After a jump the chosen link stays lit, even for a last section too short to reach the top, until the person
+  // scrolls again.
+  const jumped = useRef(false)
+
+  /** How much of the scroll area the pinned card covers: nothing on a screen too short for it to be pinned. */
+  const covered = () => {
+    const card = cardRef.current
+    const scroller = document.getElementById('main-content')
+    if (!card || !scroller) return 0
+    const { position, top } = getComputedStyle(card)
+    // A sticky element rests inside its scroller's padding.
+    return position === 'sticky'
+      ? card.offsetHeight + parseFloat(top) + parseFloat(getComputedStyle(scroller).paddingTop)
+      : 0
+  }
+
+  const scrollToElement = useCallback((element: HTMLElement | null, smooth: boolean) => {
+    const scroller = document.getElementById('main-content')
+    if (!element || !scroller?.scrollTo) return
+    const offset = element.getBoundingClientRect().top - scroller.getBoundingClientRect().top
+    // The first section goes right to the top, so the page title is back in view too.
+    const top = element.id === SECTIONS[0].id ? 0 : scroller.scrollTop + offset - covered() - JUMP_GAP
+    const calm = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    scroller.scrollTo({
+      top,
+      behavior: smooth && !calm ? 'smooth' : 'instant',
+    })
+  }, [])
+
+  const jumpTo = useCallback(
+    (id: SectionId, smooth = true) => {
+      jumped.current = true
+      setActive(id)
+      scrollToElement(document.getElementById(id), smooth)
+    },
+    [scrollToElement],
+  )
 
   useEffect(() => {
     const read = () => {
       const section = SECTIONS.find(({ id }) => `#${id}` === window.location.hash)
-      if (section) setActive(section.id)
+      if (section) jumpTo(section.id, false)
     }
     read()
     window.addEventListener('hashchange', read)
     return () => window.removeEventListener('hashchange', read)
+  }, [jumpTo])
+
+  useEffect(() => {
+    const scroller = document.getElementById('main-content')
+    if (!scroller) return
+    const release = () => {
+      jumped.current = false
+    }
+    const onScroll = () => {
+      if (jumped.current) return
+      const top = scroller.getBoundingClientRect().top + covered()
+      const room = scroller.clientHeight - covered()
+      const longest = scroller.scrollHeight - scroller.clientHeight
+      const left = longest - scroller.scrollTop
+      // The line a section must pass to count as in view. It moves down over the last stretch, so the final sections
+      // get their turn although the page ends before they reach the top.
+      const line = top + JUMP_GAP * 2 + room * Math.max(0, 1 - left / Math.max(1, Math.min(room, longest)))
+      const passed = SECTIONS.filter(({ id }) => {
+        const element = document.getElementById(id)
+        return element && element.getBoundingClientRect().top <= line
+      })
+      setActive((passed.at(-1) ?? SECTIONS[0]).id)
+    }
+    const inputs = ['wheel', 'touchmove', 'pointerdown', 'keydown'] as const
+    scroller.addEventListener('scroll', onScroll, { passive: true })
+    inputs.forEach((name) => scroller.addEventListener(name, release, { passive: true, capture: true }))
+    return () => {
+      scroller.removeEventListener('scroll', onScroll)
+      inputs.forEach((name) => scroller.removeEventListener(name, release, { capture: true }))
+    }
   }, [])
 
-  const open = (id: SectionId) => {
-    setActive(id)
-    window.history.replaceState(window.history.state, '', `#${id}`)
-    document.getElementById('main-content')?.scrollTo?.({ top: 0 })
-  }
-  return [active, open] as const
+  return { cardRef, active, jumpTo, scrollToElement }
 }
 
-function SectionTabs({ active, onOpen }: { active: SectionId; onOpen: (id: SectionId) => void }) {
-  // Arrow keys, Home and End move between tabs; Tab moves on into the page.
-  const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    const index = SECTIONS.findIndex((section) => section.id === active)
-    const targets: Record<string, number> = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: -1 }
-    if (!(event.key in targets)) return
-    event.preventDefault()
-    const next = SECTIONS[(targets[event.key] + SECTIONS.length) % SECTIONS.length]
-    onOpen(next.id)
-    document.getElementById(`${next.id}-tab`)?.focus()
-  }
+function SectionNav({ active, onJump }: { active: SectionId; onJump: (id: SectionId) => void }) {
+  const navRef = useRef<HTMLElement>(null)
+
+  // On a phone the links scroll sideways: keep the lit one in sight.
+  useEffect(() => {
+    const nav = navRef.current
+    const link = nav?.querySelector<HTMLElement>('[aria-current]')
+    if (!nav || !link) return
+    const left = link.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft
+    nav.scrollTo?.({ left: left - (nav.clientWidth - link.offsetWidth) / 2 })
+  }, [active])
 
   return (
-    <div
-      role="tablist"
+    <nav
+      ref={navRef}
       aria-label="Settings sections"
       className="flex gap-1 overflow-x-auto p-1 -m-1 [scrollbar-width:none]"
     >
       {SECTIONS.map((section) => {
-        const selected = section.id === active
+        const current = section.id === active
         return (
-          <button
+          <a
             key={section.id}
-            id={`${section.id}-tab`}
-            type="button"
-            role="tab"
-            aria-selected={selected}
-            aria-controls={section.id}
-            tabIndex={selected ? 0 : -1}
-            onClick={() => onOpen(section.id)}
-            onKeyDown={onKeyDown}
-            className={`min-h-9 shrink-0 cursor-pointer rounded-full px-4 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${
-              selected ? 'bg-white/25 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'
+            href={`#${section.id}`}
+            aria-current={current ? 'true' : undefined}
+            onClick={(event) => {
+              if (event.ctrlKey || event.metaKey || event.shiftKey) return
+              event.preventDefault()
+              window.history.replaceState(window.history.state, '', `#${section.id}`)
+              onJump(section.id)
+            }}
+            className={`inline-flex min-h-9 shrink-0 items-center rounded-full px-4 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-white ${
+              current ? 'bg-white/25 text-white' : 'text-white/80 hover:bg-white/10 hover:text-white'
             }`}
           >
             {section.label}
-          </button>
+          </a>
         )
       })}
-    </div>
+    </nav>
   )
 }
 
@@ -192,7 +254,7 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
   const [submitted, setSubmitted] = useState(false)
   const [successMsg, setSuccessMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState('')
-  const [section, openSection] = useSection()
+  const { cardRef, active, jumpTo, scrollToElement } = useSectionScroll()
   const fullName = joinName(form)
 
   const dirty = useMemo(() => hasChanges(form, saved), [form, saved])
@@ -229,8 +291,12 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
     setErrorMsg('')
     setSuccessMsg('')
     if (errorCount > 0) {
-      const sections = Object.keys(errors).map(sectionOfField)
-      if (!sections.includes(section)) openSection(sections[0])
+      // Take the person to the first problem, wherever they pressed Save.
+      const field = Object.keys(errors)
+        .map((id) => document.getElementById(`settings-${id}`))
+        .find((element) => element !== null)
+      scrollToElement(field ?? document.getElementById('work'), true)
+      field?.focus({ preventScroll: true })
       setErrorMsg(
         errorCount === 1 ? 'Fix the highlighted field to save.' : `Fix the ${errorCount} highlighted fields to save.`,
       )
@@ -314,9 +380,9 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
     : [form.details.timezone, ...COMMON_TIMEZONES]
 
   return (
-    <div className="max-w-[1400px] space-y-6 pb-16">
-      {/* Profile summary and tabs: stay on screen while the page scrolls. */}
-      <div className="pinned-header z-[31] rounded-[26px]">
+    <div className="space-y-6 pb-16">
+      {/* Profile summary and section links: stay on screen while the page scrolls. */}
+      <div ref={cardRef} className="pinned-header z-[31] rounded-b-[26px]">
         <div
           className="relative overflow-hidden rounded-[26px] p-4 sm:px-8 sm:py-6 text-white shadow-md"
           style={{ background: 'var(--g-hero)' }}
@@ -348,26 +414,15 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
                 <span>Member since {formatIndiaDate(initialProfile.createdAt)}</span>
               </div>
             </div>
-            <SectionTabs active={section} onOpen={openSection} />
+            <SectionNav active={active} onJump={jumpTo} />
           </div>
         </div>
       </div>
 
       <div className="space-y-6">
-        <form
-          id="user-settings-form"
-          onSubmit={handleSave}
-          noValidate
-          hidden={section === 'signature' || section === 'security'}
-        >
+        <form id="user-settings-form" onSubmit={handleSave} noValidate className="space-y-6">
           {/* Account */}
-          <Card
-            id="account"
-            role="tabpanel"
-            aria-labelledby="account-tab"
-            hidden={section !== 'account'}
-            className="p-6 sm:p-7 space-y-6"
-          >
+          <Card id="account" className="p-6 sm:p-7 space-y-6">
             <div className="border-b border-[var(--border)] pb-4">
               <SectionHeader
                 icon={<User size={16} />}
@@ -418,13 +473,7 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
           </Card>
 
           {/* Contact details */}
-          <Card
-            id="contact"
-            role="tabpanel"
-            aria-labelledby="contact-tab"
-            hidden={section !== 'contact'}
-            className="p-6 sm:p-7 space-y-6"
-          >
+          <Card id="contact" className="p-6 sm:p-7 space-y-6">
             <div className="border-b border-[var(--border)] pb-4">
               <SectionHeader
                 icon={<Phone size={16} />}
@@ -513,13 +562,7 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
           </Card>
 
           {/* Work details and custom fields */}
-          <Card
-            id="work"
-            role="tabpanel"
-            aria-labelledby="work-tab"
-            hidden={section !== 'work'}
-            className="p-6 sm:p-7 space-y-6"
-          >
+          <Card id="work" className="p-6 sm:p-7 space-y-6">
             <div className="border-b border-[var(--border)] pb-4">
               <SectionHeader
                 icon={<Sparkles size={16} />}
@@ -662,15 +705,11 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
           </Card>
         </form>
 
-        <section
-          id="signature"
-          role="tabpanel"
-          aria-labelledby="signature-tab"
-          hidden={section !== 'signature'}
-          className="space-y-3"
-        >
+        <section id="signature" aria-labelledby="signature-heading" className="space-y-3">
           <div>
-            <h2 className="text-base font-bold text-[var(--ink)]">Signature</h2>
+            <h2 id="signature-heading" className="text-base font-bold text-[var(--ink)]">
+              Signature
+            </h2>
             <p className="text-xs text-[var(--mute)]">
               Used on the documents an admin allows it on.
               {can(initialProfile.role, 'signatures', 'manage') && (
@@ -688,22 +727,18 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
           <SignatureCard isAdmin={initialProfile.role === 'admin'} />
         </section>
 
-        <section
-          id="security"
-          role="tabpanel"
-          aria-labelledby="security-tab"
-          hidden={section !== 'security'}
-          className="space-y-3"
-        >
+        <section id="security" aria-labelledby="security-heading" className="space-y-3">
           <div>
-            <h2 className="text-base font-bold text-[var(--ink)]">Security</h2>
+            <h2 id="security-heading" className="text-base font-bold text-[var(--ink)]">
+              Security
+            </h2>
             <p className="text-xs text-[var(--mute)]">Your password and where you are signed in.</p>
           </div>
           <ChangePasswordCard />
           <SignOutEverywhere />
         </section>
 
-        {/* Only there while something is unsaved (or was just saved), whichever tab is open. */}
+        {/* Only there while something is unsaved (or was just saved), wherever the page is scrolled. */}
         <div aria-live="polite" className="sticky bottom-4 z-20">
           {(dirty || saving) && (
             <div className="pinned-solid panel flex flex-wrap items-center justify-between gap-3 px-5 py-3 shadow-lg">
