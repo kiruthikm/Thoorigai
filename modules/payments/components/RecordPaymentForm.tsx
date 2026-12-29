@@ -1,38 +1,39 @@
 'use client'
 
-import { useCallback, useState, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useState, useMemo, useRef } from 'react'
 import { useDialog } from '@/lib/hooks/useDialog'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import {
   AlertCircle,
   ArrowLeft,
+  ArrowLeftRight,
   ArrowRight,
   Banknote,
-  Calendar,
   CheckCircle2,
   ChevronDown,
   CircleDollarSign,
-  CreditCard,
-  FileText,
-  Landmark,
   Receipt,
   Search,
   ShieldCheck,
   Sparkles,
   User,
-  Wallet,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CategoryBadge } from '@/components/CategoryBadge'
 import { knownPhone, money } from '@/lib/formatters'
-import { PAYMENT_TYPES, type Course } from '@/lib/types'
+import type { Course } from '@/lib/types'
 import { calculateGstForRupees, differenceRupees, percentageOfRupees } from '@/lib/money'
 import { useRecordPaymentMutation } from '@/lib/query/mutations'
-import { indiaToday } from '@/lib/dates'
-import { PAYMENT_METHODS } from '@/lib/payment-methods'
+import { formatIndiaDate, indiaToday } from '@/lib/dates'
+import { balanceLast, splitParts, splitSummary, startSplit, type SplitRow } from '@/lib/payment-split'
+import { PaymentWaysSwitch, SplitPaymentRows } from './SplitPaymentRows'
+import { StudentPickerTable } from './StudentPickerTable'
+import { PAYMENT_METHOD_OPTIONS, paymentMethodOption } from '../payment-method-options'
 import { EARLIEST_PAYMENT_DATE } from '@/lib/validation'
+import { RECORD_PAYMENT_VIEW_COOKIE, serializeViewMode, type ViewMode } from '@/lib/view-mode'
+import { ViewModeToggle } from '@/components/shared/ViewModeToggle'
 
 export interface StudentPaymentCandidate {
   id: string
@@ -47,33 +48,32 @@ export interface StudentPaymentCandidate {
 }
 
 interface RecordPaymentFormProps {
+  /** The table/cards choice for the student list, saved from an earlier visit, if any. */
+  initialPickerView?: ViewMode | null
   initialStudent?: StudentPaymentCandidate | null
   students: StudentPaymentCandidate[]
   courses: Course[]
   gstRate?: number
 }
 
-// Same methods, same order as lib/payment-methods (the reports chart and the server use that list).
-const PAYMENT_METHOD_OPTIONS: Array<{
-  id: (typeof PAYMENT_METHODS)[number]
-  label: string
-  desc: string
-  icon: typeof Wallet
-}> = [
-  { id: 'UPI', label: 'UPI / QR', desc: 'GPay, PhonePe, Paytm', icon: Wallet },
-  { id: 'Bank Transfer', label: 'Bank Transfer', desc: 'NEFT / RTGS / IMPS', icon: Landmark },
-  { id: 'Cash', label: 'Cash in Counter', desc: 'Front desk receipt', icon: Banknote },
-  { id: 'Card', label: 'Debit / Credit', desc: 'POS Terminal', icon: CreditCard },
-  { id: 'Cheque', label: 'Cheque / DD', desc: 'Bank clearance', icon: FileText },
-]
-
-export function RecordPaymentForm({ initialStudent = null, students, courses, gstRate = 18 }: RecordPaymentFormProps) {
+export function RecordPaymentForm({
+  initialPickerView = null,
+  initialStudent = null,
+  students,
+  courses,
+  gstRate = 18,
+}: RecordPaymentFormProps) {
   const router = useRouter()
 
   const [selectedStudent, setSelectedStudent] = useState<StudentPaymentCandidate | null>(initialStudent)
   const [studentSearch, setStudentSearch] = useState('')
   const [filterDueOnly, setFilterDueOnly] = useState(true)
   const [isPickerOpen, setIsPickerOpen] = useState(!initialStudent)
+  const [pickerView, setPickerView] = useState<ViewMode>(initialPickerView ?? 'grid')
+  const choosePickerView = (next: ViewMode) => {
+    setPickerView(next)
+    document.cookie = serializeViewMode(RECORD_PAYMENT_VIEW_COOKIE, next, window.location.protocol === 'https:')
+  }
 
   const [amount, setAmount] = useState<string>(() => {
     if (initialStudent) {
@@ -83,10 +83,17 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
     return ''
   })
   const [method, setMethod] = useState<string>('UPI')
+  // Set when the money was paid in more than one way (3,000 cash + 3,000 UPI): one payment, one invoice.
+  const [splitRows, setSplitRows] = useState<SplitRow[] | null>(null)
   const [date, setDate] = useState<string>(() => indiaToday())
   const [transactionId, setTransactionId] = useState<string>('')
   const [customNote, setCustomNote] = useState<string>('')
-  const [paymentType, setPaymentType] = useState<string>('')
+  // The GST breakdown is derived from the amount, so it stays folded away until someone wants it.
+  const [showGst, setShowGst] = useState(false)
+  // Picking a student moves the cursor to the amount, the next thing to fill in.
+  const amountRef = useRef<HTMLInputElement>(null)
+  const errorRef = useRef<HTMLDivElement>(null)
+  const focusAmountNext = useRef(false)
 
   const [isSubmitting, setIsSubmitting] = useState(false)
   const recordPayment = useRecordPaymentMutation(selectedStudent?.registerId)
@@ -124,21 +131,34 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
     })
   }, [students, studentSearch, filterDueOnly])
 
+  // Every way of changing the amount (typing, presets, picking a student) keeps a split adding up:
+  // the last method takes what the others leave.
+  const changeAmount = (text: string) => {
+    setAmount(text)
+    setSplitRows((rows) => (rows ? balanceLast(rows, Number(text) || 0) : rows))
+  }
+
+  // Review is pressed in the sidebar; a problem found there is shown under the form, so bring it into view.
+  useEffect(() => {
+    if (formError && !showConfirmModal) errorRef.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }, [formError, showConfirmModal])
+
+  useEffect(() => {
+    if (!focusAmountNext.current || !selectedStudent || isPickerOpen) return
+    focusAmountNext.current = false
+    amountRef.current?.focus()
+  }, [selectedStudent, isPickerOpen])
+
   const handleSelectStudent = (student: StudentPaymentCandidate) => {
+    focusAmountNext.current = true
     setSelectedStudent(student)
     setIsPickerOpen(false)
     setStudentSearch('')
     setFormError(null)
 
     const bal = differenceRupees(student.total, student.paid)
-    if (bal > 0) {
-      setAmount(String(bal))
-    } else {
-      setAmount('')
-    }
-
-    // Empty = automatic: the server labels it with the next instalment number (F-16).
-    setPaymentType('')
+    setAmount(bal > 0 ? String(bal) : '')
+    setSplitRows(null)
   }
 
   // Live tax breakdown. The balance already includes GST, so GST is taken out of the amount
@@ -152,6 +172,12 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
   }, [numAmount, gstRate])
 
   const remainingAfterPayment = Math.max(0, balance - numAmount)
+  const methodLabel = splitRows ? [...new Set(splitRows.map((row) => row.method))].join(' + ') : method
+  const overBalance = balance > 0 && numAmount > balance
+  // The ways of paying with an amount typed, for the sidebar and the confirmation.
+  const waysOfPaying = splitRows
+    ? splitRows.map((row) => ({ key: row.key, method: row.method, amount: Number(row.amount) || 0 }))
+    : [{ key: method, method, amount: numAmount }]
 
   const handleValidateAndReview = () => {
     setFormError(null)
@@ -171,6 +197,11 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
       setFormError('Please select a payment method.')
       return
     }
+    const split = splitRows ? splitSummary(splitRows, numAmount) : null
+    if (split?.error) {
+      setFormError(split.error)
+      return
+    }
     if (date && date < EARLIEST_PAYMENT_DATE) {
       setFormError('The payment date cannot be before 2020. Check the year.')
       return
@@ -187,15 +218,16 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
     try {
       // GST is computed by the server from the GST settings and the course (F-08); the
       // breakdown shown on this page is a preview only.
-      const payload = {
+      const common = {
         studentId: selectedStudent.registerId,
         amount: numAmount,
-        method,
         date: date || indiaToday(),
-        paymentType: paymentType || undefined,
-        transactionId: transactionId.trim() || undefined,
         customNote: customNote.trim() || undefined,
       }
+      // Paid in more than one way: each way carries its own reference, so none goes on the payment itself.
+      const payload = splitRows
+        ? { ...common, parts: splitParts(splitRows) }
+        : { ...common, method, transactionId: transactionId.trim() || undefined }
       const signature = JSON.stringify(payload)
       if (idempotencyRef.current?.signature !== signature) {
         idempotencyRef.current = { key: crypto.randomUUID(), signature }
@@ -242,7 +274,17 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
           </p>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {selectedStudent && !isPickerOpen && (
+            <button
+              type="button"
+              onClick={() => setIsPickerOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 shadow-2xs transition-colors cursor-pointer"
+            >
+              <ArrowLeftRight size={14} className="text-slate-500" />
+              <span>Change student</span>
+            </button>
+          )}
           {selectedStudent && (
             <Link
               href={`/students/${selectedStudent.registerId}`}
@@ -264,21 +306,9 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
             </div>
             <div>
               <h2 className="text-sm font-bold text-slate-900">Student Account</h2>
-              <p className="text-xs text-slate-500">Selected enrollee receiving this fee credit</p>
+              <p className="text-xs text-slate-500">The student this payment is for</p>
             </div>
           </div>
-
-          {selectedStudent && !isPickerOpen && (
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsPickerOpen(true)}
-              className="text-xs font-semibold"
-            >
-              Change Student
-            </Button>
-          )}
         </div>
 
         {selectedStudent && !isPickerOpen ? (
@@ -337,12 +367,20 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
 
               <div className="h-9 w-px bg-slate-200" />
 
-              <div className="w-24">
-                <div className="flex justify-between text-[11px] text-slate-500 font-bold mb-1">
+              <div className="w-24 shrink-0">
+                <div className="flex justify-between gap-2 text-[11px] text-slate-500 font-bold mb-1">
                   <span>Progress</span>
                   <span>{percentageOfRupees(selectedStudent.paid, selectedStudent.total)}%</span>
                 </div>
-                <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden">
+                {/* The part still unpaid shows amber, so a part-paid account reads as owing at a glance. */}
+                <div
+                  role="progressbar"
+                  aria-label="Fees collected"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={percentageOfRupees(selectedStudent.paid, selectedStudent.total)}
+                  className={`h-2 w-full rounded-full overflow-hidden ${balance > 0 ? 'bg-amber-400' : 'bg-slate-100'}`}
+                >
                   <div
                     className="h-full bg-emerald-500 rounded-full transition-all duration-500"
                     style={{
@@ -393,6 +431,7 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
                 >
                   All students
                 </button>
+                <ViewModeToggle value={pickerView} onChange={choosePickerView} />
                 {selectedStudent && (
                   <Button
                     type="button"
@@ -411,70 +450,82 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
             {/* Student Search Results Responsive Grid */}
             <div className="border border-slate-200/80 rounded-xl p-3 bg-slate-50/50">
               {filteredStudents.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
-                  {filteredStudents.map((s) => {
-                    const sBalance = differenceRupees(s.total, s.paid)
-                    const isCurrent = selectedStudent?.registerId === s.registerId
-                    return (
-                      <button
-                        key={s.id}
-                        type="button"
-                        onClick={() => handleSelectStudent(s)}
-                        className={`w-full text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 group cursor-pointer ${
-                          isCurrent
-                            ? 'bg-emerald-50 border-emerald-300 ring-2 ring-emerald-500/20 shadow-xs'
-                            : 'bg-white border-slate-200/90 hover:border-emerald-300 hover:bg-emerald-50/30 hover:shadow-xs'
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2.5 min-w-0">
-                            <div className="w-10 h-10 rounded-xl bg-slate-100 group-hover:bg-emerald-100 group-hover:text-emerald-700 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0 transition-colors">
-                              {s.name.slice(0, 2).toUpperCase()}
+                pickerView === 'table' ? (
+                  <StudentPickerTable
+                    students={filteredStudents}
+                    selectedRegisterId={selectedStudent?.registerId}
+                    onSelect={handleSelectStudent}
+                  />
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                    {filteredStudents.map((s) => {
+                      const sBalance = differenceRupees(s.total, s.paid)
+                      const isCurrent = selectedStudent?.registerId === s.registerId
+                      return (
+                        <button
+                          key={s.id}
+                          type="button"
+                          onClick={() => handleSelectStudent(s)}
+                          className={`w-full text-left p-3.5 rounded-xl border transition-all flex flex-col justify-between gap-3 group cursor-pointer ${
+                            isCurrent
+                              ? 'bg-emerald-50 border-emerald-300 ring-2 ring-emerald-500/20 shadow-xs'
+                              : 'bg-white border-slate-200/90 hover:border-emerald-300 hover:bg-emerald-50/30 hover:shadow-xs'
+                          }`}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <div className="w-10 h-10 rounded-xl bg-slate-100 group-hover:bg-emerald-100 group-hover:text-emerald-700 text-slate-700 font-bold text-xs flex items-center justify-center shrink-0 transition-colors">
+                                {s.name.slice(0, 2).toUpperCase()}
+                              </div>
+                              <div className="min-w-0">
+                                <strong className="text-xs font-bold text-slate-900 group-hover:text-emerald-950 truncate block">
+                                  {s.name}
+                                </strong>
+                                <span className="font-mono text-[11px] text-slate-500 font-semibold block">
+                                  TAI-{s.registerId}
+                                </span>
+                              </div>
                             </div>
-                            <div className="min-w-0">
-                              <strong className="text-xs font-bold text-slate-900 group-hover:text-emerald-950 truncate block">
-                                {s.name}
-                              </strong>
-                              <span className="font-mono text-[11px] text-slate-500 font-semibold block">
-                                TAI-{s.registerId}
+
+                            <span
+                              className={`text-[11px] font-bold shrink-0 ${
+                                sBalance > 0 ? 'text-amber-800' : 'text-emerald-800'
+                              }`}
+                            >
+                              {sBalance > 0 ? `Due: ${money(sBalance)}` : 'Fully Paid'}
+                            </span>
+                          </div>
+
+                          <div className="text-[11px] text-slate-500 space-y-0.5">
+                            <p className="truncate font-medium text-slate-700">{s.course}</p>
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span>Batch: {s.batch}</span>
+                              <span className="font-semibold text-slate-700">
+                                Collected {money(s.paid)} / {money(s.total)}
                               </span>
                             </div>
                           </div>
 
-                          <span
-                            className={`text-[11px] font-bold shrink-0 ${
-                              sBalance > 0 ? 'text-amber-800' : 'text-emerald-800'
-                            }`}
-                          >
-                            {sBalance > 0 ? `Due: ${money(sBalance)}` : 'Fully Paid'}
-                          </span>
-                        </div>
-
-                        <div className="text-[11px] text-slate-500 space-y-0.5">
-                          <p className="truncate font-medium text-slate-700">{s.course}</p>
-                          <div className="flex items-center justify-between text-[11px]">
-                            <span>Batch: {s.batch}</span>
-                            <span className="font-semibold text-slate-700">
-                              Collected {money(s.paid)} / {money(s.total)}
-                            </span>
+                          <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
+                            <div
+                              className={`h-full rounded-full transition-all duration-300 ${
+                                sBalance > 0 ? 'bg-amber-500' : 'bg-emerald-500'
+                              }`}
+                              style={{ width: `${percentageOfRupees(s.paid, s.total)}%` }}
+                            />
                           </div>
-                        </div>
-
-                        <div className="w-full bg-slate-100 h-1.5 rounded-full overflow-hidden">
-                          <div
-                            className={`h-full rounded-full transition-all duration-300 ${
-                              sBalance > 0 ? 'bg-amber-500' : 'bg-emerald-500'
-                            }`}
-                            style={{ width: `${percentageOfRupees(s.paid, s.total)}%` }}
-                          />
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
+                        </button>
+                      )
+                    })}
+                  </div>
+                )
               ) : (
                 <div className="text-center py-8 text-slate-400 text-xs">
-                  No students found matching &ldquo;{studentSearch}&rdquo;.
+                  {studentSearch.trim()
+                    ? `No students found matching “${studentSearch}”.`
+                    : filterDueOnly
+                      ? 'No students have a balance due.'
+                      : 'There are no students yet.'}
                 </div>
               )}
             </div>
@@ -495,7 +546,7 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
                   </div>
                   <div>
                     <h2 className="text-sm font-bold text-slate-900">Payment Details</h2>
-                    <p className="text-xs text-slate-500">Installment amount, milestone tier, and collection channel</p>
+                    <p className="text-xs text-slate-500">Amount and how it was paid</p>
                   </div>
                 </div>
                 <span className="text-[11px] text-slate-400 font-medium">All amounts in INR (₹)</span>
@@ -504,7 +555,7 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
               {/* Amount Input with Hero Typography */}
               <div>
                 <label htmlFor="payment-amount" className="block text-xs font-bold text-slate-800 mb-1.5">
-                  Payment Amount*
+                  Payment Amount<span aria-hidden="true">*</span>
                 </label>
                 <div className="relative">
                   <span className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 font-extrabold text-xl">
@@ -512,15 +563,49 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
                   </span>
                   <input
                     id="payment-amount"
+                    ref={amountRef}
                     type="number"
                     min="1"
                     max={balance > 0 ? balance : undefined}
                     value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
+                    onChange={(e) => changeAmount(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        handleValidateAndReview()
+                      }
+                    }}
+                    aria-invalid={overBalance}
+                    aria-describedby="payment-amount-note"
                     placeholder="Enter amount (e.g. 10000)"
-                    className="w-full pl-9 pr-4 py-3 rounded-xl border border-slate-300 text-lg font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs"
+                    className={`w-full pl-9 pr-4 py-3 rounded-xl border text-lg font-bold text-slate-900 focus:outline-none focus:ring-2 shadow-2xs ${
+                      overBalance
+                        ? 'border-rose-400 focus:ring-rose-500 focus:border-rose-500'
+                        : 'border-slate-300 focus:ring-emerald-500 focus:border-emerald-500'
+                    }`}
                   />
                 </div>
+                {/* What this payment does to the balance, where the amount is typed. */}
+                <p
+                  id="payment-amount-note"
+                  className={`mt-2 text-xs font-medium ${
+                    overBalance
+                      ? 'text-rose-700'
+                      : remainingAfterPayment === 0 && numAmount > 0
+                        ? 'text-emerald-700'
+                        : 'text-slate-600'
+                  }`}
+                >
+                  {numAmount <= 0
+                    ? balance > 0
+                      ? `${money(balance)} is due.`
+                      : 'Nothing is due on this account.'
+                    : overBalance
+                      ? `That is more than the ${money(balance)} due.`
+                      : remainingAfterPayment === 0
+                        ? 'This clears the balance in full.'
+                        : `${money(remainingAfterPayment)} will be left to pay after this.`}
+                </p>
 
                 {/* Quick Fill Settlement Chips */}
                 <div className="flex items-center flex-wrap gap-2 mt-3">
@@ -529,123 +614,99 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
                     Quick Presets:
                   </span>
                   {balance > 0 && (
-                    <button
-                      type="button"
-                      onClick={() => setAmount(String(balance))}
-                      className="px-3 py-1.5 rounded-lg text-xs font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100 transition-colors cursor-pointer"
-                    >
-                      Full Balance ({money(balance)})
-                    </button>
+                    <PresetChip
+                      label={`Full Balance (${money(balance)})`}
+                      active={numAmount === balance}
+                      onClick={() => changeAmount(String(balance))}
+                    />
                   )}
                   {balance > 2000 && (
-                    <button
-                      type="button"
-                      onClick={() => setAmount(String(Math.round(balance / 2)))}
-                      className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
-                    >
-                      50% Balance ({money(Math.round(balance / 2))})
-                    </button>
+                    <PresetChip
+                      label={`50% Balance (${money(Math.round(balance / 2))})`}
+                      active={numAmount === Math.round(balance / 2)}
+                      onClick={() => changeAmount(String(Math.round(balance / 2)))}
+                    />
                   )}
                   {[5000, 10000, 15000, 20000].map((preset) => {
                     if (preset > balance && balance > 0) return null
                     return (
-                      <button
+                      <PresetChip
                         key={preset}
-                        type="button"
-                        onClick={() => setAmount(String(preset))}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors cursor-pointer"
-                      >
-                        {money(preset)}
-                      </button>
+                        label={money(preset)}
+                        active={numAmount === preset}
+                        onClick={() => changeAmount(String(preset))}
+                      />
                     )
                   })}
                 </div>
+              </div>
 
-                {/* Live Real-Time Ledger Balance Impact */}
-                {numAmount > 0 && (
-                  <div className="mt-3.5 p-3.5 rounded-xl bg-slate-50 border border-slate-200/90 flex items-center justify-between text-xs">
-                    <span className="text-slate-600 font-medium">New Account Balance after recording:</span>
-                    <strong
-                      className={`text-sm font-extrabold ${
-                        remainingAfterPayment === 0 ? 'text-emerald-700' : 'text-slate-900'
-                      }`}
-                    >
-                      {remainingAfterPayment === 0 ? '₹0 · Fully Cleared' : money(remainingAfterPayment)}
-                    </strong>
+              {/* How it was paid: one method, or a split across several */}
+              <div role="group" aria-labelledby="payment-method-heading">
+                <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+                  <div>
+                    <span id="payment-method-heading" className="block text-xs font-bold text-slate-800">
+                      Payment method
+                    </span>
+                    <span className="block text-[11px] text-slate-500">
+                      {splitRows
+                        ? 'Add each way the money came in; they must add up to the amount.'
+                        : 'Part cash, part UPI? Switch to Split.'}
+                    </span>
+                  </div>
+                  <PaymentWaysSwitch
+                    split={splitRows !== null}
+                    onChange={(on) => setSplitRows(on ? startSplit(numAmount, method) : null)}
+                  />
+                </div>
+                {splitRows ? (
+                  <SplitPaymentRows
+                    rows={splitRows}
+                    total={numAmount}
+                    onChange={setSplitRows}
+                    idPrefix="payment-split"
+                  />
+                ) : (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
+                    {PAYMENT_METHOD_OPTIONS.map((item) => {
+                      const Icon = item.icon
+                      const isSelected = method === item.id
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          aria-pressed={isSelected}
+                          onClick={() => setMethod(item.id)}
+                          className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
+                            isSelected
+                              ? 'bg-emerald-50/80 border-emerald-500 ring-2 ring-emerald-500/20 shadow-xs'
+                              : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/60'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <Icon size={18} className={isSelected ? 'text-emerald-700' : 'text-slate-500'} />
+                            {isSelected && <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />}
+                          </div>
+                          <div>
+                            <strong
+                              className={`text-xs block font-bold ${isSelected ? 'text-emerald-950' : 'text-slate-900'}`}
+                            >
+                              {item.label}
+                            </strong>
+                            <span className="text-[11px] text-slate-500 block mt-0.5">{item.desc}</span>
+                          </div>
+                        </button>
+                      )
+                    })}
                   </div>
                 )}
               </div>
 
-              {/* Payment Milestone / Tier */}
-              <div>
-                <label htmlFor="payment-type" className="block text-xs font-bold text-slate-800 mb-1.5">
-                  Installment Milestone / Fee Tier*
-                </label>
-                <div className="relative">
-                  <select
-                    id="payment-type"
-                    value={paymentType}
-                    onChange={(e) => setPaymentType(e.target.value)}
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-semibold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 appearance-none shadow-2xs"
-                  >
-                    <option value="">Automatic (next instalment)</option>
-                    {PAYMENT_TYPES.map((type) => (
-                      <option key={type} value={type}>
-                        {type}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    size={14}
-                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-                  />
-                </div>
-                <p className="text-[11px] text-slate-500 mt-1">
-                  Prints on the official GST invoice and determines milestone progress in reports.
-                </p>
-              </div>
-
-              {/* Payment Method Selector Grid */}
-              <div>
-                <label className="block text-xs font-bold text-slate-800 mb-2">Payment Collection Method*</label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5">
-                  {PAYMENT_METHOD_OPTIONS.map((item) => {
-                    const Icon = item.icon
-                    const isSelected = method === item.id
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => setMethod(item.id)}
-                        className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer flex flex-col justify-between ${
-                          isSelected
-                            ? 'bg-emerald-50/80 border-emerald-500 ring-2 ring-emerald-500/20 shadow-xs'
-                            : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50/60'
-                        }`}
-                      >
-                        <div className="flex items-center justify-between mb-2">
-                          <Icon size={18} className={isSelected ? 'text-emerald-700' : 'text-slate-500'} />
-                          {isSelected && <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />}
-                        </div>
-                        <div>
-                          <strong
-                            className={`text-xs block font-bold ${isSelected ? 'text-emerald-950' : 'text-slate-900'}`}
-                          >
-                            {item.label}
-                          </strong>
-                          <span className="text-[11px] text-slate-500 block mt-0.5">{item.desc}</span>
-                        </div>
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-
-              {/* Two Column Grid: Date & Reference */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* Date, with the reference beside it; a split keeps references on its own rows, so the date takes the full width */}
+              <div className={`grid grid-cols-1 gap-4 ${splitRows ? '' : 'sm:grid-cols-2'}`}>
                 <div>
                   <label htmlFor="payment-date" className="block text-xs font-bold text-slate-800 mb-1.5">
-                    Payment Date*
+                    Payment date
                   </label>
                   <div className="relative">
                     <input
@@ -660,38 +721,43 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
                   </div>
                 </div>
 
-                <div>
-                  <label htmlFor="transaction-id" className="block text-xs font-bold text-slate-800 mb-1.5">
-                    UTR / Reference Number <span className="text-slate-400 font-normal">(Optional)</span>
-                  </label>
-                  <input
-                    id="transaction-id"
-                    type="text"
-                    value={transactionId}
-                    onChange={(e) => setTransactionId(e.target.value)}
-                    placeholder="e.g. UPI Ref / UTR / Cheque No."
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs"
-                  />
-                </div>
+                {!splitRows && (
+                  <div>
+                    <label htmlFor="transaction-id" className="block text-xs font-bold text-slate-800 mb-1.5">
+                      UTR / Reference Number <span className="text-slate-400 font-normal">(Optional)</span>
+                    </label>
+                    <input
+                      id="transaction-id"
+                      type="text"
+                      value={transactionId}
+                      onChange={(e) => setTransactionId(e.target.value)}
+                      placeholder="e.g. UPI Ref / UTR / Cheque No."
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs"
+                    />
+                  </div>
+                )}
               </div>
 
               {/* Internal Notes */}
               <div>
                 <label htmlFor="custom-note" className="block text-xs font-bold text-slate-800 mb-1.5">
-                  Internal Notes / Ledger Memo <span className="text-slate-400 font-normal">(Optional)</span>
+                  Internal note <span className="text-slate-400 font-normal">(Optional)</span>
                 </label>
                 <input
                   id="custom-note"
                   type="text"
                   value={customNote}
                   onChange={(e) => setCustomNote(e.target.value)}
-                  placeholder="Additional audit or ledger remarks for this installment..."
+                  placeholder="Anything to remember about this payment"
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 shadow-2xs"
                 />
               </div>
 
               {formError && (
-                <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2.5">
+                <div
+                  ref={errorRef}
+                  className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2.5"
+                >
                   <AlertCircle size={16} className="text-rose-600 shrink-0" />
                   <span className="font-semibold">{formError}</span>
                 </div>
@@ -705,70 +771,118 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
               <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
                 <Receipt size={18} className="text-emerald-600" />
                 <div>
-                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Tax Invoice Preview</h3>
-                  <p className="text-[11px] text-slate-500">Live GST & ledger distribution</p>
+                  <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">Invoice preview</h3>
+                  <p className="text-[11px] text-slate-500">Updates as you type</p>
                 </div>
               </div>
 
-              <div className="space-y-3 text-xs">
-                <div className="flex justify-between items-center text-slate-600">
-                  <span>Enrolled Course</span>
-                  <span className="font-semibold text-slate-900 text-right truncate max-w-[170px]">
-                    {selectedStudent.course}
-                  </span>
-                </div>
-
-                <div className="flex justify-between items-center text-slate-600">
-                  <span>Milestone Tier</span>
-                  <span className="font-semibold text-emerald-700">{paymentType || 'Next instalment (automatic)'}</span>
-                </div>
-
-                <div className="flex justify-between items-center text-slate-600">
-                  <span>GST Rate</span>
-                  <span className="font-semibold text-slate-900">
-                    {gstRate > 0 ? `${gstRate}%` : 'Exempt'}
-                    {gstRate > 0 && <span className="text-[11px] text-emerald-600 font-medium ml-1">(Included)</span>}
-                  </span>
-                </div>
-
-                <div className="h-px bg-slate-100 my-1" />
-
-                <div className="flex justify-between items-center text-slate-600">
-                  <span>Taxable Base Value</span>
-                  <span className="font-medium text-slate-900">{money(gstBreakdown.taxableAmount)}</span>
-                </div>
-
-                {gstRate > 0 && (
-                  <>
-                    <div className="flex justify-between items-center text-slate-600">
-                      <span>CGST ({gstRate / 2}%)</span>
-                      <span className="font-medium text-slate-900">{money(gstBreakdown.cgstAmount)}</span>
-                    </div>
-                    <div className="flex justify-between items-center text-slate-600">
-                      <span>SGST ({gstRate / 2}%)</span>
-                      <span className="font-medium text-slate-900">{money(gstBreakdown.sgstAmount)}</span>
-                    </div>
-                  </>
-                )}
-
-                <div className="h-px bg-slate-200 my-2" />
-
-                <div className="flex justify-between items-center bg-slate-50 p-3 rounded-xl border border-slate-200/80">
+              {/* What is about to be recorded, before the tax detail */}
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50 p-4">
+                <div className="flex items-start justify-between gap-3">
                   <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-                      Total Invoice
+                    <span className="block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      Total invoice
                     </span>
-                    <strong className="text-xl font-extrabold text-emerald-700 block">
+                    <strong className="block text-2xl font-extrabold leading-tight text-emerald-700">
                       {money(gstBreakdown.totalAmount)}
                     </strong>
                   </div>
-                  <span className="text-[11px] font-bold uppercase text-emerald-800">{method}</span>
+                  <span className="rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                    {gstRate > 0 ? `GST ${gstRate}% included` : 'No GST'}
+                  </span>
+                </div>
+
+                <div className="mt-3 border-t border-slate-200/80 pt-3">
+                  <span className="mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                    Paid by
+                  </span>
+                  <ul className="space-y-1.5">
+                    {waysOfPaying.map((way) => {
+                      const Icon = paymentMethodOption(way.method).icon
+                      return (
+                        <li key={way.key} className="flex items-center justify-between gap-3 text-xs">
+                          <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                            <Icon size={14} className="text-slate-500" aria-hidden="true" />
+                            {way.method}
+                          </span>
+                          {splitRows && <span className="font-bold text-slate-900">{money(way.amount)}</span>}
+                        </li>
+                      )
+                    })}
+                  </ul>
                 </div>
               </div>
 
+              <dl className="space-y-2.5 text-xs">
+                <div className="flex justify-between gap-4 text-slate-600">
+                  <dt>Student</dt>
+                  <dd className="min-w-0 truncate text-right font-semibold text-slate-900">
+                    {selectedStudent.name}{' '}
+                    <span className="font-mono text-slate-500">TAI-{selectedStudent.registerId}</span>
+                  </dd>
+                </div>
+                <div className="flex justify-between gap-4 text-slate-600">
+                  <dt>Course</dt>
+                  <dd className="min-w-0 truncate text-right font-semibold text-slate-900">{selectedStudent.course}</dd>
+                </div>
+                <div className="flex justify-between gap-4 text-slate-600">
+                  <dt>Date</dt>
+                  <dd className="text-right font-semibold text-slate-900">{formatIndiaDate(date || indiaToday())}</dd>
+                </div>
+                <div className="flex justify-between gap-4 text-slate-600">
+                  <dt>Balance</dt>
+                  <dd className="text-right font-semibold text-slate-900">
+                    {overBalance ? (
+                      <span className="text-rose-700">Over by {money(differenceRupees(numAmount, balance))}</span>
+                    ) : (
+                      <>
+                        <span className="mr-1.5 text-slate-400 line-through">{money(balance)}</span>
+                        {remainingAfterPayment === 0 ? 'Cleared' : money(remainingAfterPayment)}
+                      </>
+                    )}
+                  </dd>
+                </div>
+              </dl>
+
+              <div className="rounded-xl border border-slate-200/80">
+                <button
+                  type="button"
+                  aria-expanded={showGst}
+                  aria-controls="gst-details"
+                  onClick={() => setShowGst((open) => !open)}
+                  className="flex w-full cursor-pointer items-center justify-between px-3.5 py-2.5 text-xs font-semibold text-slate-700"
+                >
+                  GST details
+                  <ChevronDown
+                    size={14}
+                    className={`text-slate-400 transition-transform ${showGst ? 'rotate-180' : ''}`}
+                  />
+                </button>
+                {showGst && (
+                  <div id="gst-details" className="space-y-2 border-t border-slate-200/80 px-3.5 py-3 text-xs">
+                    <div className="flex justify-between text-slate-600">
+                      <span>Taxable base value</span>
+                      <span className="font-medium text-slate-900">{money(gstBreakdown.taxableAmount)}</span>
+                    </div>
+                    {gstRate > 0 && (
+                      <>
+                        <div className="flex justify-between text-slate-600">
+                          <span>CGST ({gstRate / 2}%)</span>
+                          <span className="font-medium text-slate-900">{money(gstBreakdown.cgstAmount)}</span>
+                        </div>
+                        <div className="flex justify-between text-slate-600">
+                          <span>SGST ({gstRate / 2}%)</span>
+                          <span className="font-medium text-slate-900">{money(gstBreakdown.sgstAmount)}</span>
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+
               {/* Compliance Callout */}
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 flex items-start gap-2">
-                <ShieldCheck size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200/80 text-[11px] text-slate-500 flex items-center gap-2.5">
+                <ShieldCheck size={16} className="text-emerald-600 shrink-0" />
                 <p>
                   Committing updates student balances, issues an immutable GST invoice, and redirects directly to their
                   profile.
@@ -845,19 +959,35 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
                 </div>
 
                 <div className="flex justify-between items-center pb-2 border-b border-slate-200">
-                  <span className="text-slate-500">Installment Tier</span>
-                  <span className="font-bold text-emerald-700">{paymentType || 'Next instalment (automatic)'}</span>
-                </div>
-
-                <div className="flex justify-between items-center pb-2 border-b border-slate-200">
                   <span className="text-slate-500">Payment Amount</span>
                   <span className="text-base font-extrabold text-emerald-700">{money(numAmount)}</span>
                 </div>
 
-                <div className="flex justify-between items-center pb-2 border-b border-slate-200">
-                  <span className="text-slate-500">Payment Method</span>
-                  <span className="font-semibold text-slate-800">{method}</span>
-                </div>
+                {splitRows ? (
+                  <div className="pb-2 border-b border-slate-200">
+                    <span className="text-slate-500 block mb-1">Paid by</span>
+                    <ul className="space-y-1">
+                      {splitRows.map((row) => (
+                        <li key={row.key} className="flex justify-between items-baseline gap-3">
+                          <span className="font-semibold text-slate-800">
+                            {row.method}
+                            {row.reference.trim() && (
+                              <span className="ml-1.5 font-mono text-[11px] font-normal text-slate-500">
+                                {row.reference.trim()}
+                              </span>
+                            )}
+                          </span>
+                          <span className="font-bold text-slate-900">{money(Number(row.amount))}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <div className="flex justify-between items-center pb-2 border-b border-slate-200">
+                    <span className="text-slate-500">Payment Method</span>
+                    <span className="font-semibold text-slate-800">{method}</span>
+                  </div>
+                )}
 
                 <div className="flex justify-between items-center pt-1 text-slate-600">
                   <span>Balance Impact</span>
@@ -911,5 +1041,23 @@ export function RecordPaymentForm({ initialStudent = null, students, courses, gs
         </div>
       )}
     </div>
+  )
+}
+
+/** A quick-fill amount. It reads as chosen only while the amount box holds exactly that figure. */
+function PresetChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`px-3 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
+        active
+          ? 'font-bold bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100'
+          : 'font-semibold bg-slate-100 text-slate-700 border border-transparent hover:bg-slate-200'
+      }`}
+    >
+      {label}
+    </button>
   )
 }

@@ -2,18 +2,18 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { CredentialActions, VerificationLink } from '@/app/verify/[code]/CredentialActions'
+import { CredentialActions } from '@/app/verify/[code]/CredentialActions'
 import { pdfFileName } from '@/app/verify/[code]/download-certificate'
 
 afterEach(cleanup)
 
-it('copies the verification link when it is clicked, and says so', async () => {
+it('copies the link when Copy link is clicked, and says so', async () => {
   const writeText = vi.fn().mockResolvedValue(undefined)
   Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } })
   const url = 'https://verify.example.test/verify/Abc123'
 
-  render(<VerificationLink url={url} />)
-  fireEvent.click(screen.getByRole('button', { name: /^Copy verification link/ }))
+  render(<CredentialActions url={url} downloadName="x.pdf" />)
+  fireEvent.click(screen.getByRole('button', { name: 'Copy link' }))
 
   expect(writeText).toHaveBeenCalledWith(url)
   expect(await screen.findByText('Copied')).toBeInTheDocument()

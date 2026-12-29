@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import type { Payment, Student, Course, CourseCategory } from '@/lib/types'
 import { money } from '@/lib/formatters'
+import { isSplitPayment, paymentMethodLabel, paymentPartLines } from '@/lib/payment-parts'
 import { toCsv } from '@/lib/csv'
 import { PaymentsTable } from '@/components/shared/PaymentsTable'
 import { KpiCard } from '@/components/ui/KpiCard'
@@ -71,13 +72,14 @@ function downloadReportCsv(metrics: ReportMetrics, range: ReportDateRange) {
       student.studentSource || '-',
     ]),
     [],
-    ['Invoice', 'Date', 'Student', 'Register ID', 'Method', 'Amount', 'CGST', 'SGST'],
+    ['Invoice', 'Date', 'Student', 'Register ID', 'Method', 'Paid by', 'Amount', 'CGST', 'SGST'],
     ...metrics.periodPayments.map((p) => [
       p.invoice,
       p.paymentDate ?? p.date,
       p.student,
       'TAI-' + p.studentId,
-      p.method,
+      paymentMethodLabel(p),
+      isSplitPayment(p) ? paymentPartLines(p, String).join(' + ') : '',
       String(p.amount),
       String(p.cgst ?? 0),
       String(p.sgst ?? 0),
@@ -204,7 +206,7 @@ export function ReportsView({
           <div className="panel-header chart-panel-header">
             <div>
               <h2>Payment method totals</h2>
-              <p>Revenue distribution by payment channel (selected period)</p>
+              <p>Money received by each payment method in the selected dates</p>
             </div>
           </div>
 
@@ -220,7 +222,7 @@ export function ReportsView({
           <div className="panel-header chart-panel-header">
             <div>
               <h2>Enrollment by course</h2>
-              <p>Student density across active training programs</p>
+              <p>Number of students in each course</p>
             </div>
           </div>
 
@@ -232,7 +234,7 @@ export function ReportsView({
           <div className="panel-header chart-panel-header">
             <div>
               <h2>Acquisition channels</h2>
-              <p>How registered students discovered the institute</p>
+              <p>How students found the academy</p>
             </div>
           </div>
 
@@ -260,7 +262,7 @@ export function ReportsView({
           <div className="panel-header chart-panel-header">
             <div>
               <h2>Payment clearance status</h2>
-              <p>Clearance ratio & active balances</p>
+              <p>Students who have paid in full and those with a balance</p>
             </div>
           </div>
 
@@ -279,7 +281,7 @@ export function ReportsView({
           <div className="panel-header chart-panel-header">
             <div>
               <h2>Gender demographics</h2>
-              <p>Cohort gender distribution & representation</p>
+              <p>Number of female and male students</p>
             </div>
           </div>
 

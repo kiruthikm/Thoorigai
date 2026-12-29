@@ -226,6 +226,16 @@
   margin-bottom: 12px;
 }
 
+/* Money paid in more than one way: one line per way, then the next heading. */
+.ttk-payment-aside strong.ttk-payment-part {
+  font-size: 11px;
+  margin-bottom: 3px;
+}
+
+.ttk-payment-aside strong.ttk-payment-part + span {
+  margin-top: 10px;
+}
+
 .ttk-amount-words {
   color: #0f172a;
   font-size: 10px;
@@ -293,6 +303,18 @@
   width: 140px;
   border-top: 1px solid #94a3b8;
   margin: 0 auto 4px;
+}
+
+/* In place of the signature on the public verification page. */
+.ttk-verified-seal {
+  flex-shrink: 0;
+  width: 84px;
+  height: 84px;
+  margin-right: 24px;
+  color: #0f172a;
+  font-size: 9.4px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
 }
 
 /* The public page prints one copy, on the top half of an A4 page (print.css sizes the two-copy sheet). */

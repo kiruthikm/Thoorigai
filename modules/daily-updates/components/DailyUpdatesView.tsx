@@ -1,11 +1,12 @@
 import Link from 'next/link'
 import { CalendarDays, CalendarRange, NotebookPen } from 'lucide-react'
+import { NO_WORKING_CALENDAR, leaveOn, offDayOn, type WorkingCalendar } from '@/modules/calendar/working'
 import type { DailyActivity, DailyUpdate, TeamMemberDay, TeamMemberWeek } from '../types'
 import { MyDayEditor } from './MyDayEditor'
+import { MyHistory } from './MyHistory'
 import { MyWeek } from './MyWeek'
 import { TeamDayView } from './TeamDayView'
 import { TeamWeekView } from './TeamWeekView'
-import { UpdateCard } from './UpdateCard'
 import { GlideHighlight } from '@/components/shared/GlideHighlight'
 
 export type DailyUpdatesViewProps = {
@@ -25,10 +26,13 @@ export type DailyUpdatesViewProps = {
   /** Monday to Saturday of the week holding teamDate. */
   weekDays: string[]
   teamWeek: TeamMemberWeek[] | null
+  /** The days off and calendar leave for the week on screen; without it only Sunday is a day off. */
+  working?: WorkingCalendar
 }
 
 export function DailyUpdatesView(props: DailyUpdatesViewProps) {
   const { view, isManager, today, yesterday, mine } = props
+  const working = props.working ?? NO_WORKING_CALENDAR
   const find = (date: string) => mine.find((u) => u.workDate === date) ?? null
   const postedToday = find(today)
   const tab = view === 'mine' ? 'mine' : props.teamMode
@@ -38,13 +42,11 @@ export function DailyUpdatesView(props: DailyUpdatesViewProps) {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
           <h1 className="text-3xl font-extrabold tracking-tight text-[var(--text-heading)]">Daily updates</h1>
-          <p className="mt-1 text-sm text-[var(--mute)]">
-            {isManager
-              ? view === 'team'
-                ? 'What everyone did each day. Acknowledge and reply to the team’s updates.'
-                : 'Post what you did today. Your updates sit alongside the team’s.'
-              : 'Post what you did each day. Your manager reads it and may reply.'}
-          </p>
+          {view === 'team' && (
+            <p className="mt-1 text-sm text-[var(--mute)]">
+              What everyone did each day. Acknowledge and reply to the team’s updates.
+            </p>
+          )}
         </div>
         {isManager && (
           <nav
@@ -75,13 +77,20 @@ export function DailyUpdatesView(props: DailyUpdatesViewProps) {
 
       {view === 'team' ? (
         props.teamWeek ? (
-          <TeamWeekView days={props.weekDays} today={today} members={props.teamWeek} />
+          <TeamWeekView days={props.weekDays} today={today} members={props.teamWeek} working={working} />
         ) : props.team ? (
-          <TeamDayView date={props.teamDate} today={today} members={props.team} currentUserId={props.currentUserId} />
+          <TeamDayView
+            date={props.teamDate}
+            today={today}
+            members={props.team}
+            currentUserId={props.currentUserId}
+            offDay={offDayOn(working, props.teamDate)}
+            onLeaveIds={leaveOn(working, props.teamDate)}
+          />
         ) : null
       ) : (
         <>
-          <MyWeek today={today} updates={mine} />
+          <MyWeek today={today} updates={mine} userId={props.currentUserId} working={working} />
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
             <MyDayEditor
               history={mine}
@@ -94,27 +103,7 @@ export function DailyUpdatesView(props: DailyUpdatesViewProps) {
                 activity: props.activityYesterday,
               }}
             />
-            <section aria-labelledby="history-heading" className="min-w-0 space-y-3">
-              <h2 id="history-heading" className="text-base font-bold text-[var(--text-heading)]">
-                Your history
-              </h2>
-              {mine.length === 0 ? (
-                <div className="rounded-[22px] border border-dashed border-[var(--border)] p-8 text-center">
-                  <NotebookPen size={22} aria-hidden="true" className="mx-auto text-[var(--mute)]" />
-                  <p className="mt-2 text-sm text-[var(--mute)]">
-                    Your posted updates, and any replies, will appear here.
-                  </p>
-                </div>
-              ) : (
-                <ul className="space-y-3" aria-label="Your history">
-                  {mine.map((u) => (
-                    <li key={u.id}>
-                      <UpdateCard update={u} compact />
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            <MyHistory updates={mine} />
           </div>
         </>
       )}

@@ -59,11 +59,39 @@ describe('moderators', () => {
     ['audit', 'read'],
     ['gst', 'update'],
     ['brand', 'update'],
+    // Approving team signatures and choosing the documents they appear on.
+    ['signatures', 'manage'],
     // Permanently removing a user.
     ['users', 'delete'],
   ] as const)('cannot %s: %s (admin only)', (resource, action) => {
     expect(can('moderator', resource, action)).toBe(false)
     expect(can('admin', resource, action)).toBe(true)
+  })
+})
+
+describe('signatures', () => {
+  it('are managed by admins only, never by staff or pending accounts', () => {
+    expect(rolesFor('signatures', 'manage')).toEqual(['admin'])
+    expect(can('staff', 'signatures', 'manage')).toBe(false)
+    expect(can('pending', 'signatures', 'manage')).toBe(false)
+  })
+})
+
+describe('calendar', () => {
+  it('is read by the whole team and changed by admins and moderators only', () => {
+    expect(rolesFor('calendar', 'read')).toEqual(['admin', 'moderator', 'staff'])
+    expect(rolesFor('calendar', 'create')).toEqual(['admin', 'moderator'])
+    expect(rolesFor('calendar', 'update')).toEqual(['admin', 'moderator'])
+    expect(rolesFor('calendar', 'delete')).toEqual(['admin', 'moderator'])
+    expect(can('pending', 'calendar', 'read')).toBe(false)
+  })
+})
+
+describe('leave requests', () => {
+  it('are made by the whole team and answered by admins only', () => {
+    expect(rolesFor('leave', 'create')).toEqual(['admin', 'moderator', 'staff'])
+    expect(rolesFor('leave', 'manage')).toEqual(['admin'])
+    expect(can('pending', 'leave', 'read')).toBe(false)
   })
 })
 

@@ -1,0 +1,136 @@
+/*
+ * The calendar uses the dashboard's own colours (text, borders, cards, accent) and adds only what the dashboard does
+ * not have: the marks and five muted category colours.
+ */
+.cal-root {
+  /* Behind something that floats over the page, where the see-through card colour would not do. */
+  --cal-bg: #ffffff;
+  --cal-surface: rgba(15, 23, 42, 0.03);
+  --cal-hover: rgba(15, 23, 42, 0.06);
+  --cal-line: var(--border);
+  --cal-select-line: #64748b;
+  --cal-accent-text: var(--g1);
+  /* A step darker than the app's, so small words still read on a shaded day. */
+  --mute: #566274;
+
+  --cal-holiday: #b0425a;
+  --cal-closed: #64748b;
+  --cal-leave: #35689c;
+  --cal-event: #6a56a6;
+  --cal-batch: #3f7a74;
+}
+
+[data-theme='dark'] .cal-root {
+  --cal-bg: #111111;
+  --cal-surface: rgba(255, 255, 255, 0.03);
+  --cal-hover: rgba(255, 255, 255, 0.07);
+  --cal-select-line: #9b9b9b;
+  --cal-accent-text: color-mix(in srgb, var(--g1) 50%, #ffffff);
+  --mute: #9b9b9b;
+
+  --cal-holiday: #d9808f;
+  --cal-closed: #97a3b6;
+  --cal-leave: #7ca8d6;
+  --cal-event: #a895da;
+  --cal-batch: #72b0a8;
+}
+
+/* The one card the calendar sits in, and the one for the open day: the dashboard's card. */
+.cal-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  background: var(--card);
+  box-shadow: var(--shadow-card);
+}
+
+/* A dialog is solid: the grid's lines and words behind it would show through the card colour. */
+.cal-root [role='dialog'] {
+  --card: var(--cal-bg);
+}
+
+/* The dashboard's buttons in a smaller size, for rows and dialogs. */
+.cal-primary {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 6px;
+  border-radius: var(--radius-pill);
+  background: linear-gradient(135deg, var(--g1) 0%, var(--g1b) 100%);
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff;
+}
+.cal-primary:hover {
+  filter: brightness(1.05);
+}
+
+.cal-control {
+  display: inline-flex;
+  min-height: 34px;
+  min-width: 34px;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text);
+}
+.cal-control:hover {
+  background: var(--cal-hover);
+}
+
+.cal-root :is(button, a, [tabindex]):focus-visible {
+  outline: 2px solid var(--cal-accent-text);
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .cal-primary,
+  .cal-control {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* One entry in a day: a faint wash of its category colour. The mark and the words say what it is. */
+.cal-entry {
+  background: color-mix(in srgb, var(--k) 12%, transparent);
+}
+
+/* A day that has gone by steps back: quieter words (still 4.5 : 1) and fainter marks. */
+.cal-past {
+  color: var(--mute);
+}
+.cal-past [data-mark] {
+  opacity: 0.6;
+}
+
+/*
+ * Moving to another month or week slides the new one in from the side it is on. The hook in components/useSlide.ts
+ * puts the class on and takes it off again; people who ask their system for less motion get no movement at all.
+ */
+@keyframes cal-slide-next {
+  from {
+    opacity: 0;
+    transform: translateX(12px);
+  }
+}
+@keyframes cal-slide-prev {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+}
+.cal-slide-next {
+  animation: cal-slide-next 180ms ease-out;
+}
+.cal-slide-prev {
+  animation: cal-slide-prev 180ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .cal-slide-next,
+  .cal-slide-prev {
+    animation: none;
+  }
+}

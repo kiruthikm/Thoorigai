@@ -30,6 +30,17 @@ export const resources = [
   // Daily updates (the team work log). Everyone reads and writes their own; managers read all and
   // acknowledge (`manage`). The database decides whose rows (supabase/migrations/20261207120000_daily_updates.sql).
   'updates',
+  // Approving the signatures team members save, choosing the documents they appear on, and the ones kept by name.
+  // Admins only; everyone manages their own signature in User settings. The database functions that write them
+  // (approve_signature, remove_signature, save_signatory, remove_signatory) already require an active admin.
+  'signatures',
+  // The team calendar: public holidays, closures, leave and events. Everyone on the team reads it; admins and
+  // moderators add, change and delete entries (save_calendar_event / delete_calendar_event require a manager).
+  // Leave notes are hidden from staff by get_calendar, not by this matrix.
+  'calendar',
+  // Leave requests. Everyone asks for their own; only admins approve, reject or comment (`manage`), and so only admins
+  // add or change leave on the calendar. The database enforces both (decide_leave_request, calendar_leave_admin_only).
+  'leave',
 ] as const
 
 export type Resource = (typeof resources)[number]
@@ -54,6 +65,8 @@ export const permissions: Record<Role, PermissionMap> = {
     users: ['read', 'create', 'update'],
     catalog: ['read', 'create', 'update', 'delete'],
     updates: ['read', 'create', 'manage'],
+    calendar: ['read', 'create', 'update', 'delete'],
+    leave: ['read', 'create'],
   },
   staff: {
     students: ['read', 'create', 'update'],
@@ -62,6 +75,8 @@ export const permissions: Record<Role, PermissionMap> = {
     materials: ['read', 'create', 'update', 'delete'],
     reports: ['read', 'export'],
     updates: ['read', 'create'],
+    calendar: ['read'],
+    leave: ['read', 'create'],
   },
   pending: {},
 }

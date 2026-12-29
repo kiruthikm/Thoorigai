@@ -196,22 +196,35 @@ export function EditUserModal({
                   className={inputClass}
                 />
               </div>
-              <div className="sm:col-span-2">
-                <label
-                  htmlFor="user-detail-emergencyContact"
-                  className="block text-xs font-medium text-[var(--ink)] mb-1"
-                >
-                  Emergency contact
-                </label>
-                <input
-                  id="user-detail-emergencyContact"
-                  type="text"
-                  value={form.emergencyContact}
-                  onChange={setField('emergencyContact')}
-                  placeholder="Contact Name & Number"
-                  className={inputClass}
-                />
-              </div>
+              <fieldset className="sm:col-span-2">
+                <legend className="mb-2 text-xs font-semibold text-[var(--ink)]">Emergency contact</legend>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  {(
+                    [
+                      ['emergencyName', 'Name', 'text', 'Ravi Kumar'],
+                      ['emergencyRelation', 'Relation', 'text', 'Father'],
+                      ['emergencyPhone', 'Phone number', 'tel', '+91 98765 43210'],
+                    ] as const
+                  ).map(([field, label, type, placeholder]) => (
+                    <div key={field}>
+                      <label
+                        htmlFor={`user-detail-${field}`}
+                        className="block text-xs font-medium text-[var(--ink)] mb-1"
+                      >
+                        {label}
+                      </label>
+                      <input
+                        id={`user-detail-${field}`}
+                        type={type}
+                        value={form[field]}
+                        onChange={setField(field)}
+                        placeholder={placeholder}
+                        className={inputClass}
+                      />
+                    </div>
+                  ))}
+                </div>
+              </fieldset>
             </div>
           </div>
 

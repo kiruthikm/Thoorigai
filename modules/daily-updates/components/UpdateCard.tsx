@@ -24,6 +24,10 @@ export async function postJson(url: string, body: unknown, fallback: string): Pr
   }
 }
 
+/** Replies sent with one tap. A manager answering someone's update, and the writer answering a manager. */
+export const MANAGER_QUICK_REPLIES = ['Noted', 'Good work', 'Please add more detail', 'Call me'] as const
+export const WRITER_QUICK_REPLIES = ['Noted', 'Done', 'Will do', 'Thank you'] as const
+
 /**
  * One daily update: what was done, the plan, blockers, the app activity behind it,
  * who acknowledged it, and the replies. Managers can acknowledge someone else's update.
@@ -34,6 +38,7 @@ export function UpdateCard({
   canAcknowledge = false,
   showDate = true,
   compact = false,
+  bare = false,
 }: {
   update: DailyUpdate
   /** Shown instead of the date, e.g. the person's name in the team view. */
@@ -42,6 +47,8 @@ export function UpdateCard({
   showDate?: boolean
   /** Narrow column (your own history): tighter, without the app activity list. */
   compact?: boolean
+  /** Inside another card (a row of your history): no card of its own. */
+  bare?: boolean
 }) {
   const router = useRouter()
   const [busy, setBusy] = useState(false)
@@ -65,7 +72,11 @@ export function UpdateCard({
 
   return (
     <article
-      className={`${CARD} ${compact ? 'p-4' : 'p-4 sm:p-5'} ${hasBlockers ? '!border-amber-300 border-l-4' : ''}`}
+      className={
+        bare
+          ? 'px-4 pb-4 sm:px-5'
+          : `${CARD} ${compact ? 'p-4' : 'p-4 sm:p-5'} ${hasBlockers ? '!border-amber-300 border-l-4' : ''}`
+      }
     >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
@@ -136,7 +147,12 @@ export function UpdateCard({
         </p>
       )}
 
-      <ReplyThread update={update} />
+      <ReplyThread
+        update={update}
+        // A manager looking at someone else's update can answer in one tap. The writer can once there is something
+        // to answer.
+        quickReplies={canAcknowledge ? MANAGER_QUICK_REPLIES : update.replies.length > 0 ? WRITER_QUICK_REPLIES : []}
+      />
     </article>
   )
 }
@@ -165,7 +181,7 @@ function Section({
   )
 }
 
-function ReplyThread({ update }: { update: DailyUpdate }) {
+function ReplyThread({ update, quickReplies }: { update: DailyUpdate; quickReplies: readonly string[] }) {
   const router = useRouter()
   const [open, setOpen] = useState(false)
   const [body, setBody] = useState('')
@@ -173,24 +189,31 @@ function ReplyThread({ update }: { update: DailyUpdate }) {
   const [error, setError] = useState<string | null>(null)
   const fieldId = `reply-${update.id}`
 
-  const send = async (event: React.FormEvent) => {
-    event.preventDefault()
-    if (!body.trim()) return
+  /** Sends a reply. Answers whether it went through. */
+  const submit = async (text: string) => {
     setBusy(true)
     setError(null)
     const message = await postJson(
       '/api/daily-updates/replies',
-      { updateId: update.id, body },
+      { updateId: update.id, body: text },
       'Could not send the reply.',
     )
     setBusy(false)
     if (message) {
       setError(message)
-      return
+      return false
     }
-    setBody('')
-    setOpen(false)
     router.refresh()
+    return true
+  }
+
+  const send = async (event: React.FormEvent) => {
+    event.preventDefault()
+    if (!body.trim()) return
+    if (await submit(body)) {
+      setBody('')
+      setOpen(false)
+    }
   }
 
   return (
@@ -240,13 +263,37 @@ function ReplyThread({ update }: { update: DailyUpdate }) {
           </div>
         </form>
       ) : (
-        <button
-          type="button"
-          onClick={() => setOpen(true)}
-          className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-[var(--text-heading)] hover:underline"
-        >
-          <MessageSquare size={14} aria-hidden="true" /> Reply
-        </button>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <button
+              type="button"
+              onClick={() => setOpen(true)}
+              className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-[var(--text-heading)] hover:underline"
+            >
+              <MessageSquare size={14} aria-hidden="true" /> Reply
+            </button>
+            {quickReplies.length > 0 && (
+              <div role="group" aria-label="Quick replies" className="flex flex-wrap gap-1.5">
+                {quickReplies.map((text) => (
+                  <button
+                    key={text}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void submit(text)}
+                    className="inline-flex min-h-9 items-center rounded-full border border-[var(--border)] bg-[var(--panel)] px-3.5 text-xs font-semibold text-[var(--text-heading)] transition-colors cursor-pointer hover:border-[var(--g1)] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {error && (
+            <p role="alert" className="text-xs font-semibold">
+              {error}
+            </p>
+          )}
+        </div>
       )}
     </div>
   )

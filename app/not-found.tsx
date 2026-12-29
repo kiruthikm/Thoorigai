@@ -33,12 +33,13 @@ export default function NotFound() {
           >
             Go to the dashboard
           </Link>
-          <Link
+          {/* A full page load, so the browser applies that page's camera rule (see VerifyChrome). */}
+          <a
             href="/verify"
             className="inline-flex min-h-11 items-center justify-center rounded-full border border-[var(--input-border,#cbd5e1)] px-5 text-sm font-semibold text-[var(--text)] hover:bg-[var(--hover-bg,#f1f5f9)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
           >
             Verify a credential
-          </Link>
+          </a>
         </div>
         <p className="mt-6 text-xs text-[var(--mute)]">{brand.displayName}</p>
       </div>

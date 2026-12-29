@@ -77,7 +77,7 @@ export function useCourseMaterials(courseId: string, initialMaterials: CourseMat
       formData.append('title', title.trim())
       formData.append('type', type)
       await uploadWithProgress(formData, setUploadProgress)
-      flashSuccess('Course material uploaded successfully.', 3500)
+      flashSuccess('Course material uploaded.', 3500)
       // The list is client state seeded from the server render, so reload it here; refreshing the
       // route alone left a server-rendered list without the new file.
       await refresh()

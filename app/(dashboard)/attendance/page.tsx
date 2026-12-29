@@ -19,6 +19,8 @@ import { COURSE_VIEW_COOKIE, parseCourseView, resolveCourseView } from '@/lib/co
 import { formatIndiaDate, indiaToday } from '@/lib/dates'
 import { fullWeekdayName, isBatchEnded, isClassDay } from '@/lib/batch-schedule'
 import { lookupProfileNames } from '@/lib/supabase/profile-names'
+import { getClassClosures } from '@/modules/calendar/service'
+import { closureOn } from '@/modules/calendar/closures'
 
 function AttendanceStatusBadge({ status }: { status: string }) {
   switch (status) {
@@ -81,6 +83,10 @@ export default async function AttendancePage({ searchParams }: PageProps<'/atten
   let notStarted: { registerId: number; name: string; startsOn: string }[] = []
   let endedHidden = 0
   let offDayHidden = 0
+  // A day the calendar closes classes: nobody is expected, so unmarked students are left off the roster and only an
+  // admin can mark anyway (a make-up class). Marks that are already there stay on the list.
+  let closure: { title: string; canMarkAnyway: boolean; markingAnyway: boolean } | null = null
+  let closedHidden = 0
   if (courseId && date) {
     const selectedCourse = courses.find((course) => course.id === courseId)
     if (selectedCourse) {
@@ -124,7 +130,14 @@ export default async function AttendancePage({ searchParams }: PageProps<'/atten
               : undefined,
           startsOn: startsOn && date < startsOn ? startsOn : undefined,
           // Judged on the session date, so marking an earlier day still lists who was in the batch then.
-          endedOn: isBatchEnded(student.batch_end_date, date) ? String(student.batch_end_date).slice(0, 10) : undefined,
+          // Flagged as soon as the end date has passed, even inside the grace window below: the row stays
+          // on the roster and fully markable, just labelled "Batch ended" instead of looking like any other.
+          endedOn:
+            student.batch_end_date && date >= String(student.batch_end_date).slice(0, 10)
+              ? String(student.batch_end_date).slice(0, 10)
+              : undefined,
+          // Only past the grace window is a student left off the roster by default (shown via the toggle).
+          pastGrace: isBatchEnded(student.batch_end_date, date),
           // A student who does not attend on this weekday (Saturday for a Monday–Friday course) is not expected.
           offDay: !isClassDay(date, Array.isArray(student.class_days) ? student.class_days.map(Number) : null),
         }
@@ -134,10 +147,25 @@ export default async function AttendancePage({ searchParams }: PageProps<'/atten
         startsOn && !status ? [{ registerId, name, startsOn }] : [],
       )
       const joined = everyone.filter((student) => !student.startsOn || student.status)
-      const hidden = joined.filter((student) => (student.endedOn || student.offDay) && !student.status)
-      endedHidden = hidden.filter((student) => student.endedOn).length
-      offDayHidden = hidden.filter((student) => !student.endedOn).length
+      const hidden = joined.filter((student) => (student.pastGrace || student.offDay) && !student.status)
+      endedHidden = hidden.filter((student) => student.pastGrace).length
+      offDayHidden = hidden.filter((student) => !student.pastGrace).length
       roster = showEnded ? joined : joined.filter((student) => !hidden.includes(student))
+
+      // If the calendar cannot be read the day is treated as open: marking is not held up by a failed lookup.
+      const closed = closureOn(await getClassClosures(date, date).catch(() => []), date)
+      if (closed) {
+        const canMarkAnyway = profile.role === 'admin'
+        const markingAnyway = canMarkAnyway && params.anyway === '1'
+        closure = { title: closed.title, canMarkAnyway, markingAnyway }
+        if (!markingAnyway) {
+          closedHidden = roster.filter((student) => !student.status).length
+          roster = roster.filter((student) => student.status)
+          // The closed day explains who is missing; the ended and off-day counts would only confuse it.
+          endedHidden = 0
+          offDayHidden = 0
+        }
+      }
     }
   }
 
@@ -284,6 +312,8 @@ export default async function AttendancePage({ searchParams }: PageProps<'/atten
       endedHidden={endedHidden}
       offDayHidden={offDayHidden}
       offDayName={fullWeekdayName(date ?? indiaToday())}
+      closure={closure}
+      closedHidden={closedHidden}
       showEnded={showEnded}
       courseReports={courseRows}
       studentReports={studentRows}

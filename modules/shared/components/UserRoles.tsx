@@ -318,8 +318,8 @@ export function UserRoles({
       setSavedRows(rows)
       flashSuccess(
         changedCount === 1
-          ? 'User role updated successfully. The change was recorded in the audit log.'
-          : `${changedCount} user roles updated successfully. Changes were recorded in the audit log.`,
+          ? 'User role updated. The change was recorded in the audit log.'
+          : `${changedCount} user roles updated. Changes were recorded in the audit log.`,
         5000,
       )
     } catch (cause) {

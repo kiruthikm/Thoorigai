@@ -309,6 +309,14 @@ test.describe('credential codes that do not verify', () => {
 
     const elsewhere = await page.goto('/verify/NoSuchCode42')
     expect(elsewhere?.headers()['permissions-policy']).toContain('camera=()')
+
+    // The link back must load the page in full: otherwise the browser keeps this page's rule and refuses the camera.
+    const [scanner] = await Promise.all([
+      page.waitForResponse((response) => response.request().isNavigationRequest()),
+      page.getByRole('link', { name: 'Verify another credential' }).click(),
+    ])
+    expect(scanner.headers()['permissions-policy']).toContain('camera=(self)')
+    await expect(page.getByRole('button', { name: 'Scan QR code' })).toBeVisible()
   })
 
   test('the verify form accepts a pasted link and explains a bad entry', async ({ page, baseURL }) => {

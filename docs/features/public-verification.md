@@ -13,11 +13,11 @@ Every certificate and invoice gets a random verification code when it is issued.
 
 `/verify` opens with a scanner (`app/verify/QrScanner.tsx`):
 
-- **Camera:** starts only when the visitor taps **Scan QR code**, using the back camera on phones. It stops as soon as a code is found, on **Stop camera**, or when the visitor leaves the page.
+- **Camera:** starts as the page opens, so the browser asks for camera access straight away. It uses the back camera on phones. Where the camera is already blocked, or there is none, the page waits for **Scan QR code** instead of opening with an error. A browser does not ask again once its visitor has blocked the site. It stops as soon as a code is found, on **Stop camera**, or when the visitor leaves the page.
 - **Decoding:** happens on the device; the image is never uploaded. It uses the browser's built-in reader where there is one (Chrome on Android, Edge). Elsewhere, such as Safari, it loads jsQR, but only once the camera is started.
 - **What counts:** a QR code is accepted only if it holds a verify link (`codeFromScan` in `lib/verification/code.ts`). Only the code is used, always against this site, so a link to another host cannot send the visitor elsewhere. Any other QR code, such as a payment QR, gets "That QR code is not a credential link" and scanning continues.
 - **When the camera is unavailable** (blocked, missing, or in use by another app), the page says so and points to **Type the code instead**. That folded form also serves desktops and screen readers, and works without JavaScript. It opens by itself after a typed code is rejected.
-- **Permissions:** the proxy sends `Permissions-Policy: camera=(self)` on `/verify` only. Every other page keeps `camera=()`.
+- **Permissions:** the proxy sends `Permissions-Policy: camera=(self)` on `/verify` only. Every other page keeps `camera=()`. Links to `/verify` are therefore plain `<a>` links: after a client-side navigation the browser would keep the previous page's rule and refuse the camera without asking.
 
 ### Valid certificate
 
@@ -29,11 +29,12 @@ Every certificate and invoice gets a random verification code when it is issued.
   - **Share:** shares the page on LinkedIn.
   - **Copy link**.
   - **Print:** prints only the certificate, on one A4 page. Choose "Save as PDF" in the print dialog for a PDF copy.
-- **About the issuer:** logo, legal name and contact email.
+- **About the issuer:** logo, legal name and tagline. The contact email is in the page footer.
 
 ### Valid invoice
 
 - **Verified invoice** banner naming the issuer, followed by the invoice number as the heading.
+- The invoice itself. Where a printed invoice is signed, it has a round "Digitally Verified, ThoorigAI Infotech" seal. Signature images are never sent to the public page.
 - Details: billed to, course, invoice date, issued by, and amount paid including GST.
 - Copy link and Print actions, and the About the issuer card. There are no LinkedIn buttons: an invoice shows what someone paid, and is not something to post.
 

@@ -245,6 +245,10 @@ export function Topbar({ onMenu, role }: { onMenu: () => void; role: Role }) {
       return [...base, { label: 'Assessments', bold: true }]
     }
 
+    if (parts[0] === 'calendar' && parts[1] === 'leave') {
+      return [...base, { label: 'Calendar', href: '/calendar' }, { label: 'Leave requests', bold: true }]
+    }
+
     if (parts[0] === 'reports') {
       return [...base, { label: 'Reports', bold: true }]
     }
@@ -262,6 +266,9 @@ export function Topbar({ onMenu, role }: { onMenu: () => void; role: Role }) {
       }
       if (parts[1] === 'trainers') {
         return [...base, { label: 'Settings', href: '/settings/user' }, { label: 'Trainer assignments', bold: true }]
+      }
+      if (parts[1] === 'signatures') {
+        return [...base, { label: 'Settings', href: '/settings/user' }, { label: 'Signatures', bold: true }]
       }
       if (parts[1] === 'brand') {
         return [...base, { label: 'Settings', href: '/settings/user' }, { label: 'Brand information', bold: true }]

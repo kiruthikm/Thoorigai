@@ -162,8 +162,7 @@ export function CourseCategoriesManager({
             Configured Categories ({categories.length})
           </h2>
           <p className="text-xs text-[var(--mute)] mt-1">
-            Organize courses by standard duration tiers. Selecting a category when creating a course will auto-fill its
-            duration.
+            Each category has a standard duration. Choosing one for a new course fills in its duration.
           </p>
         </div>
         {canManage && (

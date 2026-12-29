@@ -101,9 +101,8 @@ export default function PendingApprovalPage() {
           </h1>
 
           <p className="text-xs sm:text-sm text-slate-700 mb-6 leading-relaxed">
-            Your invite code was successfully redeemed. Your account is now fully active as{' '}
-            <strong className="text-slate-900 font-bold uppercase">{activatedRole}</strong>. You can sign in
-            immediately.
+            Your invite code was accepted. Your account is now active as{' '}
+            <strong className="text-slate-900 font-bold uppercase">{activatedRole}</strong>. You can sign in now.
           </p>
 
           <Link
@@ -131,12 +130,11 @@ export default function PendingApprovalPage() {
         </span>
 
         <h1 id="pending-title" className="text-2xl font-extrabold text-slate-900 tracking-tight mb-2">
-          Account Pending Authorization
+          Your account is waiting for approval
         </h1>
 
         <p className="text-xs sm:text-sm text-slate-700 mb-5 leading-relaxed font-normal">
-          Your account was filed successfully, but has not yet been approved by an academy administrator. For security
-          and privacy reasons, access to classroom data and students is restricted until verified.
+          An admin has not approved your account yet. You can sign in once they do.
         </p>
 
         {/* Self-Activation Accordion / Form */}
@@ -151,7 +149,7 @@ export default function PendingApprovalPage() {
               onClick={() => setShowRedeem(!showRedeem)}
               className="text-xs font-bold text-emerald-800 hover:text-emerald-950 underline cursor-pointer"
             >
-              {showRedeem ? 'Hide form' : 'Activate Instantly'}
+              {showRedeem ? 'Hide form' : 'Use a code'}
             </button>
           </div>
 
@@ -162,8 +160,7 @@ export default function PendingApprovalPage() {
               className="mt-4 space-y-3.5 pt-3 border-t border-emerald-200/80"
             >
               <p className="text-xs text-slate-700 leading-relaxed font-normal">
-                Enter your registered email, password, and the invite code received from your administrator to skip the
-                queue.
+                Enter your email, your password and the invite code an admin gave you.
               </p>
 
               <div>
@@ -247,11 +244,10 @@ export default function PendingApprovalPage() {
         <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/90 text-left text-xs text-slate-700 mb-6 space-y-2">
           <div className="flex items-center gap-2 text-slate-900 font-bold">
             <ShieldAlert size={15} className="text-amber-600 shrink-0" aria-hidden="true" />
-            <span>How to get authorized:</span>
+            <span>Need access sooner?</span>
           </div>
           <p className="text-xs text-slate-600 leading-relaxed font-normal">
-            Administrators receive real-time alerts when new access requests are filed. If your request is urgent,
-            contact your branch director or department supervisor to expedite role activation.
+            Admins are told about every new request. If yours is urgent, contact the academy office.
           </p>
         </div>
 

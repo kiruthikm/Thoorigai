@@ -11,6 +11,7 @@ import { TeamWeekView } from '@/modules/daily-updates/components/TeamWeekView'
 import { DailyUpdatePrompt } from '@/modules/daily-updates/components/DailyUpdatePrompt'
 import { parseActivity } from '@/modules/daily-updates/draft'
 import type { DailyUpdate, TeamMemberDay, TeamMemberWeek } from '@/modules/daily-updates/types'
+import type { WorkingCalendar } from '@/modules/calendar/working'
 
 const refresh = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }))
@@ -64,8 +65,11 @@ describe('MyDayEditor', () => {
       />,
     )
     const done = screen.getByLabelText(/What I did/)
-    expect(done).toHaveValue('- Marked attendance for 3 students\n- Added 1 new student\n- ')
-    await user.type(done, 'Called two parents')
+    expect(done).toHaveValue('- Marked attendance for 3 students\n- Added 1 new student')
+    // Enter carries on the list, and the empty bullet it leaves at the end is not saved.
+    await user.type(done, '{Enter}Called two parents{Enter}')
+    expect(done).toHaveValue('- Marked attendance for 3 students\n- Added 1 new student\n- Called two parents\n- ')
+    await user.click(screen.getByRole('button', { name: 'Blockers / help needed' }))
     await user.type(screen.getByLabelText('Blockers / help needed'), 'Projector broken')
     await user.click(screen.getByRole('button', { name: 'Post update' }))
 
@@ -92,7 +96,7 @@ describe('MyDayEditor', () => {
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Yesterday' }))
-    expect(screen.getByLabelText(/What I did/)).toHaveValue('- Recorded 2 payments\n- ')
+    expect(screen.getByLabelText(/What I did/)).toHaveValue('- Recorded 2 payments')
     await user.click(screen.getByRole('button', { name: /On leave that day/ }))
     expect(sentBody()).toMatchObject({ workDate: '2026-12-03', status: 'leave' })
   })
@@ -159,6 +163,7 @@ describe('filling in by tapping', () => {
     await user.click(fill.getByRole('button', { name: '20 calls' }))
     // Another count replaces the first one.
     await user.click(fill.getByRole('button', { name: '30 calls' }))
+    await user.click(screen.getByRole('button', { name: 'Plan for tomorrow' }))
     await user.click(
       within(screen.getByRole('group', { name: 'Quick plan' })).getByRole('button', { name: 'Projects' }),
     )
@@ -186,6 +191,65 @@ describe('filling in by tapping', () => {
     // "Guided interns" was posted on two days, so it is offered; a second tap takes it out.
     await user.click(fill.getByRole('button', { name: 'Guided interns' }))
     expect(done).toHaveValue('- Morning: Took Gen-AI class\n- Morning: Prepared class notes')
+  })
+})
+
+describe('keeping the form short', () => {
+  it('shows a few choices until More, and keeps a picked one in sight after Fewer', async () => {
+    const user = userEvent.setup()
+    render(<MyDayEditor today={day('2026-12-04', 'Today')} yesterday={day('2026-12-03', 'Yesterday')} />)
+    const fill = within(screen.getByRole('group', { name: 'Quick fill' }))
+    expect(fill.queryByRole('button', { name: 'Meeting' })).not.toBeInTheDocument()
+    await user.click(fill.getByRole('button', { name: 'More' }))
+    await user.click(fill.getByRole('button', { name: 'Meeting' }))
+    await user.click(fill.getByRole('button', { name: 'Fewer' }))
+    expect(fill.getByRole('button', { name: 'Meeting' })).toHaveAttribute('aria-pressed', 'true')
+    expect(fill.queryByRole('button', { name: 'Learning' })).not.toBeInTheDocument()
+  })
+
+  it('shows one set of choices however often the day is switched', async () => {
+    const user = userEvent.setup()
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {})
+    render(<MyDayEditor today={day('2026-12-04', 'Today')} yesterday={day('2026-12-03', 'Yesterday')} />)
+    for (const name of ['Yesterday', 'Today', 'Yesterday', 'Today']) {
+      await user.click(screen.getByRole('button', { name }))
+      expect(screen.getAllByRole('group', { name: 'Quick fill' })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: 'Plan for tomorrow' })).toHaveLength(1)
+      expect(screen.getAllByRole('button', { name: 'Blockers / help needed' })).toHaveLength(1)
+    }
+    // React reports two siblings with the same key here, which is what left old copies behind.
+    expect(errors).not.toHaveBeenCalled()
+    errors.mockRestore()
+  })
+
+  it('opens the plan when it holds something, and says what is in it once closed', async () => {
+    const user = userEvent.setup()
+    render(
+      <MyDayEditor
+        today={day('2026-12-04', 'Today', update({ nextPlan: '- Guide interns' }))}
+        yesterday={day('2026-12-03', 'Yesterday')}
+      />,
+    )
+    const plan = screen.getByRole('button', { name: 'Plan for tomorrow' })
+    expect(plan).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getByRole('button', { name: 'Blockers / help needed' })).toHaveAttribute('aria-expanded', 'false')
+    await user.click(plan)
+    expect(plan).toHaveTextContent('Guide interns')
+    await user.click(screen.getByRole('button', { name: 'Save changes' }))
+    expect(sentBody()).toMatchObject({ nextPlan: '- Guide interns' })
+  })
+
+  it('offers work done in the app since the update was saved, once', async () => {
+    const user = userEvent.setup()
+    render(
+      <MyDayEditor
+        today={day('2026-12-04', 'Today', update({ done: '- My own words' }), { paymentsRecorded: 1 })}
+        yesterday={day('2026-12-03', 'Yesterday')}
+      />,
+    )
+    await user.click(screen.getByRole('button', { name: /work done in the app/ }))
+    expect(screen.getByLabelText(/What I did/)).toHaveValue('- My own words\n- Recorded 1 payment')
+    expect(screen.queryByRole('button', { name: /work done in the app/ })).not.toBeInTheDocument()
   })
 })
 
@@ -223,6 +287,83 @@ describe('UpdateCard', () => {
     await user.click(screen.getByRole('button', { name: 'Send reply' }))
     expect(fetchMock.mock.calls[0][0]).toBe('/api/daily-updates/replies')
     expect(sentBody()).toMatchObject({ body: 'Thank you' })
+  })
+
+  describe('quick replies', () => {
+    const managerReplies = ['Noted', 'Good work', 'Please add more detail', 'Call me']
+    const quick = () => within(screen.getByRole('group', { name: 'Quick replies' }))
+
+    it('lets a manager answer someone’s update with one tap, without opening the reply box', async () => {
+      const user = userEvent.setup()
+      render(<UpdateCard update={update()} canAcknowledge />)
+      expect(
+        quick()
+          .getAllByRole('button')
+          .map((button) => button.textContent),
+      ).toEqual(managerReplies)
+
+      await user.click(quick().getByRole('button', { name: 'Good work' }))
+      expect(fetchMock).toHaveBeenCalledTimes(1)
+      expect(fetchMock.mock.calls[0][0]).toBe('/api/daily-updates/replies')
+      expect(sentBody()).toEqual({ updateId: '11111111-1111-4111-8111-111111111111', body: 'Good work' })
+      expect(refresh).toHaveBeenCalled()
+      expect(screen.queryByLabelText('Reply')).not.toBeInTheDocument()
+    })
+
+    it('still lets a manager write a reply, and the tap and the box send the same kind of request', async () => {
+      const user = userEvent.setup()
+      render(<UpdateCard update={update()} canAcknowledge />)
+      await user.click(screen.getByRole('button', { name: 'Reply' }))
+      // While writing, the one-tap replies step aside.
+      expect(screen.queryByRole('group', { name: 'Quick replies' })).not.toBeInTheDocument()
+      await user.type(screen.getByLabelText('Reply'), 'Please call me after class')
+      await user.click(screen.getByRole('button', { name: 'Send reply' }))
+      expect(sentBody()).toEqual({
+        updateId: '11111111-1111-4111-8111-111111111111',
+        body: 'Please call me after class',
+      })
+    })
+
+    it('says why a one-tap reply did not go, and keeps the choices', async () => {
+      const user = userEvent.setup()
+      fetchMock.mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { message: 'That update was not found.' } }), { status: 404 }),
+      )
+      render(<UpdateCard update={update()} canAcknowledge />)
+      await user.click(quick().getByRole('button', { name: 'Noted' }))
+      expect(await screen.findByRole('alert')).toHaveTextContent('That update was not found.')
+      expect(refresh).not.toHaveBeenCalled()
+      expect(quick().getByRole('button', { name: 'Noted' })).toBeEnabled()
+    })
+
+    it('offers the writer replies only once there is something to answer', async () => {
+      const user = userEvent.setup()
+      const { rerender } = render(<UpdateCard update={update()} />)
+      expect(screen.queryByRole('group', { name: 'Quick replies' })).not.toBeInTheDocument()
+
+      rerender(
+        <UpdateCard
+          update={update({
+            replies: [
+              {
+                id: 'r1',
+                authorId: 'm1',
+                authorName: 'Priya',
+                body: 'Please add details',
+                createdAt: '2026-12-04T12:00:00Z',
+              },
+            ],
+          })}
+        />,
+      )
+      expect(
+        quick()
+          .getAllByRole('button')
+          .map((button) => button.textContent),
+      ).toEqual(['Noted', 'Done', 'Will do', 'Thank you'])
+      await user.click(quick().getByRole('button', { name: 'Done' }))
+      expect(sentBody()).toMatchObject({ body: 'Done' })
+    })
   })
 
   it('shows a leave day without the work sections', () => {
@@ -326,6 +467,65 @@ describe('TeamDayView', () => {
   })
 })
 
+describe('TeamDayView on a day off, and with leave from the calendar', () => {
+  const member = (name: string, saved: DailyUpdate | null, userId = name): TeamMemberDay => ({
+    userId,
+    name,
+    role: 'staff',
+    update: saved,
+  })
+
+  it('does not wait on someone the calendar has on leave', () => {
+    render(
+      <TeamDayView
+        date="2026-12-03"
+        today="2026-12-04"
+        currentUserId="me"
+        members={[member('Anu', null, 'u-anu'), member('Bala', update())]}
+        onLeaveIds={['u-anu']}
+      />,
+    )
+    expect(screen.getByText(/1 posted · 1 on leave · 0 not posted/)).toBeInTheDocument()
+    expect(screen.getByText(/On leave on the calendar:/)).toBeInTheDocument()
+    expect(screen.getByText('Anu', { selector: 'span.font-semibold' })).toBeInTheDocument()
+    expect(screen.getByText('Everyone has checked in')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Waiting on/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('progressbar', { name: 'Team checked in' })).toHaveAttribute('aria-valuenow', '2')
+  })
+
+  it('says a holiday is a day off and waits on nobody', () => {
+    render(
+      <TeamDayView
+        date="2026-12-08"
+        today="2026-12-10"
+        currentUserId="me"
+        members={[member('Anu', null)]}
+        offDay={{ reason: 'holiday', title: 'Local festival' }}
+      />,
+    )
+    expect(screen.getByText(/Holiday: Local festival · 0 posted · 0 on leave/)).toBeInTheDocument()
+    expect(screen.getByText(/Nobody is expected to post an update/)).toBeInTheDocument()
+    expect(screen.getByText('Nobody is expected to post today')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: /Waiting on/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+    expect(screen.getByText('No updates are expected on a day off.')).toBeInTheDocument()
+  })
+
+  it('still shows an update someone posted on a holiday', () => {
+    render(
+      <TeamDayView
+        date="2026-12-08"
+        today="2026-12-10"
+        currentUserId="me"
+        members={[member('Anu', update({ id: 'x', workDate: '2026-12-08' }))]}
+        offDay={{ reason: 'closed', title: 'Water cut' }}
+      />,
+    )
+    expect(screen.getByText(/Office closed: Water cut · 1 posted · 0 on leave/)).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Team updates' })).getAllByRole('listitem')).toHaveLength(1)
+  })
+})
+
 describe('TeamWeekView', () => {
   const days = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']
   const members: TeamMemberWeek[] = [
@@ -388,6 +588,106 @@ describe('TeamWeekView', () => {
   })
 })
 
+describe('TeamWeekView with holidays and leave from the calendar', () => {
+  const days = ['2026-12-07', '2026-12-08', '2026-12-09', '2026-12-10', '2026-12-11', '2026-12-12']
+  const members: TeamMemberWeek[] = [
+    {
+      userId: 'user-1',
+      name: 'Asha',
+      role: 'staff',
+      updates: {
+        '2026-12-07': update({ workDate: '2026-12-07' }),
+        '2026-12-08': update({ workDate: '2026-12-08', blockers: 'Projector broken' }),
+      },
+    },
+    {
+      userId: 'user-2',
+      name: 'Ravi',
+      role: 'moderator',
+      updates: { '2026-12-07': update({ userId: 'user-2', status: 'leave', done: '' }) },
+    },
+  ]
+  const working: WorkingCalendar = {
+    offDays: { '2026-12-08': { reason: 'holiday', title: 'Local festival' } },
+    leave: { '2026-12-09': ['user-2'] },
+  }
+
+  it('marks the holiday column, and counts nobody missing on it or while on leave', () => {
+    render(<TeamWeekView days={days} today="2026-12-10" members={members} working={working} />)
+    expect(screen.getAllByRole('columnheader').map((th) => th.textContent)).toEqual([
+      'Person',
+      'Mon 72 of 2',
+      'Tue 8Holiday',
+      'Wed 90 of 1', // Ravi is on leave, so one person is expected
+      'Thu 100 of 2',
+      'Fri 11—',
+      'Sat 12—',
+    ])
+    expect(screen.getByRole('link', { name: 'Ravi, Tue 8: Holiday: Local festival' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Ravi, Wed 9: On leave' })).toBeInTheDocument()
+    // Someone who posted on the holiday still shows as posted.
+    expect(screen.getByRole('link', { name: 'Asha, Tue 8: Posted, with a blocker' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Asha, Wed 9: Not posted' })).toBeInTheDocument()
+    // Days owed: Ravi owes Monday and Thursday only, and wrote Monday's.
+    expect(screen.getByText(/Moderator · 1 of 2/)).toBeInTheDocument()
+    expect(screen.getByText(/Staff · 1 of 3/)).toBeInTheDocument()
+  })
+
+  it('lists a day off in the key', () => {
+    render(<TeamWeekView days={days} today="2026-12-10" members={members} working={working} />)
+    expect(within(screen.getByRole('list', { name: 'Key' })).getByText('Day off')).toBeInTheDocument()
+  })
+})
+
+describe('MyWeek with holidays and leave from the calendar', () => {
+  const updates = [update({ id: 'mon', workDate: '2026-12-07' })]
+
+  it('does not owe an update for a holiday, or for a day the calendar has you on leave', () => {
+    render(
+      <MyWeek
+        today="2026-12-10"
+        userId="user-1"
+        updates={updates}
+        working={{
+          offDays: { '2026-12-08': { reason: 'holiday', title: 'Local festival' } },
+          leave: { '2026-12-09': ['user-1', 'someone-else'] },
+        }}
+      />,
+    )
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Mon 7Posted',
+      'Tue 8Holiday: Local festival',
+      'Wed 9Leave',
+      'Thu 10To post',
+      'Fri 11Ahead',
+      'Sat 12Ahead',
+    ])
+    expect(screen.getByText('1 of 2 days in')).toBeInTheDocument()
+  })
+
+  it('does not count someone else’s leave, and calls a closure a closure', () => {
+    render(
+      <MyWeek
+        today="2026-12-10"
+        userId="user-1"
+        updates={updates}
+        working={{
+          offDays: { '2026-12-11': { reason: 'closed', title: null } },
+          leave: { '2026-12-09': ['someone-else'] },
+        }}
+      />,
+    )
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent)).toEqual([
+      'Mon 7Posted',
+      'Tue 8Missed',
+      'Wed 9Missed',
+      'Thu 10To post',
+      'Fri 11Office closed',
+      'Sat 12Ahead',
+    ])
+  })
+})
+
 describe('DailyUpdatePrompt', () => {
   it('asks for a missing update from yesterday, while it can still be posted', () => {
     render(<DailyUpdatePrompt prompt={{ kind: 'yesterday', date: '2026-12-05' }} />)
@@ -410,6 +710,7 @@ describe('MyWeek', () => {
     render(
       <MyWeek
         today="2026-12-10"
+        userId="user-1"
         updates={[
           update({ id: 'mon', workDate: '2026-12-07' }),
           update({ id: 'tue', workDate: '2026-12-08', status: 'leave', done: '' }),

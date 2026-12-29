@@ -44,6 +44,10 @@ export const contactDetailsSchema = z
     email: z.union([z.literal(''), z.string().trim().email('Enter a valid email address.').max(254)]).optional(),
     address: z.string().trim().max(500).optional(),
     city: shortText.optional(),
+    emergencyName: shortText.optional(),
+    emergencyRelation: shortText.optional(),
+    emergencyPhone: phone.optional(),
+    /** One text for all three, from older versions; saving a profile replaces it with the fields above. */
     emergencyContact: shortText.optional(),
     notes: z.string().trim().max(PROFILE_LIMITS.notes).optional(),
   })
@@ -57,11 +61,12 @@ export const userMetadataSchema = z
     employeeId: z.string().trim().max(50).optional(),
     bio: z.string().trim().max(PROFILE_LIMITS.bio).optional(),
     timezone: z.string().trim().max(64).optional(),
+    lastName: shortText.optional(),
   })
   .catchall(z.unknown())
   .superRefine((value, ctx) => {
     const keys = Object.keys(value)
-    if (keys.length > PROFILE_LIMITS.customKeys + 5) {
+    if (keys.length > PROFILE_LIMITS.customKeys + 6) {
       ctx.addIssue({ code: 'custom', message: `Use at most ${PROFILE_LIMITS.customKeys} custom fields.` })
     }
     const badKey = keys.find((key) => key.length > PROFILE_LIMITS.customKeyLength || !CUSTOM_KEY_PATTERN.test(key))

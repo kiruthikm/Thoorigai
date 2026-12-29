@@ -48,6 +48,51 @@ describe('AddStudent', () => {
     )
   })
 
+  it('sends the first payment as parts when it was made in more than one way', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(<AddStudent onClose={vi.fn()} onSave={onSave} />)
+    await user.type(screen.getByLabelText(/Student Name/), 'Asha Kumar')
+    await user.type(screen.getByLabelText(/^Mobile Number/i), '9876543210')
+    await user.type(screen.getByLabelText(/Tuition Fee/), '25000')
+    await user.type(screen.getByLabelText(/Initial Payment/), '6000')
+    await user.click(screen.getByRole('button', { name: 'Split' }))
+
+    // Half and half to start; the method picker for one method is replaced by the rows.
+    expect(screen.queryByLabelText('Paid by')).not.toBeInTheDocument()
+    expect(screen.getByLabelText('Amount for payment method 1')).toHaveValue(3000)
+    expect(screen.getByLabelText('Amount for payment method 2')).toHaveValue(3000)
+
+    await user.click(screen.getByRole('button', { name: 'Register Student' }))
+    const saved = onSave.mock.calls[0][0]
+    expect(saved).toMatchObject({
+      paid: 6000,
+      paymentParts: [
+        { method: 'UPI', amount: 3000 },
+        { method: 'Cash', amount: 3000 },
+      ],
+    })
+    expect(saved).not.toHaveProperty('paymentMethod')
+  })
+
+  it('does not save a split that does not add up to the initial payment', async () => {
+    const user = userEvent.setup()
+    const onSave = vi.fn()
+    render(<AddStudent onClose={vi.fn()} onSave={onSave} />)
+    await user.type(screen.getByLabelText(/Student Name/), 'Asha Kumar')
+    await user.type(screen.getByLabelText(/^Mobile Number/i), '9876543210')
+    await user.type(screen.getByLabelText(/Tuition Fee/), '25000')
+    await user.type(screen.getByLabelText(/Initial Payment/), '6000')
+    await user.click(screen.getByRole('button', { name: 'Split' }))
+    const last = screen.getByLabelText('Amount for payment method 2')
+    await user.clear(last)
+    await user.type(last, '1000')
+    await user.click(screen.getByRole('button', { name: 'Register Student' }))
+
+    expect(onSave).not.toHaveBeenCalled()
+    expect(screen.getAllByText('₹2,000 is still to be allocated.').length).toBeGreaterThan(0)
+  })
+
   it('shows the estimated end date from the batch start date and the course length', async () => {
     const courses = [
       { id: 'intern', name: 'Internship', fee: 10000, gstInclusive: true, duration: '3 Months' },
@@ -63,6 +108,31 @@ describe('AddStudent', () => {
     await userEvent.setup().selectOptions(screen.getByLabelText(/^Course/), 'Professional Course')
     // 21 Jun 2027 is a Monday, so it stands.
     expect(screen.getByTestId('estimated-batch-end')).toHaveTextContent('Estimated end date: 21 Jun 2027 (Mon)')
+  })
+
+  it('skips the days the calendar closes classes and says why', () => {
+    const courses = [
+      { id: 'intern', name: 'Internship', fee: 10000, gstInclusive: true, duration: '3 Months' },
+    ] as Course[]
+    // Fri 19 Mar 2027 is a closed day: the Sunday 21 Mar end moves back past the weekend and past the holiday.
+    render(<AddStudent courses={courses} onClose={vi.fn()} onSave={vi.fn()} closedDays={['2027-03-19']} />)
+    fireEvent.change(screen.getByLabelText(/Batch Start Date/), { target: { value: '2026-12-21' } })
+    const note = screen.getByTestId('estimated-batch-end')
+    expect(note).toHaveTextContent('Estimated end date: 18 Mar 2027 (Thu)')
+    expect(note).toHaveTextContent('21 Mar 2027 is a Sun')
+    expect(note).toHaveTextContent('skipping the days classes are closed')
+  })
+
+  it('names a closed day when the course length itself lands on one', () => {
+    const courses = [
+      { id: 'pro', name: 'Professional Course', fee: 42000, gstInclusive: true, duration: '6 Months' },
+    ] as Course[]
+    // 21 Jun 2027 is a Monday that is closed: the end is the Friday before.
+    render(<AddStudent courses={courses} onClose={vi.fn()} onSave={vi.fn()} closedDays={['2027-06-21']} />)
+    fireEvent.change(screen.getByLabelText(/Batch Start Date/), { target: { value: '2026-12-21' } })
+    const note = screen.getByTestId('estimated-batch-end')
+    expect(note).toHaveTextContent('Estimated end date: 18 Jun 2027 (Fri)')
+    expect(note).toHaveTextContent('21 Jun 2027 is a day classes are closed, so it moves back to the last class day')
   })
 
   it('says the end date waits for the course length when it is not known', () => {
@@ -83,7 +153,7 @@ describe('AddStudent', () => {
     await user.type(screen.getByLabelText('Custom length'), '20')
     // 20 days from Monday 21 Dec is Sunday 10 Jan: the last class day before it is Friday 8 Jan.
     expect(screen.getByTestId('custom-end-result')).toHaveTextContent('Ends 8 Jan 2027')
-    expect(screen.getByTestId('custom-end-result')).toHaveTextContent('the course would end 19 Mar 2027')
+    expect(screen.getByTestId('custom-end-result')).toHaveTextContent('The course would end 19 Mar 2027')
     expect(screen.getByLabelText('Custom end date')).toHaveValue('2027-01-08')
 
     await user.type(screen.getByLabelText(/Student Name/), 'Asha Kumar')

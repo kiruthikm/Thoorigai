@@ -261,6 +261,95 @@ export type Database = {
         }
         Relationships: []
       }
+      calendar_events: {
+        Row: {
+          closes_classes: boolean
+          created_at: string
+          created_by: string | null
+          end_date: string
+          half_day: boolean
+          id: string
+          kind: string
+          note: string
+          start_date: string
+          title: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          closes_classes?: boolean
+          created_at?: string
+          created_by?: string | null
+          end_date: string
+          half_day?: boolean
+          id?: string
+          kind: string
+          note?: string
+          start_date: string
+          title: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          closes_classes?: boolean
+          created_at?: string
+          created_by?: string | null
+          end_date?: string
+          half_day?: boolean
+          id?: string
+          kind?: string
+          note?: string
+          start_date?: string
+          title?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_events_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "calendar_events_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      calendar_weekly_off: {
+        Row: {
+          updated_at: string
+          updated_by: string | null
+          weekday: number
+          weeks: number[] | null
+        }
+        Insert: {
+          updated_at?: string
+          updated_by?: string | null
+          weekday: number
+          weeks?: number[] | null
+        }
+        Update: {
+          updated_at?: string
+          updated_by?: string | null
+          weekday?: number
+          weeks?: number[] | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_weekly_off_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       certificates: {
         Row: {
           certificate_id: string
@@ -792,6 +881,73 @@ export type Database = {
         }
         Relationships: []
       }
+      leave_requests: {
+        Row: {
+          calendar_event_id: string | null
+          comment: string
+          created_at: string
+          decided_at: string | null
+          decided_by: string | null
+          end_date: string
+          id: string
+          reason: string
+          start_date: string
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          calendar_event_id?: string | null
+          comment?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          end_date: string
+          id?: string
+          reason?: string
+          start_date: string
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          calendar_event_id?: string | null
+          comment?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: string | null
+          end_date?: string
+          id?: string
+          reason?: string
+          start_date?: string
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "leave_requests_calendar_event_id_fkey"
+            columns: ["calendar_event_id"]
+            isOneToOne: false
+            referencedRelation: "calendar_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leave_requests_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leave_requests_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification_reads: {
         Row: {
           notification_id: string
@@ -871,6 +1027,44 @@ export type Database = {
             columns: ["user_id"]
             isOneToOne: false
             referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_parts: {
+        Row: {
+          amount: number
+          created_at: string
+          id: string
+          method: string
+          payment_id: string
+          position: number
+          transaction_id: string | null
+        }
+        Insert: {
+          amount: number
+          created_at?: string
+          id?: string
+          method: string
+          payment_id: string
+          position: number
+          transaction_id?: string | null
+        }
+        Update: {
+          amount?: number
+          created_at?: string
+          id?: string
+          method?: string
+          payment_id?: string
+          position?: number
+          transaction_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_parts_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
             referencedColumns: ["id"]
           },
         ]
@@ -1219,6 +1413,66 @@ export type Database = {
           },
         ]
       }
+      user_signatures: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          created_at: string
+          for_certificate: boolean
+          for_invoice: boolean
+          for_log_sheet: boolean
+          height: number
+          image: string
+          profile_id: string
+          status: string
+          updated_at: string
+          width: number
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          for_certificate?: boolean
+          for_invoice?: boolean
+          for_log_sheet?: boolean
+          height: number
+          image: string
+          profile_id: string
+          status?: string
+          updated_at?: string
+          width: number
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          created_at?: string
+          for_certificate?: boolean
+          for_invoice?: boolean
+          for_log_sheet?: boolean
+          height?: number
+          image?: string
+          profile_id?: string
+          status?: string
+          updated_at?: string
+          width?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_signatures_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_signatures_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       verifiable_documents: {
         Row: {
           doc_type: string
@@ -1344,6 +1598,19 @@ export type Database = {
         Args: { p_disabled: boolean; p_user_id: string }
         Returns: undefined
       }
+      approve_signature: {
+        Args: {
+          p_for_certificate: boolean
+          p_for_invoice: boolean
+          p_for_log_sheet: boolean
+          p_profile_id: string
+        }
+        Returns: undefined
+      }
+      assert_payment_parts_balance: {
+        Args: { p_payment_id: string }
+        Returns: undefined
+      }
       batch_end_for: {
         Args: { p_class_days?: number[]; p_duration: string; p_start: string }
         Returns: string
@@ -1361,6 +1628,8 @@ export type Database = {
         Args: { p_object_name: string }
         Returns: boolean
       }
+      cancel_leave_request: { Args: { p_id: string }; Returns: undefined }
+      classes_closed_on: { Args: { p_date: string }; Returns: boolean }
       compute_payment_tax: {
         Args: { p_amount: number; p_inclusive: boolean; p_rate: number }
         Returns: {
@@ -1393,6 +1662,11 @@ export type Database = {
         Returns: Json
       }
       current_india_date: { Args: never; Returns: string }
+      decide_leave_request: {
+        Args: { p_comment?: string; p_decision: string; p_id: string }
+        Returns: undefined
+      }
+      delete_calendar_event: { Args: { p_id: string }; Returns: undefined }
       get_app_readiness: {
         Args: { p_expected_migration: string }
         Returns: {
@@ -1400,9 +1674,19 @@ export type Database = {
           migration_matches: boolean
         }[]
       }
+      get_calendar: { Args: { p_from: string; p_to: string }; Returns: Json }
+      get_class_closures: {
+        Args: { p_from: string; p_to: string }
+        Returns: Json
+      }
       get_dashboard_summary: { Args: never; Returns: Json }
       get_dashboard_summary_for_period: {
         Args: { p_end_date: string; p_start_date: string }
+        Returns: Json
+      }
+      get_leave_requests: { Args: never; Returns: Json }
+      get_working_calendar: {
+        Args: { p_from: string; p_to: string }
         Returns: Json
       }
       idempotency_begin: {
@@ -1417,6 +1701,7 @@ export type Database = {
       is_current_user_admin: { Args: never; Returns: boolean }
       is_current_user_manager: { Args: never; Returns: boolean }
       is_current_user_team_member: { Args: never; Returns: boolean }
+      is_working_day: { Args: { p_date: string }; Returns: boolean }
       issue_certificate: {
         Args: {
           p_custom_note: string
@@ -1525,6 +1810,7 @@ export type Database = {
           p_amount: number
           p_custom_note: string
           p_method: string
+          p_parts?: Json
           p_payment_date: string
           p_payment_type: string
           p_student_register_id: number
@@ -1539,6 +1825,7 @@ export type Database = {
           p_custom_note: string
           p_idempotency_key: string
           p_method: string
+          p_parts?: Json
           p_payment_date: string
           p_payment_type: string
           p_request_hash: string
@@ -1552,6 +1839,27 @@ export type Database = {
         Args: { p_code: string; p_email: string; p_user_id: string }
         Returns: string
       }
+      refresh_automatic_batch_ends: { Args: never; Returns: number }
+      remove_signatory: { Args: { p_name: string }; Returns: undefined }
+      remove_signature: { Args: { p_profile_id: string }; Returns: undefined }
+      request_leave: {
+        Args: { p_end_date?: string; p_reason?: string; p_start_date: string }
+        Returns: Json
+      }
+      save_calendar_event: {
+        Args: {
+          p_closes_classes?: boolean
+          p_end_date?: string
+          p_half_day?: boolean
+          p_id: string
+          p_kind: string
+          p_note?: string
+          p_start_date: string
+          p_title: string
+          p_user_id?: string
+        }
+        Returns: Json
+      }
       save_daily_update: {
         Args: {
           p_blockers?: string
@@ -1562,6 +1870,19 @@ export type Database = {
         }
         Returns: Json
       }
+      save_my_signature: {
+        Args: { p_height: number; p_image: string; p_width: number }
+        Returns: string
+      }
+      save_signatory: {
+        Args: {
+          p_for_certificate: boolean
+          p_for_invoice: boolean
+          p_image?: string
+          p_name: string
+        }
+        Returns: undefined
+      }
       send_daily_update_reminders: {
         Args: { p_work_date?: string }
         Returns: number
@@ -1569,6 +1890,14 @@ export type Database = {
       sync_student_paid_from_ledger: {
         Args: { p_student_id: string }
         Returns: undefined
+      }
+      team_directory: {
+        Args: never
+        Returns: {
+          full_name: string
+          id: string
+          role: string
+        }[]
       }
     }
     Enums: {

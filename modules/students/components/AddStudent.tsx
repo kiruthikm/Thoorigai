@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { AlertCircle, CalendarDays, Check } from 'lucide-react'
 import type { Course, Role } from '@/lib/types'
 import { money } from '@/lib/formatters'
@@ -9,12 +9,16 @@ import { latestBatchStartDate, type StudentFormValues } from '@/lib/validation'
 import { indiaToday, formatIndiaDate } from '@/lib/dates'
 import { can } from '@/lib/auth/permissions'
 import { PAYMENT_METHODS } from '@/lib/payment-methods'
+import { balanceLast, splitParts, splitSummary, startSplit, type SplitRow } from '@/lib/payment-split'
+import { PaymentWaysSwitch, SplitPaymentRows } from '@/modules/payments/components/SplitPaymentRows'
 import { allInCourseFee } from '@/lib/course-fee'
 import {
   DEFAULT_CLASS_DAYS,
   batchEndDate,
+  closedDaysOf,
   customBatchEnd,
   formatClassDays,
+  isClassDay,
   weekdayName,
   type CustomLengthUnit,
 } from '@/lib/batch-schedule'
@@ -132,12 +136,15 @@ export function AddStudent({
   onSave,
   gstRate = 18,
   role = 'admin',
+  closedDays,
 }: {
   courses?: Course[]
   onClose: () => void
   onSave: (student: StudentFormValues) => void
   gstRate?: number
   role?: Role
+  /** The days the calendar closes student classes (YYYY-MM-DD): the end date skips them. */
+  closedDays?: string[]
 }) {
   // Admins and moderators set the fee and can take a first payment; staff enrol at the course fee.
   const setsFees = can(role, 'payments', 'create')
@@ -155,6 +162,7 @@ export function AddStudent({
   const [batch, setBatch] = useState(indiaToday())
   // The weekdays the student attends: the end date counts back to the last of them.
   const [classDays, setClassDays] = useState<number[]>([...DEFAULT_CLASS_DAYS])
+  const closed = useMemo(() => closedDaysOf(closedDays), [closedDays])
   // A batch of a different length from its course (same fee): a length from the start date, or an end date.
   const [customEndOn, setCustomEndOn] = useState(false)
   const [endBy, setEndBy] = useState<'length' | 'date'>('length')
@@ -164,11 +172,17 @@ export function AddStudent({
   const customEnd = !customEndOn
     ? null
     : endBy === 'length'
-      ? customBatchEnd(batch, Number(lengthAmount), lengthUnit, classDays)
+      ? customBatchEnd(batch, Number(lengthAmount), lengthUnit, classDays, closed)
       : endDateInput || null
   const [total, setTotal] = useState(initialFee ? String(initialFee) : '')
   const [paid, setPaid] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<(typeof PAYMENT_METHODS)[number]>('UPI')
+  // Set when the first payment was made in more than one way (part cash, part UPI): still one invoice.
+  const [splitRows, setSplitRows] = useState<SplitRow[] | null>(null)
+  const changePaid = (text: string) => {
+    setPaid(text)
+    setSplitRows((rows) => (rows ? balanceLast(rows, Number(text) || 0) : rows))
+  }
   const [error, setError] = useState('')
 
   // Student demographic and enrollment fields
@@ -262,6 +276,13 @@ export function AddStudent({
         return
       }
     }
+    // Several ways of paying only mean something with a payment to split.
+    const split = paidNum > 0 ? splitRows : null
+    const splitProblem = split ? splitSummary(split, paidNum).error : null
+    if (splitProblem) {
+      setError(splitProblem)
+      return
+    }
 
     setError('')
     onSave({
@@ -273,7 +294,7 @@ export function AddStudent({
       ...(customEnd ? { batchEndDate: customEnd } : {}),
       classDays,
       total: totalNum,
-      ...(paidNum > 0 ? { paymentMethod } : {}),
+      ...(split ? { paymentParts: splitParts(split) } : paidNum > 0 ? { paymentMethod } : {}),
       paid: paidNum,
       gender,
       dob: dob || undefined,
@@ -294,9 +315,20 @@ export function AddStudent({
   const isGstInclusive = Boolean(selectedCourseObj?.gstInclusive)
   const duration = selectedCourseObj?.duration
   // The end date counts back to the last class day; `calendarEnd` is where the course length lands before that.
-  const standardEnd = batchEndDate(batch, duration, classDays)
+  const standardEnd = batchEndDate(batch, duration, classDays, closed)
   const calendarEnd = batchEndDate(batch, duration)
   const finalEnd = customEndOn ? customEnd : standardEnd
+  // Why the date moved back: the length lands on a day the student does not attend, or on a day classes are closed.
+  const endMovedBecause =
+    calendarEnd && standardEnd && calendarEnd !== standardEnd
+      ? `${formatIndiaDate(calendarEnd)} is ${
+          isClassDay(calendarEnd, classDays) ? 'a day classes are closed' : `a ${weekdayName(calendarEnd)}`
+        }, so it moves back to the last class day${
+          !isClassDay(calendarEnd, classDays) && [...closed].some((day) => day > standardEnd && day <= calendarEnd)
+            ? ', skipping the days classes are closed'
+            : ''
+        }`
+      : ''
 
   const enteredTotal = Number(total) || 0
   // The entered fee already includes GST, so the summary takes GST out of it.
@@ -605,10 +637,7 @@ export function AddStudent({
                         Estimated end date: {dateWithDay(standardEnd)}{' '}
                         <span className="text-slate-500">
                           ({duration} from the start date
-                          {calendarEnd && calendarEnd !== standardEnd
-                            ? `; ${formatIndiaDate(calendarEnd)} is a ${weekdayName(calendarEnd)}, so it moves back to the last class day`
-                            : ''}
-                          )
+                          {endMovedBecause ? `; ${endMovedBecause}` : ''})
                         </span>
                       </>
                     ) : (
@@ -677,7 +706,7 @@ export function AddStudent({
                         Ends <strong className="text-slate-800">{formatIndiaDate(customEnd)}</strong>{' '}
                         <span className="text-slate-500">({weekdayName(customEnd)})</span>
                         {standardEnd && customEnd !== standardEnd && (
-                          <span className="text-slate-500"> — the course would end {formatIndiaDate(standardEnd)}</span>
+                          <span className="text-slate-500">. The course would end {formatIndiaDate(standardEnd)}</span>
                         )}
                       </>
                     ) : (
@@ -813,26 +842,42 @@ export function AddStudent({
                   min="0"
                   placeholder="e.g. 20000"
                   value={paid}
-                  onChange={(e) => setPaid(e.target.value)}
+                  onChange={(e) => changePaid(e.target.value)}
                   className={CONTROL}
                 />
                 <p className="mt-1 text-[11px] text-slate-500">Generates invoice immediately</p>
                 {Number(paid) > 0 && (
-                  <label className="mt-3 block text-xs font-semibold text-slate-700">
-                    Paid by
-                    <select
-                      id="student-payment-method"
-                      value={paymentMethod}
-                      onChange={(e) => setPaymentMethod(e.target.value as (typeof PAYMENT_METHODS)[number])}
-                      className={`${CONTROL} mt-1.5 font-normal`}
-                    >
-                      {PAYMENT_METHODS.map((m) => (
-                        <option key={m} value={m}>
-                          {m}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                  <div className="mt-3 space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                      <span className="text-xs font-semibold text-slate-700">Payment method</span>
+                      <PaymentWaysSwitch
+                        split={splitRows !== null}
+                        onChange={(on) => setSplitRows(on ? startSplit(Number(paid), paymentMethod) : null)}
+                      />
+                    </div>
+                    {splitRows ? (
+                      <SplitPaymentRows
+                        rows={splitRows}
+                        total={Number(paid)}
+                        onChange={setSplitRows}
+                        idPrefix="student-split"
+                      />
+                    ) : (
+                      <select
+                        id="student-payment-method"
+                        aria-label="Paid by"
+                        value={paymentMethod}
+                        onChange={(e) => setPaymentMethod(e.target.value as (typeof PAYMENT_METHODS)[number])}
+                        className={`${CONTROL} font-normal`}
+                      >
+                        {PAYMENT_METHODS.map((m) => (
+                          <option key={m} value={m}>
+                            {m}
+                          </option>
+                        ))}
+                      </select>
+                    )}
+                  </div>
                 )}
               </div>
 

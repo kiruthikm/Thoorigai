@@ -97,12 +97,23 @@ export type PaymentType = (typeof PAYMENT_TYPES)[number] | (string & {})
 
 export type PaymentMethod = 'UPI' | 'Bank Transfer' | 'Cash' | 'Card' | 'Cheque' | 'Other' | (string & {})
 
+/** One way a payment was made. A payment made in two ways has two of these. */
+export type PaymentPart = {
+  method: PaymentMethod
+  /** Rupees at the API/UI boundary; the database stores integer paise. */
+  amount: number
+  /** UTR, UPI reference or cheque number for this part, if any. */
+  transactionId?: string
+}
+
 export type Payment = {
   id: string
   /** Student full name (for display) */
   student: string
-  /** How the payment was made */
+  /** How the payment was made: one method, or 'Split' when `parts` has more than one */
   method: PaymentMethod
+  /** The ways it was made, in order; they add up to `amount`. Set once the payment is read with its parts. */
+  parts?: PaymentPart[]
   /** UI date string — 'DD Mmm YYYY' (format preserved for display) */
   date: string
   /** Rupees at the API/UI boundary; the database stores integer paise. */
@@ -193,6 +204,10 @@ export type UserContactDetails = {
   email?: string
   address?: string
   city?: string
+  emergencyName?: string
+  emergencyRelation?: string
+  emergencyPhone?: string
+  /** Older profiles only: name and number in one text. Read with emergencyContactFrom(). */
   emergencyContact?: string
   notes?: string
   [key: string]: unknown
@@ -204,6 +219,8 @@ export type UserMetadata = {
   employeeId?: string
   bio?: string
   timezone?: string
+  /** Set only when it is not simply the last word of the full name. */
+  lastName?: string
   [key: string]: unknown
 }
 

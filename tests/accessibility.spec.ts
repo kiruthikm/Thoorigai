@@ -30,6 +30,11 @@ test.describe('authenticated admin pages', () => {
     ['/reports', 'reports'],
     ['/daily-updates?view=team', 'daily updates team'],
     ['/daily-updates?view=team&mode=week', 'daily updates week'],
+    ['/calendar', 'calendar month'],
+    ['/calendar?view=week', 'calendar week'],
+    ['/calendar?view=agenda', 'calendar agenda'],
+    ['/calendar?view=year', 'calendar year'],
+    ['/calendar/leave', 'leave requests'],
     ['/settings/brand', 'brand settings'],
     ['/settings/gst', 'GST settings'],
   ] as const) {
@@ -48,6 +53,7 @@ test.describe('authenticated staff pages', () => {
     ['/', 'staff dashboard'],
     ['/reports', 'staff reports'],
     ['/daily-updates', 'daily updates'],
+    ['/calendar', 'staff calendar'],
   ] as const) {
     test(`${name} page has no axe WCAG 2.2 AA serious or critical violations`, async ({ page }) => {
       await page.goto(path)

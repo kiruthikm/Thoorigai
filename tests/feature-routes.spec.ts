@@ -7,6 +7,8 @@ const staffPages = [
   ['/materials', 'Course materials'],
   ['/reports', 'Reports'],
   ['/daily-updates', 'Daily updates'],
+  ['/calendar', 'Calendar'],
+  ['/calendar/leave', 'Leave requests'],
   ['/settings/user', 'User settings'],
 ] as const
 
@@ -15,6 +17,7 @@ const adminOnlyPages = [
   ['/courses', 'Courses'],
   ['/certificates', 'Certificates'],
   ['/settings/brand', 'Brand information'],
+  ['/settings/signatures', 'Signatures'],
 ] as const
 
 for (const [path, heading] of staffPages) {

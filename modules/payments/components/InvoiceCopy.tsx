@@ -1,6 +1,7 @@
 import { money } from '@/lib/formatters'
 import { amountInWords, rupeesToPaise } from '@/lib/money'
 import { brand } from '@/lib/brand'
+import { VerifiedSeal } from './VerifiedSeal'
 import { isOpeningBalanceReceipt } from '@/lib/invoice-number'
 import type { InvoiceFormState } from '../invoice-document'
 
@@ -32,6 +33,7 @@ export function InvoiceCopy({
   verificationCode,
   qrCode,
   signature,
+  digitallyVerified = false,
   copy,
   balanceAfter,
   cancelled = false,
@@ -47,11 +49,18 @@ export function InvoiceCopy({
   verificationCode?: string
   qrCode: string | null
   signature?: string
+  /** The public verification page: a round "Digitally verified" seal, where a printed invoice is signed. */
+  digitallyVerified?: boolean
   copy: string
   balanceAfter?: number
   cancelled?: boolean
 }) {
   const course = effectiveCourse(form) || '—'
+  // Money paid in more than one way lists each way and its amount; each reference stays with its way.
+  const splitParts = form.paymentParts && form.paymentParts.length > 1 ? form.paymentParts : null
+  const splitReferences = (splitParts ?? [])
+    .filter((part) => part.transactionId)
+    .map((part) => `${part.method}: ${part.transactionId}`)
   return (
     <section className="ttk-invoice-copy" style={cancelled ? { position: 'relative' } : undefined}>
       {cancelled && (
@@ -109,8 +118,10 @@ export function InvoiceCopy({
         </div>
         <div>
           <h2>{brand.legalName}</h2>
-          <p>127, Ettayapuram Road, Melur Tuticorin, Tamil Nadu - 628002</p>
-          <p>Phone: 9244575008 | {brand.tagline}</p>
+          <p>{brand.address}</p>
+          <p>
+            Phone: {brand.phone} | {brand.tagline}
+          </p>
           <strong>GST No: {gstin || 'GSTIN not configured'}</strong>
         </div>
       </header>
@@ -169,9 +180,25 @@ export function InvoiceCopy({
         </table>
         <div className="ttk-payment-aside">
           <span>Payment Mode</span>
-          <strong>{form.paymentMode || '—'}</strong>
+          {splitParts ? (
+            splitParts.map((part, index) => (
+              <strong key={`${part.method}-${index}`} className="ttk-payment-part">
+                {part.method} {money(part.amount)}
+              </strong>
+            ))
+          ) : (
+            <strong>{form.paymentMode || '—'}</strong>
+          )}
           <span>Transaction ID</span>
-          <strong>{form.transactionId || form.receiptId || '—'}</strong>
+          {splitReferences.length > 0 ? (
+            splitReferences.map((line) => (
+              <strong key={line} className="ttk-payment-part">
+                {line}
+              </strong>
+            ))
+          ) : (
+            <strong>{form.transactionId || form.receiptId || '—'}</strong>
+          )}
         </div>
       </div>
       <p className="ttk-amount-words">{grandTotal > 0 ? amountInWords(rupeesToPaise(grandTotal)) : '—'}</p>
@@ -202,10 +229,14 @@ export function InvoiceCopy({
             <li>Refunds are not allowed under normal circumstances.</li>
           </ol>
         </div>
-        <div className="ttk-authorized">
-          {signature && <img className="ttk-signature" src={signature} alt="Authorized signature" />}
-          Authorized Signature
-        </div>
+        {digitallyVerified ? (
+          <VerifiedSeal issuer={brand.displayName} />
+        ) : (
+          <div className="ttk-authorized">
+            {signature && <img className="ttk-signature" src={signature} alt="Authorized signature" />}
+            Authorized Signature
+          </div>
+        )}
       </div>
     </section>
   )

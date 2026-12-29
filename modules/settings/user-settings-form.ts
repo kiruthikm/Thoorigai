@@ -1,8 +1,9 @@
 import type { UserContactDetails, UserMetadata } from '@/lib/types'
+import { EMERGENCY_KEYS, emergencyContactFrom, joinName, lastNameToStore, splitName } from '@/lib/profile-fields'
 import { CUSTOM_KEY_PATTERN, PROFILE_LIMITS, isValidPhone } from '@/lib/validation/user-profile'
 
 /** Contact fields the form edits, in display order. */
-export const CONTACT_KEYS = ['phone', 'altPhone', 'email', 'address', 'city', 'emergencyContact', 'notes'] as const
+export const CONTACT_KEYS = ['phone', 'altPhone', 'email', 'address', 'city', ...EMERGENCY_KEYS, 'notes'] as const
 /** Work fields the form edits; every other metadata key is a custom field. */
 export const DETAIL_KEYS = ['department', 'designation', 'employeeId', 'bio', 'timezone'] as const
 
@@ -39,7 +40,8 @@ export type CustomField = {
 }
 
 export type SettingsForm = {
-  fullName: string
+  firstName: string
+  lastName: string
   contact: Record<ContactKey, string>
   details: Record<DetailKey, string>
   custom: CustomField[]
@@ -71,13 +73,14 @@ export function formFromProfile(profile: {
   contactDetails?: UserContactDetails | null
   metadata?: UserMetadata | null
 }): SettingsForm {
-  const contact = profile.contactDetails ?? {}
-  const meta = profile.metadata ?? {}
+  const { emergencyContact: _legacy, ...stored } = profile.contactDetails ?? {}
+  const contact: UserContactDetails = { ...stored, ...emergencyContactFrom(profile.contactDetails ?? {}) }
+  const { lastName, ...meta } = profile.metadata ?? {}
   const contactKeys = new Set<string>(CONTACT_KEYS)
   const detailKeys = new Set<string>(DETAIL_KEYS)
 
   return {
-    fullName: profile.fullName ?? '',
+    ...splitName(profile.fullName ?? '', lastName),
     contact: Object.fromEntries(CONTACT_KEYS.map((key) => [key, text(contact[key])])) as Record<ContactKey, string>,
     details: Object.fromEntries(
       DETAIL_KEYS.map((key) => [key, key === 'timezone' ? text(meta[key]) || DEFAULT_TIMEZONE : text(meta[key])]),
@@ -116,12 +119,14 @@ export function payloadFromForm(form: SettingsForm): SettingsPayload {
     const value = form.details[key].trim()
     if (value) metadata[key] = value
   }
+  const lastName = lastNameToStore(form)
+  if (lastName !== undefined) metadata.lastName = lastName
   for (const field of form.custom) {
     const key = field.key.trim()
     if (key) metadata[key] = customValue(field)
   }
 
-  return { fullName: form.fullName.trim(), contactDetails, metadata }
+  return { fullName: joinName(form), contactDetails, metadata }
 }
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -129,11 +134,10 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 /** Field id -> message, for every problem the server would also reject. Empty when the form is valid. */
 export function validateForm(form: SettingsForm): FormErrors {
   const errors: FormErrors = {}
-  const name = form.fullName.trim()
-  if (!name) errors.fullName = 'Enter your full name.'
-  else if (name.length > PROFILE_LIMITS.fullName) errors.fullName = 'This name is too long.'
+  if (!form.firstName.trim()) errors.firstName = 'Enter your first name.'
+  else if (joinName(form).length > PROFILE_LIMITS.fullName) errors.firstName = 'This name is too long.'
 
-  for (const key of ['phone', 'altPhone'] as const) {
+  for (const key of ['phone', 'altPhone', 'emergencyPhone'] as const) {
     const value = form.contact[key].trim()
     if (value && !isValidPhone(value)) errors[key] = 'Enter a phone number with 7 to 15 digits.'
   }
@@ -143,7 +147,7 @@ export function validateForm(form: SettingsForm): FormErrors {
     errors.bio = `Keep the bio under ${PROFILE_LIMITS.bio} characters.`
   }
 
-  const reserved = new Set<string>(DETAIL_KEYS)
+  const reserved = new Set<string>([...DETAIL_KEYS, 'lastName'])
   const seen = new Set<string>()
   for (const field of form.custom) {
     const key = field.key.trim()

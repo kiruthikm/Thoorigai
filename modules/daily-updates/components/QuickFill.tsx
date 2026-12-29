@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Check, ChevronDown, Copy, Zap } from 'lucide-react'
+import { Check, ChevronDown, Copy } from 'lucide-react'
 import { formatIndiaDate } from '@/lib/dates'
 import {
   ACTIVITIES,
@@ -21,6 +21,14 @@ import {
 import type { DailyUpdate } from '../types'
 import { GlideHighlight } from '@/components/shared/GlideHighlight'
 
+/** How many usual lines and activities show before "More": enough for most days without a wall of buttons. */
+const USUAL_SHOWN = 3
+const ACTIVITIES_SHOWN = 5
+
+/** The first few, and any later one that is already picked, so it can always be taken out again. */
+const firstOrPicked = <T,>(list: readonly T[], count: number, all: boolean, picked: (item: T) => boolean): T[] =>
+  list.filter((item, index) => all || index < count || picked(item))
+
 /** Fill "What I did" by tapping: last time's work, the plan made then, your usual lines, or a standard activity. */
 export function QuickFill({
   date,
@@ -37,6 +45,7 @@ export function QuickFill({
 }) {
   const [session, setSession] = useState<Session>('Morning')
   const [open, setOpen] = useState<string | null>(null)
+  const [all, setAll] = useState(false)
   const present = new Set(textItems(done))
   const last = previousUpdate(history, date)
   const lastItems = last ? ownItems(last) : []
@@ -53,30 +62,16 @@ export function QuickFill({
     onChange(present.has(item) ? removeItems(done, [item]) : addItems(removeItems(done, others), [item]))
   }
 
-  const openActivity = ACTIVITIES.find((a) => a.label === open)
+  const isPicked = (activity: Activity) =>
+    activity.options
+      ? activityChoices(activity, courses).some((choice) => present.has(line(choice)))
+      : present.has(line(activity))
+
+  const activities = firstOrPicked(ACTIVITIES, ACTIVITIES_SHOWN, all, isPicked)
+  const openActivity = activities.find((a) => a.label === open)
 
   return (
-    <div
-      role="group"
-      aria-label="Quick fill"
-      className="space-y-3 rounded-2xl border border-[var(--border)] bg-[var(--panel)] p-3.5"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-sm font-bold text-[var(--text-heading)]">
-          <Zap size={15} aria-hidden="true" /> Tap to fill, no typing needed
-        </p>
-        {last && lastItems.length > 0 && (
-          <button
-            type="button"
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-full border border-[var(--g1)] bg-[var(--card)] px-4 text-xs font-bold text-[var(--text-heading)] cursor-pointer"
-            onClick={() => onChange(addItems(done, lastItems))}
-          >
-            <Copy size={13} aria-hidden="true" />
-            Same as {formatIndiaDate(last.workDate, { weekday: true }).replace(/ \d{4}$/, '')}
-          </button>
-        )}
-      </div>
-
+    <div role="group" aria-label="Quick fill" className="space-y-3">
       {planned.length > 0 && (
         <Row title="You planned">
           {planned.map((item) => {
@@ -90,9 +85,19 @@ export function QuickFill({
         </Row>
       )}
 
-      {usual.length > 0 && (
+      {(usual.length > 0 || lastItems.length > 0) && (
         <Row title="Your usual">
-          {usual.map((item) => (
+          {last && lastItems.length > 0 && (
+            <button
+              type="button"
+              className="inline-flex min-h-9 cursor-pointer items-center gap-1.5 rounded-full border !border-[var(--g1)] px-3.5 text-xs font-bold text-[var(--text-heading)]"
+              onClick={() => onChange(addItems(done, lastItems))}
+            >
+              <Copy size={13} aria-hidden="true" />
+              Same as {formatIndiaDate(last.workDate, { weekday: true }).replace(/ \d{4}$/, '')}
+            </button>
+          )}
+          {firstOrPicked(usual, USUAL_SHOWN, all, (item) => present.has(item)).map((item) => (
             <Chip key={item} pressed={present.has(item)} onClick={() => toggle(item)}>
               {item}
             </Chip>
@@ -120,7 +125,7 @@ export function QuickFill({
       </div>
 
       <div className="flex flex-wrap gap-2">
-        {ACTIVITIES.map((activity) => {
+        {activities.map((activity) => {
           if (!activity.options) {
             const item = line(activity)
             return (
@@ -129,7 +134,7 @@ export function QuickFill({
               </Chip>
             )
           }
-          const chosen = activityChoices(activity, courses).some((choice) => present.has(line(choice)))
+          const chosen = isPicked(activity)
           const expanded = open === activity.label
           return (
             <button
@@ -145,6 +150,7 @@ export function QuickFill({
             </button>
           )
         })}
+        <MoreButton all={all} onClick={() => setAll(!all)} />
       </div>
 
       {openActivity && (
@@ -162,10 +168,11 @@ export function QuickFill({
 
 /** The same activities for tomorrow. */
 export function PlanChips({ plan, onChange }: { plan: string; onChange: (plan: string) => void }) {
+  const [all, setAll] = useState(false)
   const present = new Set(textItems(plan))
   return (
     <div role="group" aria-label="Quick plan" className="mt-2.5 flex flex-wrap gap-1.5">
-      {ACTIVITIES.map((activity) => (
+      {firstOrPicked(ACTIVITIES, ACTIVITIES_SHOWN, all, (activity) => present.has(activity.plan)).map((activity) => (
         <Chip
           key={activity.label}
           pressed={present.has(activity.plan)}
@@ -176,7 +183,21 @@ export function PlanChips({ plan, onChange }: { plan: string; onChange: (plan: s
           {activity.label}
         </Chip>
       ))}
+      <MoreButton all={all} onClick={() => setAll(!all)} />
     </div>
+  )
+}
+
+function MoreButton({ all, onClick }: { all: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-expanded={all}
+      onClick={onClick}
+      className="min-h-9 cursor-pointer px-2 text-xs font-semibold text-[var(--mute)] hover:text-[var(--text)]"
+    >
+      {all ? 'Fewer' : 'More'}
+    </button>
   )
 }
 

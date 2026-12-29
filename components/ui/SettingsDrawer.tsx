@@ -243,9 +243,9 @@ export function SettingsDrawer() {
   ]
 
   const popLevels: { key: GlassmorphismLevel; label: string; desc: string }[] = [
-    { key: 'subtle', label: 'Subtle Float', desc: 'Soft shadow & gentle blur' },
-    { key: 'balanced', label: 'Balanced Pop', desc: 'Specular edge & rich depth' },
-    { key: 'deep', label: 'Deep 3D Pop', desc: 'High contrast gloss & elevation' },
+    { key: 'subtle', label: 'Light', desc: 'Small shadow, little blur' },
+    { key: 'balanced', label: 'Medium', desc: 'Bright edge, medium shadow' },
+    { key: 'deep', label: 'Strong', desc: 'Glossy, large shadow' },
   ]
 
   return (
@@ -283,8 +283,8 @@ export function SettingsDrawer() {
               <Sparkles size={17} />
             </div>
             <div>
-              <h2 className="text-base font-bold text-[var(--text-heading)]">Portal Appearance & Theme</h2>
-              <p className="text-xs text-[var(--mute)]">Canvas gradient & glassmorphism engine</p>
+              <h2 className="text-base font-bold text-[var(--text-heading)]">Appearance</h2>
+              <p className="text-xs text-[var(--mute)]">Theme, colours and card style</p>
             </div>
           </div>
           <button
@@ -337,7 +337,7 @@ export function SettingsDrawer() {
           <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)] p-5 space-y-4">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-heading)]">
-                Brand Accent Swatches
+                Accent colour
               </label>
               <span className="text-[11px] font-mono text-[var(--g1)] font-semibold uppercase">{accent}</span>
             </div>
@@ -412,13 +412,13 @@ export function SettingsDrawer() {
             )}
           </div>
 
-          {/* Section 3: Canvas Gradient Engine */}
+          {/* Section 3: Background gradient */}
           <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)] p-5 space-y-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Compass size={16} className="text-[var(--g1)]" />
                 <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-heading)]">
-                  Canvas Gradient Engine
+                  Background gradient
                 </label>
               </div>
               <span className="text-[11px] font-mono text-[var(--g1)] font-semibold">
@@ -432,7 +432,7 @@ export function SettingsDrawer() {
 
             {/* Direction Presets */}
             <div>
-              <p className="text-[11px] font-medium text-[var(--mute)] mb-2.5">Gradient Direction & Style</p>
+              <p className="text-[11px] font-medium text-[var(--mute)] mb-2.5">Direction and style</p>
               <div className="grid grid-cols-3 gap-2">
                 {directionOptions.map((opt) => {
                   const isActive =
@@ -473,7 +473,7 @@ export function SettingsDrawer() {
             {/* Custom Angle Slider (Butter smooth 60 FPS) */}
             <div>
               <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="text-[11px] font-medium text-[var(--mute)]">Angle Degree</span>
+                <span className="text-[11px] font-medium text-[var(--mute)]">Angle</span>
                 <span ref={angleDisplayRef} className="font-mono text-xs font-bold text-[var(--text-heading)]">
                   {localAngle}°
                 </span>
@@ -498,7 +498,7 @@ export function SettingsDrawer() {
               <div className="flex items-center justify-between text-xs mb-1.5">
                 <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--mute)]">
                   <Flame size={13} className="text-[var(--g1)]" />
-                  <span>Gradient Color Intensity</span>
+                  <span>Colour strength</span>
                 </div>
                 <span ref={intensityDisplayRef} className="font-mono text-xs font-bold text-[var(--text-heading)]">
                   {localIntensity}%
@@ -546,13 +546,13 @@ export function SettingsDrawer() {
             </div>
           </div>
 
-          {/* Section 4: Card Glassmorphism & Pop Engine */}
+          {/* Section 4: Card style Engine */}
           <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)] p-5 space-y-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Layers size={16} className="text-[var(--g1)]" />
                 <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-heading)]">
-                  Card Glassmorphism & Pop
+                  Card style
                 </label>
               </div>
               <span className="text-[11px] font-mono text-[var(--g1)] font-semibold capitalize">
@@ -593,7 +593,7 @@ export function SettingsDrawer() {
             {/* Card Opacity Slider (Butter smooth 60 FPS) */}
             <div>
               <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="text-[11px] font-medium text-[var(--mute)]">Glass Surface Opacity</span>
+                <span className="text-[11px] font-medium text-[var(--mute)]">Card opacity</span>
                 <span ref={opacityDisplayRef} className="font-mono text-xs font-bold text-[var(--text-heading)]">
                   {localOpacity}%
                 </span>
@@ -616,7 +616,7 @@ export function SettingsDrawer() {
             {/* Blur Intensity Slider (Butter smooth 60 FPS) */}
             <div>
               <div className="flex items-center justify-between text-xs mb-1.5">
-                <span className="text-[11px] font-medium text-[var(--mute)]">Backdrop Blur Strength</span>
+                <span className="text-[11px] font-medium text-[var(--mute)]">Background blur</span>
                 <span ref={blurDisplayRef} className="font-mono text-xs font-bold text-[var(--text-heading)]">
                   {localBlur}px
                 </span>
@@ -637,13 +637,11 @@ export function SettingsDrawer() {
             </div>
           </div>
 
-          {/* Section 5: Live Signature Visuals Preview */}
+          {/* Section 5: Preview */}
           <div className="rounded-xl border border-[var(--border)] bg-[var(--panel)] p-5 space-y-3">
             <div className="flex items-center gap-2">
               <Sparkles size={16} className="text-[var(--g1)]" />
-              <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-heading)]">
-                Live Signature Visuals Preview
-              </label>
+              <label className="text-xs font-bold uppercase tracking-wider text-[var(--text-heading)]">Preview</label>
             </div>
             <div
               className="space-y-3 rounded-xl border border-[var(--border)] p-4 relative overflow-hidden shadow-sm"
@@ -653,12 +651,7 @@ export function SettingsDrawer() {
               }}
             >
               {/* Glassmorphic KPI Card floating on the gradient */}
-              <KpiCard
-                title="Active Curriculum"
-                value="94.8%"
-                subtitle="Attendance & delivery health"
-                badge={{ text: 'Excellent' }}
-              />
+              <KpiCard title="Attendance" value="94.8%" subtitle="Example card" badge={{ text: 'Example' }} />
 
               <div
                 className="flex items-center justify-between rounded-[14px] p-3 border border-[var(--card-glass-border)]"
@@ -668,8 +661,8 @@ export function SettingsDrawer() {
                 }}
               >
                 <div className="space-y-1">
-                  <span className="text-xs font-bold text-[var(--text-heading)]">Pill Controls</span>
-                  <p className="text-[11px] text-[var(--mute)]">Dynamic accent styling</p>
+                  <span className="text-xs font-bold text-[var(--text-heading)]">Buttons</span>
+                  <p className="text-[11px] text-[var(--mute)]">Uses your accent colour</p>
                 </div>
                 <PillButton size="sm">Primary Action</PillButton>
               </div>
