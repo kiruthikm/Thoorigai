@@ -34,7 +34,7 @@ function PrintSizes({ src }: { src: string }) {
     <div className="flex flex-wrap items-end gap-4" aria-label="The signature at the size it prints">
       {sizes.map((size) => (
         <figure key={size.label} className="space-y-1">
-          <div className="rounded-lg border border-slate-200 bg-white px-3 pt-2">
+          <div className="rounded-lg border border-slate-200 bg-[#ffffff] px-3 pt-2">
             <img src={src} alt="" className={`block w-auto ${size.className} object-contain object-left-bottom`} />
             <div className="mt-0.5 h-px w-28 bg-slate-400" />
           </div>
@@ -193,7 +193,7 @@ export function SignatureEditor({
 
         <div className="space-y-2">
           <p className="text-xs font-semibold text-[var(--ink)]">2. Check the result</p>
-          <div className="flex min-h-40 items-center justify-center rounded-xl border border-slate-200 bg-white p-4">
+          <div className="flex min-h-40 items-center justify-center rounded-xl border border-slate-200 bg-[#ffffff] p-4">
             {previewUrl ? (
               <img src={previewUrl} alt={previewAlt} className="block max-h-40 w-auto max-w-full" />
             ) : (

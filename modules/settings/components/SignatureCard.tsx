@@ -111,7 +111,7 @@ export function SignatureCard({ isAdmin }: { isAdmin: boolean }) {
 
       {own && !photo && (
         <div className="space-y-3">
-          <div className="inline-block rounded-xl border border-slate-200 bg-white px-5 py-3">
+          <div className="inline-block rounded-xl border border-slate-200 bg-[#ffffff] px-5 py-3">
             <img src={own.image} alt="Your saved signature" className="block max-h-24 w-auto max-w-full" />
           </div>
           {own.status === 'approved' ? (
@@ -167,7 +167,7 @@ export function SignatureCard({ isAdmin }: { isAdmin: boolean }) {
               </PillButton>
             )}
             <SignaturePhotoPicker
-              chooseLabel={own ? 'Replace with a picture' : 'Choose a picture'}
+              chooseLabel={own ? 'Replace signature' : 'Choose a picture'}
               disabled={busy || own === undefined}
               onStart={() => {
                 setError('')

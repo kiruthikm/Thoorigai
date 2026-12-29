@@ -1,3 +1,4 @@
+import { EMERGENCY_KEYS, emergencyContactFrom } from '@/lib/profile-fields'
 import type { InviteCode, Role, UserContactDetails, UserMetadata } from '@/lib/types'
 
 export type UserProfile = {
@@ -33,7 +34,9 @@ export type UserDetailsForm = {
   email: string
   address: string
   city: string
-  emergencyContact: string
+  emergencyName: string
+  emergencyRelation: string
+  emergencyPhone: string
   department: string
   designation: string
   employeeId: string
@@ -54,9 +57,17 @@ export type UserDetailsPayload = {
 }
 
 const FILTER_TABS: FilterTab[] = ['pending', 'staff', 'moderator', 'admin', 'invites']
-const KNOWN_METADATA_KEYS = new Set(['department', 'designation', 'employeeId', 'bio', 'timezone'])
+const KNOWN_METADATA_KEYS = new Set(['department', 'designation', 'employeeId', 'bio', 'timezone', 'lastName'])
 const EDITED_METADATA_KEYS = new Set(['department', 'designation', 'employeeId', 'bio'])
-const EDITED_CONTACT_KEYS = new Set(['phone', 'altPhone', 'email', 'address', 'city', 'emergencyContact'])
+const EDITED_CONTACT_KEYS = new Set([
+  'phone',
+  'altPhone',
+  'email',
+  'address',
+  'city',
+  'emergencyContact',
+  ...EMERGENCY_KEYS,
+])
 
 export function initialFilterTab(filter: string | undefined): FilterTab {
   return filter && (FILTER_TABS as string[]).includes(filter) ? (filter as FilterTab) : 'all'
@@ -76,7 +87,7 @@ export function userDetailsForm(user: UserProfile): UserDetailsForm {
     email: String(contact.email || ''),
     address: String(contact.address || ''),
     city: String(contact.city || ''),
-    emergencyContact: String(contact.emergencyContact || ''),
+    ...emergencyContactFrom(contact),
     department: String(meta.department || ''),
     designation: String(meta.designation || ''),
     employeeId: String(meta.employeeId || ''),
@@ -104,7 +115,9 @@ export function userDetailsPayload(form: UserDetailsForm): UserDetailsPayload {
   if (form.email.trim()) contactDetails.email = form.email.trim()
   if (form.address.trim()) contactDetails.address = form.address.trim()
   if (form.city.trim()) contactDetails.city = form.city.trim()
-  if (form.emergencyContact.trim()) contactDetails.emergencyContact = form.emergencyContact.trim()
+  for (const key of EMERGENCY_KEYS) {
+    if (form[key].trim()) contactDetails[key] = form[key].trim()
+  }
 
   const metadata: Record<string, unknown> = { ...form.preservedMeta }
   if (form.department.trim()) metadata.department = form.department.trim()

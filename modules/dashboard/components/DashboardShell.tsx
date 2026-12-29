@@ -126,10 +126,12 @@ export function DashboardShell({
         {/* Main Content Area */}
         <div className="main-area flex-1 flex flex-col min-w-0 min-h-0 h-full max-h-screen max-h-[100dvh] overflow-hidden bg-transparent">
           <Topbar onMenu={handleToggleMenu} role={role} />
+          {/* `relative` keeps absolutely positioned content (sr-only inputs) scrolling with the page. Without it they make
+              the document itself taller than the window, and a jump link can scroll the whole app off the screen. */}
           <main
             id="main-content"
             tabIndex={-1}
-            className="content flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8 bg-transparent"
+            className="content relative flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 sm:p-6 lg:p-8 bg-transparent"
           >
             {children}
             <StackedTableLabels />

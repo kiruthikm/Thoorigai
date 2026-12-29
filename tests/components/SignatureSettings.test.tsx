@@ -106,7 +106,7 @@ describe('SignatureCard', () => {
     render(<SignatureCard isAdmin={false} />)
     expect(await screen.findByAltText('Your saved signature')).toHaveAttribute('src', 'data:image/png;base64,AAAA')
     expect(screen.getByText('Approved. Used on invoices and attendance log sheets.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Replace with a picture' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Replace signature' })).toBeEnabled()
   })
 
   it('says a signature is waiting for approval', async () => {

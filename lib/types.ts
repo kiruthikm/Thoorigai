@@ -204,6 +204,10 @@ export type UserContactDetails = {
   email?: string
   address?: string
   city?: string
+  emergencyName?: string
+  emergencyRelation?: string
+  emergencyPhone?: string
+  /** Older profiles only: name and number in one text. Read with emergencyContactFrom(). */
   emergencyContact?: string
   notes?: string
   [key: string]: unknown
@@ -215,6 +219,8 @@ export type UserMetadata = {
   employeeId?: string
   bio?: string
   timezone?: string
+  /** Set only when it is not simply the last word of the full name. */
+  lastName?: string
   [key: string]: unknown
 }
 

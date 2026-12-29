@@ -6,8 +6,9 @@ import { PillButton } from '@/components/ui/PillButton'
 import { PhotoError, openPhoto, type PhotoSource } from '@/lib/signature/browser'
 
 /**
- * "Take a photo" and "Choose a picture" for a signature. Opens the photo (nothing is uploaded) and hands it on; says
- * why when it cannot be opened. The two file inputs are hidden, and named for the screen readers that reach them.
+ * "Choose a picture" for a signature, plus "Take a photo" on touch devices. Opens the photo (nothing is uploaded)
+ * and hands it on; says why when it cannot be opened. The two file inputs are hidden, and named for the screen
+ * readers that reach them.
  */
 export function SignaturePhotoPicker({
   subject = 'your signature',
@@ -60,16 +61,19 @@ export function SignaturePhotoPicker({
     <>
       <input ref={fileInput} aria-label={`Choose a picture of ${subject}`} {...input(false)} />
       <input ref={cameraInput} aria-label={`Take a photo of ${subject}`} {...input(true)} />
-      <PillButton
-        type="button"
-        variant="secondary"
-        size={size}
-        onClick={() => cameraInput.current?.click()}
-        disabled={disabled}
-        icon={<Camera size={iconSize} />}
-      >
-        Take a photo
-      </PillButton>
+      {/* Computers open the same file window for both, so the camera button is only for phones and tablets. */}
+      <span className="hidden pointer-coarse:contents">
+        <PillButton
+          type="button"
+          variant="secondary"
+          size={size}
+          onClick={() => cameraInput.current?.click()}
+          disabled={disabled}
+          icon={<Camera size={iconSize} />}
+        >
+          Take a photo
+        </PillButton>
+      </span>
       <PillButton
         type="button"
         variant="primary"

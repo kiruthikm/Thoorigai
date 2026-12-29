@@ -5556,21 +5556,6 @@ body:has(.login-page) {
   background: linear-gradient(var(--card), var(--card)), var(--bg-canvas-color);
 }
 
-/* The page scrolls inside .content, so content would show in the padding above a bar pinned to its top. */
-@media (max-width: 1279px) {
-  .pinned-cover::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 100%;
-    height: 1.5rem;
-    background:
-      var(--bg-canvas-gradient) fixed,
-      var(--bg-canvas-color);
-  }
-}
-
 /* A header card pinned while its page scrolls; the canvas behind it hides what passes its corners and the gap above.
    Not pinned on short screens, where it would leave too little room for the page. */
 .pinned-header {
