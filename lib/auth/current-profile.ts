@@ -1,10 +1,12 @@
 import 'server-only'
 import { cache } from 'react'
+import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { createClient } from '@/lib/supabase/server'
 import type { Role } from '@/lib/types'
 import { indiaToday } from '@/lib/dates'
 import { activeRoles, can, type Action, type Resource } from '@/lib/auth/permissions'
+import { REQUESTED_PATH_HEADER, safeNextPath } from '@/lib/auth/next-path'
 import { hasPassedMfa, mfaEnforced, needsMfa } from '@/lib/auth/mfa'
 
 /** Which courses a staff member sees: every course, or only the ones assigned in Settings > Trainers. */
@@ -17,6 +19,12 @@ export type CurrentProfile = {
   courseScope: CourseScope
   /** The India date the account was created, so nothing asks about days before someone joined. */
   joinedOn: string | null
+}
+
+/** The sign-in code page, set to come back to the page being opened. */
+async function mfaPath(): Promise<string> {
+  const next = safeNextPath((await headers()).get(REQUESTED_PATH_HEADER))
+  return next === '/' ? '/mfa' : `/mfa?next=${encodeURIComponent(next)}`
 }
 
 export const getCurrentProfile = cache(async (): Promise<CurrentProfile> => {
@@ -35,7 +43,7 @@ export const getCurrentProfile = cache(async (): Promise<CurrentProfile> => {
   if (error || !data || !activeRoles.includes(data.role as Role)) redirect('/login')
   if (mfaEnforced() && needsMfa(data.role as Role, user.factors)) {
     const { data: session } = await supabase.auth.getClaims()
-    if (!hasPassedMfa(session?.claims)) redirect('/mfa')
+    if (!hasPassedMfa(session?.claims)) redirect(await mfaPath())
   }
 
   return {

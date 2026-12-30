@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { updateSession } from '@/lib/supabase/middleware'
+import { REQUESTED_PATH_HEADER } from '@/lib/auth/next-path'
 import { rateLimit } from '@/lib/security/rate-limit'
 import { logProductEvent } from '@/lib/logger'
 import { rateLimitedPageHtml } from '@/lib/verification/rate-limited-page'
@@ -44,6 +45,8 @@ export async function proxy(request: NextRequest) {
   request.headers.set('x-request-id', requestId)
   request.headers.set('Content-Security-Policy', csp)
   const path = request.nextUrl.pathname
+  // Server components cannot see their own address; a redirect to the sign-in code page needs it to come back.
+  request.headers.set(REQUESTED_PATH_HEADER, `${path}${request.nextUrl.search}`)
   // The credential pages look codes up on the server, so they share the API's guessing limit. Pages get a
   // separate, larger bucket: one visit also fetches the share image.
   const rule = path.startsWith('/api/verify/')

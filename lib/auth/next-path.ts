@@ -1,3 +1,6 @@
+/** Request header set by proxy.ts: the path and query the browser asked for. */
+export const REQUESTED_PATH_HEADER = 'x-requested-path'
+
 /**
  * Validates a post-login redirect target (F-45). Only same-site absolute paths are allowed, so
  * "?next=" can never send a signed-in user to another origin ("//evil.example", "/\evil",
