@@ -30,7 +30,7 @@ Set environment values only in the relevant Vercel/GitHub Environment. Keep `SUP
 
 ## Deployment workflow behaviour
 
-The `Deploy` workflow only succeeds when something was really deployed. Staging and production fail immediately, naming the missing values, if their GitHub Environment is not fully configured. Pull-request previews are optional: without `VERCEL_TOKEN` the preview job shows as skipped.
+Production in the `Deploy` workflow fails immediately, naming the missing values, if its GitHub Environment is not fully configured. Staging and pull-request previews are optional: with none of the staging values set, or without `VERCEL_TOKEN` for previews, that job shows as skipped, never as passed. A staging environment with only some of its values set fails and names the missing ones. A green `Deploy` run therefore does not prove that staging was deployed; check that the `staging` job itself ran.
 
 ## Required release sequence
 

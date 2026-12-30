@@ -93,13 +93,16 @@ jobs:
         run: |
           gh pr comment "$PR_NUMBER" --body "Vercel preview: $PREVIEW_URL"
 
-  staging:
+  # Staging is optional too: with nothing set up the staging job shows as skipped. Half set up is a mistake, so it fails.
+  staging-config:
     if: github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 5
     environment: staging
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
     steps:
-      - name: Require a complete staging configuration
+      - id: check
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
@@ -109,14 +112,28 @@ jobs:
           VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
           VERCEL_STAGING_DOMAIN: ${{ vars.VERCEL_STAGING_DOMAIN }}
         run: |
+          names=(SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_STAGING_DOMAIN)
           missing=()
-          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID VERCEL_STAGING_DOMAIN; do
+          for name in "${names[@]}"; do
             [ -n "${!name}" ] || missing+=("$name")
           done
-          if [ "${#missing[@]}" -gt 0 ]; then
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          elif [ "${#missing[@]}" -eq "${#names[@]}" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Staging is not set up, so nothing is deployed there."
+          else
             echo "::error::Nothing was deployed. Missing in the staging environment: ${missing[*]}"
             exit 1
           fi
+
+  staging:
+    needs: staging-config
+    if: needs.staging-config.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    environment: staging
+    steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
