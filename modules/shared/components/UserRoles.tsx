@@ -6,6 +6,7 @@ import type { Role } from '@/lib/types'
 import { can } from '@/lib/auth/permissions'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { apiErrorMessage } from '@/lib/api/error-message'
+import { fetchWithMfa } from '@/lib/auth/mfa-prompt'
 import { redirectIfMfaAsked } from '@/lib/auth/mfa-redirect'
 import {
   filterUsers,
@@ -30,7 +31,7 @@ import { RELEASE_EMAIL_STAGE, type IncompleteRemoval } from '@/lib/users/removal
 async function postRemoval(
   userId: string,
 ): Promise<{ ok: true } | { ok: false; message: string; releaseFailed: boolean }> {
-  const res = await fetch('/api/admin/users/remove', {
+  const res = await fetchWithMfa('/api/admin/users/remove', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ userId }),
@@ -47,7 +48,7 @@ async function postRemoval(
 }
 
 async function patchUser(body: Record<string, unknown>, fallback: string) {
-  const res = await fetch('/api/admin/users', {
+  const res = await fetchWithMfa('/api/admin/users', {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
@@ -126,7 +127,7 @@ export function UserRoles({
     if (!target) return
     setMfaTarget(null)
     setError('')
-    const res = await fetch('/api/admin/users/mfa', {
+    const res = await fetchWithMfa('/api/admin/users/mfa', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ userId: target.id }),

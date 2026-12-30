@@ -25,6 +25,7 @@ import { Card } from '@/components/ui/Card'
 import { PillButton } from '@/components/ui/PillButton'
 import { Tag } from '@/components/ui/Tag'
 import { apiErrorMessage } from '@/lib/api/error-message'
+import { fetchWithMfa } from '@/lib/auth/mfa-prompt'
 import { redirectIfMfaAsked } from '@/lib/auth/mfa-redirect'
 
 export function BrandSettingsClient({ settings, editable }: { settings: BrandSettings; editable: boolean }) {
@@ -84,7 +85,7 @@ export function BrandSettingsClient({ settings, editable }: { settings: BrandSet
     setSuccess(false)
 
     try {
-      const res = await fetch('/api/brand', {
+      const res = await fetchWithMfa('/api/brand', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(formData),

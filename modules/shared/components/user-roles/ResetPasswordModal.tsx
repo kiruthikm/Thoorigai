@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { useDialog } from '@/lib/hooks/useDialog'
 import { apiErrorMessage } from '@/lib/api/error-message'
+import { fetchWithMfa } from '@/lib/auth/mfa-prompt'
 import { redirectIfMfaAsked } from '@/lib/auth/mfa-redirect'
 import { Check, Copy, KeyRound, Link2, Mail } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -26,7 +27,7 @@ export function ResetPasswordModal({ user, onClose }: { user: UserProfile; onClo
     setBusy(mode)
     setError('')
     try {
-      const res = await fetch('/api/admin/users/reset-password', {
+      const res = await fetchWithMfa('/api/admin/users/reset-password', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ userId: user.id, mode }),
