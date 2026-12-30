@@ -208,11 +208,11 @@ describe('AddStudent', () => {
     render(<AddStudent courses={courses} onClose={vi.fn()} onSave={onSave} />)
     fireEvent.change(screen.getByLabelText(/Batch Start Date/), { target: { value: '2026-12-21' } })
     // Monday–Friday by default.
-    expect(screen.getByRole('button', { name: 'Saturday' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: 'Sat' })).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByTestId('estimated-batch-end')).toHaveTextContent('Estimated end date: 19 Mar 2027 (Fri)')
 
-    await user.click(screen.getByRole('button', { name: 'Saturday' }))
-    expect(screen.getByRole('button', { name: 'Saturday' })).toHaveAttribute('aria-pressed', 'true')
+    await user.click(screen.getByRole('button', { name: 'Sat' }))
+    expect(screen.getByRole('button', { name: 'Sat' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByTestId('estimated-batch-end')).toHaveTextContent('Estimated end date: 20 Mar 2027 (Sat)')
 
     await user.type(screen.getByLabelText(/Student Name/), 'Asha Kumar')
@@ -224,13 +224,13 @@ describe('AddStudent', () => {
   it('keeps at least one class day', async () => {
     const user = userEvent.setup()
     render(<AddStudent onClose={vi.fn()} onSave={vi.fn()} />)
-    for (const day of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']) {
+    for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri']) {
       await user.click(screen.getByRole('button', { name: day }))
     }
     // Friday is the last one left, so it stays.
-    expect(screen.getByRole('button', { name: 'Friday' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Fri' })).toHaveAttribute('aria-pressed', 'true')
     await user.click(screen.getByRole('button', { name: 'Mon–Sat' }))
-    expect(screen.getByRole('button', { name: 'Saturday' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Sat' })).toHaveAttribute('aria-pressed', 'true')
   })
   it('opens a text box for "Other" and saves what was typed', async () => {
     const user = userEvent.setup()

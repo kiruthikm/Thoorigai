@@ -391,7 +391,7 @@ export function Topbar({ onMenu, role }: { onMenu: () => void; role: Role }) {
               </button>
             )}
           </div>
-          <button type="button" className="top-search-close" aria-label="Close search" onClick={collapseSearch}>
+          <button type="button" className="top-search-close" aria-label="Cancel search" onClick={collapseSearch}>
             Cancel
           </button>
 

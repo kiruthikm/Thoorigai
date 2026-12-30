@@ -118,9 +118,18 @@ jobs:
           # @isaacs/nonrecursive-glob-match (BlueOak-1.0.0), caniuse-lite browser data (CC-BY-4.0), argparse
           # (PSF-2.0) and Sentry's build CLI `sentry` (FSL-1.1-Apache-2.0, via @sentry/nextjs). Any other
           # package under these licences still fails.
+          # Owner decision 2026-12-30: the prebuilt binaries of `sharp`, which Next.js uses to resize images
+          # (LGPL-3.0-or-later), one name per platform.
           allow-dependencies-licenses: >-
             pkg:npm/glob, pkg:npm/minimatch, pkg:npm/path-scurry, pkg:npm/%40isaacs/nonrecursive-glob-match,
-            pkg:npm/caniuse-lite, pkg:npm/argparse, pkg:npm/sentry
+            pkg:npm/caniuse-lite, pkg:npm/argparse, pkg:npm/sentry,
+            pkg:npm/%40img/sharp-libvips-darwin-arm64, pkg:npm/%40img/sharp-libvips-darwin-x64,
+            pkg:npm/%40img/sharp-libvips-linux-arm, pkg:npm/%40img/sharp-libvips-linux-arm64,
+            pkg:npm/%40img/sharp-libvips-linux-ppc64, pkg:npm/%40img/sharp-libvips-linux-riscv64,
+            pkg:npm/%40img/sharp-libvips-linux-s390x, pkg:npm/%40img/sharp-libvips-linux-x64,
+            pkg:npm/%40img/sharp-libvips-linuxmusl-arm64, pkg:npm/%40img/sharp-libvips-linuxmusl-x64,
+            pkg:npm/%40img/sharp-wasm32, pkg:npm/%40img/sharp-win32-arm64,
+            pkg:npm/%40img/sharp-win32-ia32, pkg:npm/%40img/sharp-win32-x64
 
   security-success:
     name: Security passed

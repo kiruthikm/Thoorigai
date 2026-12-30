@@ -425,8 +425,8 @@ describe('the week view', () => {
     ])
     // Three days of leave, one row on each day.
     expect(within(week).getAllByText('Priya Raman on leave')).toHaveLength(3)
-    expect(tiles[2]).toHaveAccessibleName(/Wednesday, 13 January, 1 entry/)
-    expect(tiles[0]).toHaveAccessibleName(/Monday, 11 January, nothing scheduled/)
+    expect(tiles[2]).toHaveAccessibleName(/Wed 13 January, 1 entry/)
+    expect(tiles[0]).toHaveAccessibleName(/Mon 11 January, nothing scheduled/)
     expect(tiles[6]).toHaveAccessibleName(/weekly off/)
   })
 

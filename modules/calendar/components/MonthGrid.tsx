@@ -140,11 +140,10 @@ export function MonthGrid({
                     data-date={day}
                     data-selected={selected || undefined}
                     tabIndex={current ? 0 : -1}
-                    aria-label={label}
                     aria-current={isToday ? 'date' : undefined}
                     onClick={() => onSelect(day)}
                     onKeyDown={onKeyDown}
-                    className={`flex min-w-0 flex-1 cursor-pointer flex-col items-stretch gap-0.5 border-b border-r border-[var(--cal-line)] p-1 text-left hover:bg-[var(--cal-hover)] focus-visible:!-outline-offset-2 ${
+                    className={`relative flex min-w-0 flex-1 cursor-pointer flex-col items-stretch gap-0.5 border-b border-r border-[var(--cal-line)] p-1 text-left hover:bg-[var(--cal-hover)] focus-visible:!-outline-offset-2 ${
                       day < today ? 'cal-past' : 'text-[var(--text)]'
                     } ${
                       selected
@@ -154,7 +153,10 @@ export function MonthGrid({
                           : ''
                     }`}
                   >
+                    {/* What is drawn below is short, so this names the whole day for screen readers. */}
+                    <span className="sr-only">{label}</span>
                     <span
+                      aria-hidden="true"
                       className={`mb-0.5 flex h-[22px] items-center self-start rounded-full px-1 text-xs font-medium ${
                         isToday
                           ? 'min-w-[22px] justify-center bg-[var(--g1)] font-semibold text-white'
@@ -169,7 +171,7 @@ export function MonthGrid({
                     </span>
 
                     {/* Wider screens: the rows, each keeping its place across the days. */}
-                    <span className="hidden flex-col gap-0.5 sm:flex">
+                    <span aria-hidden="true" className="hidden flex-col gap-0.5 sm:flex">
                       {bars.slots.map((part, lane) =>
                         part ? (
                           <Bar key={part.item.key} part={part} />

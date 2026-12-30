@@ -275,7 +275,7 @@ describe('RecordPaymentForm: choosing the student', () => {
     expect(screen.getByRole('button', { name: 'Table view' })).toHaveAttribute('aria-pressed', 'true')
     expect(document.cookie).toContain('record-payment-view=table')
 
-    await user.click(screen.getByRole('button', { name: 'Card view' }))
+    await user.click(screen.getByRole('button', { name: 'Cards view' }))
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(document.cookie).toContain('record-payment-view=grid')
   })

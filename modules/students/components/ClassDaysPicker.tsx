@@ -53,7 +53,6 @@ export function ClassDaysPicker({ value, onChange }: { value: readonly number[];
               type="button"
               onClick={() => toggle(day.value)}
               aria-pressed={on}
-              aria-label={day.full}
               title={day.full}
               className={`h-10 w-full rounded-[12px] border px-1 text-xs font-bold transition-all ${
                 on

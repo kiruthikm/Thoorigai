@@ -166,7 +166,7 @@ export function NotificationPanel({ role }: { role: Role }) {
             : 'bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 border-slate-200/80 shadow-2xs'
         }`}
         title={`Notifications (${unreadCount} unread)`}
-        aria-label={`Notifications, ${unreadCount} unread`}
+        aria-label={`Notifications, ${unreadCount > 9 ? '9+' : unreadCount} unread`}
         aria-haspopup="dialog"
         aria-expanded={isOpen}
       >

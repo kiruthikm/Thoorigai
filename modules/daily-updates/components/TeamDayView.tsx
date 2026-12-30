@@ -115,7 +115,7 @@ export function TeamDayView({
               key={pill.key}
               type="button"
               aria-pressed={filter === pill.key}
-              aria-label={`${pill.label} (${pill.count})`}
+              aria-label={`${pill.count} ${pill.label}`}
               onClick={() => setFilter(pill.key)}
               className={`rounded-2xl border px-3.5 py-2.5 text-left transition-colors cursor-pointer ${
                 filter === pill.key
@@ -123,7 +123,7 @@ export function TeamDayView({
                   : 'border-[var(--border)] bg-[var(--panel)] text-[var(--text-heading)] hover:border-[var(--g5)]'
               }`}
             >
-              <span className="block text-2xl font-extrabold leading-tight">{pill.count}</span>
+              <span className="block text-2xl font-extrabold leading-tight">{pill.count}</span>{' '}
               <span className="block text-xs font-semibold">{pill.label}</span>
             </button>
           ))}

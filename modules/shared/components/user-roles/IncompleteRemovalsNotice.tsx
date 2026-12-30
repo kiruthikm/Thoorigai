@@ -47,7 +47,7 @@ export function IncompleteRemovalsNotice({
               type="button"
               onClick={() => onRetry(removal.id)}
               disabled={retryingId !== null}
-              aria-label={`Retry removal of account ending ${removal.id.slice(-6)}`}
+              aria-label={`${retryingId === removal.id ? 'Retrying' : 'Retry'} removal of account ending ${removal.id.slice(-6)}`}
               className="inline-flex items-center gap-1.5 rounded-full border border-amber-400 bg-[var(--card)] px-3 py-1 font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-60 cursor-pointer disabled:cursor-not-allowed"
             >
               <RotateCcw size={13} aria-hidden />

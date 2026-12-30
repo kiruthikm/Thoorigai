@@ -31,7 +31,7 @@ export function ViewModeToggle({ value, onChange }: { value: ViewMode; onChange:
     >
       <span aria-hidden="true" className={pillClass(pill)} style={pillStyle(pill)} />
       {button('table', 'Table', 'Table view', <ListIcon size={14} />)}
-      {button('grid', 'Cards', 'Card view', <LayoutGrid size={14} />)}
+      {button('grid', 'Cards', 'Cards view', <LayoutGrid size={14} />)}
     </div>
   )
 }
