@@ -71,8 +71,15 @@ function setup(over: Partial<React.ComponentProps<typeof CalendarView>> = {}) {
   )
 }
 
-beforeEach(() => vi.clearAllMocks())
-afterEach(cleanup)
+beforeEach(() => {
+  vi.clearAllMocks()
+  // A desktop screen: jsdom's own is 1024 px wide, where the day's details open over the calendar.
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }))
+})
+afterEach(() => {
+  cleanup()
+  vi.unstubAllGlobals()
+})
 
 const day = (iso: string) => document.querySelector<HTMLElement>(`[data-date="${iso}"]`)!
 
