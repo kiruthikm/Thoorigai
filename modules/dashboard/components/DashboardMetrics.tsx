@@ -41,6 +41,7 @@ import { NeedsAttentionPanel } from './NeedsAttentionPanel'
 import { SlidingTabList, tabState } from '@/components/shared/SlidingTabList'
 import { InvoiceLink, invoiceHref } from '@/components/shared/InvoiceLink'
 import type { AttentionItem } from '@/modules/dashboard/attention'
+import { countedFee, hasDropped, isStudying } from '@/lib/study-status'
 
 export function DashboardMetrics({
   summary,
@@ -97,12 +98,14 @@ export function DashboardMetrics({
 
   const revenue = paiseToRupees(summary.revenuePaise)
   const outstanding = paiseToRupees(summary.outstandingPaise)
-  const totalFees = students.length > 0 ? students.reduce((s, x) => s + x.total, 0) : revenue + outstanding
+  const onHold = paiseToRupees(summary.onHoldPaise)
+  const totalFees =
+    students.length > 0 ? students.reduce((s, x) => s + countedFee(x), 0) : revenue + outstanding + onHold
   const studentCount = summary.studentCount || students.length
   const eligibleCount = summary.eligibleCount
   const pendingCount =
     students.length > 0
-      ? students.filter((s) => s.status === 'Pending').length
+      ? students.filter((s) => isStudying(s) && s.status === 'Pending').length
       : Math.max(0, studentCount - eligibleCount)
   const collectionRate = totalFees > 0 ? Math.round((revenue / totalFees) * 100) : 0
   const avgFee = studentCount > 0 ? Math.round(totalFees / studentCount) : 0
@@ -129,7 +132,7 @@ export function DashboardMetrics({
     {
       label: 'Outstanding balance',
       value: money(outstanding),
-      sub: 'Pending collection',
+      sub: onHold > 0 ? `Pending collection · ${money(onHold)} on hold` : 'Pending collection',
       Icon: ArrowDownRight,
       iconClass: 'icon-amber',
     },
@@ -210,7 +213,11 @@ export function DashboardMetrics({
   // The staff query reads courses fresh; the cached course list can be up to an hour behind a course edit.
   const courseMix =
     academicData?.categoryMix ??
-    buildCategoryMix({ categories, courses, studentCourses: students.map((s) => s.course) })
+    buildCategoryMix({
+      categories,
+      courses,
+      studentCourses: students.filter((s) => !hasDropped(s)).map((s) => s.course),
+    })
 
   return (
     <>

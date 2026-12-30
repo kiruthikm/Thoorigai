@@ -3,6 +3,7 @@
 import { money } from '@/lib/formatters'
 import { differenceRupees } from '@/lib/money'
 import type { StudentPaymentCandidate } from './RecordPaymentForm'
+import { StudyStatusLabel } from '@/components/StudyStatusLabel'
 
 type StudentPickerTableProps = {
   students: StudentPaymentCandidate[]
@@ -57,6 +58,7 @@ export function StudentPickerTable({ students, selectedRegisterId, onSelect }: S
                   >
                     <strong className="block font-bold text-slate-900">{student.name}</strong>
                     <span className="font-mono text-[11px] font-semibold text-slate-500">TAI-{student.registerId}</span>
+                    <StudyStatusLabel student={student} className="ml-2" />
                   </button>
                   {/* Phones and tablets: the course and amounts columns are hidden, so they show here. */}
                   <div className="mt-0.5 text-[11px] leading-snug text-slate-500 md:hidden">

@@ -61,6 +61,26 @@ describe('computeReportMetrics', () => {
     endDate: '2026-03-31',
   })
 
+  it('keeps what students on hold owe apart, and counts a dropped student for what they paid', () => {
+    const report = computeReportMetrics({
+      students: [
+        student(1),
+        student(2, { studyStatus: 'on_hold', awaySince: '2026-02-01' }),
+        student(3, { studyStatus: 'dropped', awaySince: '2026-02-01' }),
+        // Left after the report's end date, so still attending on it.
+        student(4, { studyStatus: 'dropped', awaySince: '2026-04-01' }),
+      ],
+      payments: [payment(2, 400, '2026-01-10'), payment(3, 300, '2026-01-10')],
+      categories,
+      courses,
+      startDate: '2026-01-01',
+      endDate: '2026-03-31',
+    })
+    expect(report).toMatchObject({ outstanding: 2000, onHold: 600, totalPaid: 700, totalFees: 3300, pending: 2 })
+    expect(report.totalPaid + report.outstanding + report.onHold).toBe(report.totalFees)
+    expect(report.categoryStats[0]).toMatchObject({ totalFees: 3300, collected: 700, outstanding: 2000 })
+  })
+
   it('counts revenue and GST only inside the period', () => {
     expect(metrics.periodPayments).toHaveLength(2)
     expect(metrics.revenue).toBe(800)

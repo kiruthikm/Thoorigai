@@ -2,12 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useDialog } from '@/lib/hooks/useDialog'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, FileCheck2, FileText, Pencil, Printer, Trash2, X } from 'lucide-react'
+import { ArrowLeft, FileCheck2, FileText, PauseCircle, Pencil, Printer, Trash2, X } from 'lucide-react'
 import { apiErrorMessage } from '@/lib/api/error-message'
 import { EditStudentModal } from './student-detail/EditStudentModal'
+import { StudyStatusDialog, type StudyStatusDialogMode } from './student-detail/StudyStatusDialog'
+import { AwayNotice } from './student-detail/AwayNotice'
+import { isStudying } from '@/lib/study-status'
+import { indiaToday } from '@/lib/dates'
 import Link from 'next/link'
 import { Button, buttonVariants } from '@/components/ui/button'
-import type { Course, Payment, Receipt as ReceiptType, Student, Role } from '@/lib/types'
+import type { Course, Payment, Receipt as ReceiptType, Student, StudentBreak, Role } from '@/lib/types'
 import { differenceRupees } from '@/lib/money'
 import { StudentPrintDossier } from './StudentPrintDossier'
 import { PaymentRecordedBanner, useRecordedPaymentNotice } from './PaymentRecordedBanner'
@@ -20,6 +24,7 @@ import { can } from '@/lib/auth/permissions'
 
 export function StudentDetail({
   student,
+  breaks = [],
   payments,
   onBack,
   onPayment: _onPayment,
@@ -36,6 +41,8 @@ export function StudentDetail({
   closedDays = [],
 }: {
   student: Student
+  /** Times the student was on hold or had dropped out, newest first. */
+  breaks?: StudentBreak[]
   payments: Payment[]
   onBack: () => void
   onPayment?: (amount: number, method: string, paymentType?: string) => Promise<ReceiptType | string>
@@ -76,6 +83,11 @@ export function StudentDetail({
   const router = useRouter()
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [statusDialog, setStatusDialog] = useState<StudyStatusDialogMode | null>(null)
+  const studying = isStudying(student)
+  // The database lets the same people do this: admins and moderators.
+  const canDrop = role === 'admin' || role === 'moderator'
+  const currentReason = breaks.find((item) => !item.endedOn)?.reason
   const canDelete = can(role, 'students', 'delete')
   const deleteStudent = async () => {
     if (
@@ -148,6 +160,18 @@ export function StudentDetail({
               <Pencil size={15} />
               <span className="ml-1.5 hidden sm:inline">Edit</span>
             </Button>
+            {studying && !hasCertificate && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setStatusDialog('leave')}
+                className="text-xs font-semibold shadow-xs"
+                title={canDrop ? 'Put this student on hold or mark them as dropped out' : 'Put this student on hold'}
+              >
+                <PauseCircle size={15} />
+                <span className="ml-1.5 hidden sm:inline">{canDrop ? 'Hold or drop out' : 'Put on hold'}</span>
+              </Button>
+            )}
             {canDelete && (
               <Button
                 variant="outline"
@@ -193,7 +217,7 @@ export function StudentDetail({
                 <FileCheck2 size={15} />
                 <span className="ml-1.5">View certificate</span>
               </Link>
-            ) : !isStaff && !student.moneyHidden && student.total > 0 && balance === 0 ? (
+            ) : !isStaff && !student.moneyHidden && studying && student.total > 0 && balance === 0 ? (
               <Button
                 variant="default"
                 size="sm"
@@ -218,6 +242,8 @@ export function StudentDetail({
           />
         )}
 
+        <AwayNotice student={student} reason={currentReason} canDrop={canDrop} onAction={setStatusDialog} />
+
         <StudentProfileHero
           student={student}
           balance={balance}
@@ -241,22 +267,11 @@ export function StudentDetail({
           />
         )}
 
-        {editing && (
-          <EditStudentModal
-            student={student}
-            courses={courses ?? []}
-            canEditFee={can(role, 'payments', 'update') && !student.moneyHidden}
-            gstRate={gstRate}
-            hasCertificate={hasCertificate}
-            closedDays={closedDays}
-            onClose={() => setEditing(false)}
-          />
-        )}
-
         {/* ─── CLASSROOM ATTENDANCE ─── */}
         <AttendancePanel
           student={student}
           attendance={attendance}
+          breaks={breaks}
           categoryName={categoryName}
           courseDuration={courseDuration}
           closedDays={closedDays}
@@ -266,6 +281,35 @@ export function StudentDetail({
         {/* ─── ACADEMIC ASSESSMENTS & MATERIALS ─── */}
         <AcademicsPanel student={student} assessments={assessments} />
       </div>
+
+      {/* Outside the spaced column, whose margins would shorten the backdrop. */}
+      {editing && (
+        <EditStudentModal
+          student={student}
+          courses={courses ?? []}
+          canEditFee={can(role, 'payments', 'update') && !student.moneyHidden}
+          gstRate={gstRate}
+          hasCertificate={hasCertificate}
+          closedDays={closedDays}
+          breaks={breaks}
+          onClose={() => setEditing(false)}
+        />
+      )}
+
+      {statusDialog && (
+        <StudyStatusDialog
+          student={student}
+          mode={statusDialog}
+          canDrop={canDrop}
+          balance={isStaff ? 0 : balance}
+          cameToday={attendance.some(
+            (a) => a.sessionDate === indiaToday() && (a.status === 'Present' || a.status === 'Late'),
+          )}
+          reason={currentReason}
+          closedDays={closedDays}
+          onClose={() => setStatusDialog(null)}
+        />
+      )}
 
       {/* ─── OFFICIAL PRINT DOSSIER PORTAL (Directly mounted on document.body for multi-page isolation) ─── */}
       {mounted &&

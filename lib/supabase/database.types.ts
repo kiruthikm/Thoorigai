@@ -1290,10 +1290,82 @@ export type Database = {
         }
         Relationships: []
       }
+      student_breaks: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          ended_by: string | null
+          ended_on: string | null
+          expected_return_on: string | null
+          id: string
+          kind: string
+          reason: string
+          started_on: string
+          student_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          ended_by?: string | null
+          ended_on?: string | null
+          expected_return_on?: string | null
+          id?: string
+          kind: string
+          reason?: string
+          started_on: string
+          student_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          ended_by?: string | null
+          ended_on?: string | null
+          expected_return_on?: string | null
+          id?: string
+          kind?: string
+          reason?: string
+          started_on?: string
+          student_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "student_breaks_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_breaks_ended_by_fkey"
+            columns: ["ended_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_breaks_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "student_ledger_mismatches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "student_breaks_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       students: {
         Row: {
           alt_phone: string | null
           area: string | null
+          away_since: string | null
           batch: string
           batch_end_date: string | null
           batch_end_manual: boolean
@@ -1306,6 +1378,7 @@ export type Database = {
           created_at: string
           dob: string | null
           email: string | null
+          expected_return_on: string | null
           gender: string | null
           id: string
           knowledge_tags: string[]
@@ -1317,12 +1390,14 @@ export type Database = {
           register_id: number
           state: string | null
           status: string
+          study_status: string
           total: number
           updated_at: string
         }
         Insert: {
           alt_phone?: string | null
           area?: string | null
+          away_since?: string | null
           batch: string
           batch_end_date?: string | null
           batch_end_manual?: boolean
@@ -1335,6 +1410,7 @@ export type Database = {
           created_at?: string
           dob?: string | null
           email?: string | null
+          expected_return_on?: string | null
           gender?: string | null
           id?: string
           knowledge_tags?: string[]
@@ -1346,12 +1422,14 @@ export type Database = {
           register_id?: number
           state?: string | null
           status?: string
+          study_status?: string
           total: number
           updated_at?: string
         }
         Update: {
           alt_phone?: string | null
           area?: string | null
+          away_since?: string | null
           batch?: string
           batch_end_date?: string | null
           batch_end_manual?: boolean
@@ -1364,6 +1442,7 @@ export type Database = {
           created_at?: string
           dob?: string | null
           email?: string | null
+          expected_return_on?: string | null
           gender?: string | null
           id?: string
           knowledge_tags?: string[]
@@ -1375,6 +1454,7 @@ export type Database = {
           register_id?: number
           state?: string | null
           status?: string
+          study_status?: string
           total?: number
           updated_at?: string
         }
@@ -1611,6 +1691,24 @@ export type Database = {
         Args: { p_payment_id: string }
         Returns: undefined
       }
+      batch_end_after_break: {
+        Args: {
+          p_away_from: string
+          p_back_on: string
+          p_class_days: number[]
+          p_end: string
+        }
+        Returns: string
+      }
+      batch_end_after_breaks: {
+        Args: {
+          p_class_days: number[]
+          p_end: string
+          p_start: string
+          p_student_id: string
+        }
+        Returns: string
+      }
       batch_end_for: {
         Args: { p_class_days?: number[]; p_duration: string; p_start: string }
         Returns: string
@@ -1629,6 +1727,14 @@ export type Database = {
         Returns: boolean
       }
       cancel_leave_request: { Args: { p_id: string }; Returns: undefined }
+      change_student_hold: {
+        Args: {
+          p_expected_return_on: string
+          p_reason: string
+          p_register_id: number
+        }
+        Returns: undefined
+      }
       classes_closed_on: { Args: { p_date: string }; Returns: boolean }
       compute_payment_tax: {
         Args: { p_amount: number; p_inclusive: boolean; p_rate: number }
@@ -1667,6 +1773,10 @@ export type Database = {
         Returns: undefined
       }
       delete_calendar_event: { Args: { p_id: string }; Returns: undefined }
+      drop_student: {
+        Args: { p_reason: string; p_register_id: number; p_started_on: string }
+        Returns: undefined
+      }
       get_app_readiness: {
         Args: { p_expected_migration: string }
         Returns: {
@@ -1688,6 +1798,15 @@ export type Database = {
       get_working_calendar: {
         Args: { p_from: string; p_to: string }
         Returns: Json
+      }
+      hold_student: {
+        Args: {
+          p_expected_return_on: string
+          p_reason: string
+          p_register_id: number
+          p_started_on: string
+        }
+        Returns: undefined
       }
       idempotency_begin: {
         Args: { p_actor: string; p_hash: string; p_key: string }
@@ -1741,6 +1860,7 @@ export type Database = {
         Returns: {
           alt_phone: string | null
           area: string | null
+          away_since: string | null
           batch: string
           batch_end_date: string | null
           batch_end_manual: boolean
@@ -1753,6 +1873,7 @@ export type Database = {
           created_at: string
           dob: string | null
           email: string | null
+          expected_return_on: string | null
           gender: string | null
           id: string
           knowledge_tags: string[]
@@ -1764,6 +1885,7 @@ export type Database = {
           register_id: number
           state: string | null
           status: string
+          study_status: string
           total: number
           updated_at: string
         }[]
@@ -1846,6 +1968,10 @@ export type Database = {
         Args: { p_end_date?: string; p_reason?: string; p_start_date: string }
         Returns: Json
       }
+      return_student: {
+        Args: { p_back_on: string; p_register_id: number }
+        Returns: undefined
+      }
       save_calendar_event: {
         Args: {
           p_closes_classes?: boolean
@@ -1886,6 +2012,16 @@ export type Database = {
       send_daily_update_reminders: {
         Args: { p_work_date?: string }
         Returns: number
+      }
+      start_student_break: {
+        Args: {
+          p_expected_return_on: string
+          p_kind: string
+          p_reason: string
+          p_started_on: string
+          p_student_id: string
+        }
+        Returns: undefined
       }
       sync_student_paid_from_ledger: {
         Args: { p_student_id: string }

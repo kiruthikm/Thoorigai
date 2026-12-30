@@ -6,6 +6,7 @@ import { money } from '@/lib/formatters'
 import { PaymentsTable } from '@/components/shared/PaymentsTable'
 import { percentageOfRupees } from '@/lib/money'
 import { FeeSplitBar } from '../FeeBar'
+import { hasDropped, isOnHold, isStudying } from '@/lib/study-status'
 
 export function StudentFeeSummary({
   student,
@@ -28,6 +29,12 @@ export function StudentFeeSummary({
   /** The certificate already issued for the current course, if any. */
   certificateId?: string | null
 }) {
+  const studying = isStudying(student)
+  const owedLabel = studying
+    ? 'Outstanding dues'
+    : isOnHold(student)
+      ? 'Balance, on hold'
+      : 'Unpaid, not being collected'
   return (
     <section aria-labelledby="section-fees-heading" className="space-y-4">
       <div className="flex items-center justify-between pb-3 border-b border-slate-200">
@@ -60,9 +67,11 @@ export function StudentFeeSummary({
 
             <div className="py-4 text-center">
               <span className="text-xs uppercase tracking-wider font-semibold text-slate-500 block mb-1">
-                {balance === 0 ? 'All fees cleared' : 'Outstanding dues'}
+                {balance === 0 ? 'All fees cleared' : owedLabel}
               </span>
-              <div className={`text-3xl font-extrabold ${balance === 0 ? 'text-emerald-600' : 'text-amber-600'}`}>
+              <div
+                className={`text-3xl font-extrabold ${balance === 0 ? 'text-emerald-600' : studying ? 'text-amber-600' : 'text-slate-500'}`}
+              >
                 {money(balance)}
               </div>
 
@@ -119,7 +128,7 @@ export function StudentFeeSummary({
                 className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-emerald-800 bg-white border border-emerald-300 hover:bg-emerald-50 transition-colors"
               >
                 <CircleDollarSign size={16} />
-                <span>Record a payment ({money(balance)} due)</span>
+                <span>Record a payment{hasDropped(student) ? '' : ` (${money(balance)} due)`}</span>
                 <ArrowRight size={14} className="ml-1" />
               </Link>
             ) : balance === 0 ? (
@@ -127,10 +136,14 @@ export function StudentFeeSummary({
                 <div className="flex items-center gap-2 flex-wrap text-emerald-800 text-xs font-semibold">
                   <CheckCircle2 size={16} className="text-emerald-600 shrink-0" />
                   <span>Settled in full</span>
-                  <span className="text-emerald-400 font-normal">•</span>
-                  <span className="text-emerald-700 font-medium">
-                    {certificateId ? `Certificate ${certificateId} issued` : 'Eligible for a certificate'}
-                  </span>
+                  {(certificateId || studying) && (
+                    <>
+                      <span className="text-emerald-400 font-normal">•</span>
+                      <span className="text-emerald-700 font-medium">
+                        {certificateId ? `Certificate ${certificateId} issued` : 'Eligible for a certificate'}
+                      </span>
+                    </>
+                  )}
                 </div>
                 {certificateId ? (
                   <Link
@@ -144,7 +157,7 @@ export function StudentFeeSummary({
                     <FileCheck2 size={14} className="mr-1.5" />
                     View certificate
                   </Link>
-                ) : (
+                ) : studying ? (
                   <Button
                     variant="default"
                     size="sm"
@@ -154,7 +167,7 @@ export function StudentFeeSummary({
                     <FileCheck2 size={14} className="mr-1.5" />
                     Generate certificate
                   </Button>
-                )}
+                ) : null}
               </div>
             ) : (
               <p className="text-xs text-slate-500">No actions needed.</p>

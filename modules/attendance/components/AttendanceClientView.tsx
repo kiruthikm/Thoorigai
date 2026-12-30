@@ -76,6 +76,8 @@ interface AttendanceClientViewProps {
   roster: RosterStudent[]
   /** Students whose batch starts after the session date. */
   notStarted?: NotStartedStudent[]
+  /** Students on hold on the session date: named, not marked. */
+  onHold?: { registerId: number; name: string }[]
   /** Students left out because their batch has ended. */
   endedHidden?: number
   /** Students left out because they do not attend on the session's weekday. */
@@ -111,6 +113,7 @@ export function AttendanceClientView({
   selectedDate,
   roster,
   notStarted,
+  onHold,
   endedHidden = 0,
   offDayHidden = 0,
   closure = null,
@@ -750,6 +753,7 @@ export function AttendanceClientView({
                 sessionDate={selectedDate}
                 roster={roster}
                 notStarted={notStarted}
+                onHold={onHold}
                 courseName={selectedCourseObj?.name}
                 categoryName={selectedCourseObj?.categoryName || courseCategoryMap[selectedCourseId]}
                 duration={selectedCourseObj?.duration}

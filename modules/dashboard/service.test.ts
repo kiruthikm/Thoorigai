@@ -26,6 +26,7 @@ const summary = {
   studentCount: 12,
   revenuePaise: 540_000,
   outstandingPaise: 120_000,
+  onHoldPaise: 30_000,
   eligibleCount: 4,
   monthlyRevenuePaise: 75_000,
   courseMix: [{ course: 'Web Development', studentCount: 8 }],
@@ -72,7 +73,7 @@ describe('dashboard service', () => {
   it('aggregates staff academic dashboard metrics including attendance and assessments', async () => {
     mocks.from.mockImplementation((table: string) => {
       const query: any = {}
-      for (const m of ['select', 'order', 'limit', 'eq', 'in']) {
+      for (const m of ['select', 'order', 'limit', 'eq', 'neq', 'in']) {
         query[m] = vi.fn(() => query)
       }
       // Paged reads: anything after the first page is empty.
@@ -88,6 +89,8 @@ describe('dashboard service', () => {
             data: [
               { student_id: '1', course_name: 'Dev', sessions: 4, present_sessions: 4 },
               { student_id: '2', course_name: 'Dev', sessions: 4, present_sessions: 1 },
+              // On hold: still a student, but nobody needs to chase their attendance.
+              { student_id: '3', course_name: 'Dev', sessions: 4, present_sessions: 0 },
               // A course student 1 has left: it must not pull their attendance down.
               { student_id: '1', course_name: 'Old Course', sessions: 20, present_sessions: 0 },
             ],
@@ -99,6 +102,7 @@ describe('dashboard service', () => {
             data: [
               { id: '1', register_id: 101, name: 'Alice', course: 'Dev', status: 'Active', phone: '123' },
               { id: '2', register_id: 102, name: 'Bob', course: 'Dev', status: 'Active', phone: null },
+              { id: '3', register_id: 103, name: 'Cara', course: 'Dev', phone: null, study_status: 'on_hold' },
             ],
             count: 2,
           })
@@ -141,7 +145,9 @@ describe('dashboard service', () => {
     })
 
     const staffData = await getStaffDashboardData()
-    expect(staffData.totalStudents).toBe(2)
+    expect(staffData.totalStudents).toBe(3)
+    expect(staffData.activeStudents).toBe(2)
+    expect(staffData.lowAttendanceStudents.map((s) => s.name)).toEqual(['Bob'])
     expect(staffData.todayAttendance.totalMarked).toBe(2)
     expect(staffData.todayAttendance.present).toBe(1)
     expect(staffData.todayAttendance.absent).toBe(1)
@@ -149,7 +155,7 @@ describe('dashboard service', () => {
     expect(staffData.recentAssessments).toHaveLength(1)
     expect(staffData.materialsCount).toBe(5)
     expect(staffData.categoryMix).toEqual([
-      { id: 'cat1', name: 'Elite', duration: '12 weeks', courseNames: ['Dev'], studentCount: 2 },
+      { id: 'cat1', name: 'Elite', duration: '12 weeks', courseNames: ['Dev'], studentCount: 3 },
     ])
     // Bob attended 1 of 4 counted sessions (25%), below the 75% watchlist line.
     expect(staffData.lowAttendanceStudents.map((s) => s.name)).toEqual(['Bob'])
@@ -163,7 +169,7 @@ describe('dashboard service', () => {
     expect(other.categoryMix.map((row) => row.studentCount).reduce((a, b) => a + b, 0)).toBe(0)
 
     const own = await getStaffDashboardData([{ id: 'c1', name: 'dev ' }])
-    expect(own.totalStudents).toBe(2)
+    expect(own.totalStudents).toBe(3)
     expect(own.todayAttendance.totalMarked).toBe(2)
   })
 

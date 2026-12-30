@@ -7,9 +7,11 @@ import { isExemptStatus } from '@/lib/attendance'
  * - present / late / absent / exempt: a recorded session (late counts as attended, exempt is left out of the totals);
  * - sunday / off: nothing is held that day (off = another weekly day off, shown as W: Saturday on a Monday–Friday batch);
  * - closed: a class day the calendar closes classes on (a holiday or closure), with no record: shown as H;
+ * - away: a class day the student was on hold or had dropped out, with no record: shown as B (on break);
  * - none: a class day with no record; void: a day the month does not have (31 November).
  */
-export type LogCellKind = 'present' | 'late' | 'absent' | 'exempt' | 'sunday' | 'off' | 'closed' | 'none' | 'void'
+export type LogCellKind =
+  'present' | 'late' | 'absent' | 'exempt' | 'sunday' | 'off' | 'closed' | 'away' | 'none' | 'void'
 
 export type LogCell = { day: number; kind: LogCellKind }
 
@@ -42,7 +44,7 @@ const MAX_MONTHS = 36
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-const LEGEND_ORDER: LogCellKind[] = ['present', 'late', 'absent', 'exempt', 'sunday', 'off', 'closed']
+const LEGEND_ORDER: LogCellKind[] = ['present', 'late', 'absent', 'exempt', 'sunday', 'off', 'closed', 'away']
 
 function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate()
@@ -107,10 +109,15 @@ export function buildAttendanceLog(input: {
    * (H) instead of blank. A day with a record keeps its record: a make-up class an admin marked was held, and counts.
    */
   closedDays?: ReadonlySet<string> | readonly string[] | null
+  /** Times the student was on hold or had dropped out. The day in `endedOn` is the first day back. */
+  breaks?: readonly { startedOn: string; endedOn?: string }[]
   /** Today (YYYY-MM-DD): the month shown when there is nothing else to go by. */
   today: string
 }): AttendanceLog {
   const classDays = normalizeClassDays(input.classDays)
+  // A break still open is known only up to today: the days after it have not happened.
+  const isAway = (iso: string) =>
+    (input.breaks ?? []).some((b) => iso >= b.startedOn && (b.endedOn ? iso < b.endedOn : iso <= input.today))
   const closedDays = input.closedDays instanceof Set ? input.closedDays : new Set(input.closedDays ?? [])
 
   // One status per day. Records arrive newest first, so the first one seen is kept.
@@ -168,6 +175,8 @@ export function buildAttendanceLog(input: {
         kind = isSunday(year, month, day) ? 'sunday' : 'off'
       } else if (closedDays.has(iso)) {
         kind = 'closed'
+      } else if (isAway(iso)) {
+        kind = 'away'
       } else {
         kind = 'none'
       }

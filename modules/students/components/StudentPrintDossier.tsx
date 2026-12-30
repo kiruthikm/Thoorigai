@@ -5,6 +5,7 @@ import { paymentMethodLabel, paymentReferenceLines } from '@/lib/payment-parts'
 import { formatIndiaDate, indiaToday } from '@/lib/dates'
 import { brand } from '@/lib/brand'
 import { batchSchedule } from '@/lib/batch-schedule'
+import { STUDY_STATUS_LABEL, isStudying } from '@/lib/study-status'
 import { differenceRupees, percentageOfRupees } from '@/lib/money'
 import { displayPercent, gradeFor, isPassingScore } from '@/lib/grading'
 import { attendancePercent, tallyAttendance } from '@/lib/attendance'
@@ -135,7 +136,11 @@ export function StudentPrintDossier({
             {categoryName && <Field label="Category">{categoryName}</Field>}
             {student.batchStartDate && <Field label="Batch start">{formatIndiaDate(student.batchStartDate)}</Field>}
             {schedule?.endDate && <Field label="Course ends">{formatIndiaDate(schedule.endDate)}</Field>}
-            {schedule && <Field label="Progress">{schedule.label}</Field>}
+            {schedule && (
+              <Field label="Progress">
+                {isStudying(student) ? schedule.label : STUDY_STATUS_LABEL[student.studyStatus!]}
+              </Field>
+            )}
             {!hideMoney && student.studentSource && <Field label="Source">{student.studentSource}</Field>}
           </DetailGroup>
 

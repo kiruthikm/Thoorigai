@@ -55,6 +55,39 @@ describe('buildAttentionItems', () => {
     expect(items).toMatchObject([{ kind: 'certificates', count: 1, students: [{ registerId: 1001 }] }])
   })
 
+  it('does not chase students on hold or dropped out, and says who was due back', () => {
+    const away = (registerId: number, studyStatus: 'on_hold' | 'dropped', paid: number, expectedReturnOn?: string) => ({
+      ...student(registerId, 10000, paid),
+      studyStatus,
+      awaySince: '2026-11-10',
+      expectedReturnOn,
+    })
+    const items = buildAttentionItems({
+      students: [
+        away(1001, 'on_hold', 0, '2026-12-04'),
+        away(1002, 'on_hold', 10000, '2026-12-05'),
+        away(1003, 'on_hold', 0),
+        away(1004, 'dropped', 0),
+        away(1005, 'on_hold', 0, '2026-12-01'),
+      ],
+      certifiedRegisterIds: none,
+      markedToday: 0,
+      lastMarkedDate: null,
+      today: '2026-12-04',
+    })
+    // Nobody is attending, so there is no attendance to mark either.
+    expect(items).toEqual([
+      {
+        kind: 'returns',
+        count: 2,
+        students: [
+          { registerId: 1005, name: 'Student 1005', course: 'Full Stack', dueBack: '2026-12-01' },
+          { registerId: 1001, name: 'Student 1001', course: 'Full Stack', dueBack: '2026-12-04' },
+        ],
+      },
+    ])
+  })
+
   it('totals what is owed and names the largest balances first', () => {
     const items = buildAttentionItems({
       students: [student(1001, 20000, 5000), student(1002, 10000, 9000), student(1003, 30000, 0)],

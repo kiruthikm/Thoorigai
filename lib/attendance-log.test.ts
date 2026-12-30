@@ -212,6 +212,21 @@ describe('days the calendar closes classes', () => {
     expect(log.legend).toContain('closed')
   })
 
+  it('shows class days on hold as B, up to the day before they came back, and counts nothing for them', () => {
+    const log = buildAttendanceLog({
+      ...base,
+      records: [rec('2026-12-01', 'Present'), rec('2026-12-08', 'Exempt')],
+      breaks: [{ startedOn: '2026-12-07', endedOn: '2026-12-10' }, { startedOn: '2026-12-30' }],
+      today: '2026-12-30',
+    })
+    const dec = kinds(log, 0)
+    expect([dec[7], dec[8], dec[9], dec[10]]).toEqual(['away', 'exempt', 'away', 'none'])
+    // The open break is known up to today only.
+    expect([dec[30], dec[31]]).toEqual(['away', 'none'])
+    expect(log.workingDays).toBe(1)
+    expect(log.legend).toContain('away')
+  })
+
   it('keeps a record made on a closed day: a make-up class that was held counts', () => {
     const log = buildAttendanceLog({ ...base, records: [rec('2026-12-25', 'Present')], closedDays: ['2026-12-25'] })
     expect(kinds(log, 0)[25]).toBe('present')

@@ -49,7 +49,7 @@ export function StudentsView({
   selectedPayment?: string
   /** 'eligible', 'certified' or 'not-eligible'; managers only. */
   selectedCertificate?: string
-  /** 'current' (running and upcoming), 'running', 'upcoming', 'ended' or 'all'. */
+  /** 'current' (running and upcoming), 'running', 'upcoming', 'ended', 'on_hold', 'dropped' or 'all'. */
   selectedBatch?: string
   /** Ended students the current view leaves out. */
   endedHidden?: number
@@ -351,6 +351,8 @@ export function StudentsView({
               <option value="upcoming">Starting soon</option>
               <option value="current">Running + starting soon</option>
               <option value="ended">Ended</option>
+              <option value="on_hold">On hold</option>
+              <option value="dropped">Dropped out</option>
               <option value="all">All students</option>
             </FilterSelect>
 
@@ -397,7 +399,7 @@ export function StudentsView({
             )}
           </div>
 
-          {endedHidden > 0 && batchFilter !== 'ended' && batchFilter !== 'all' && (
+          {endedHidden > 0 && ['running', 'upcoming', 'current'].includes(batchFilter) && (
             <p className="text-xs text-[var(--mute)]" data-testid="ended-hidden-note">
               {endedHidden} {endedHidden === 1 ? 'student whose batch has' : 'students whose batches have'} ended{' '}
               {endedHidden === 1 ? 'is' : 'are'} hidden.{' '}

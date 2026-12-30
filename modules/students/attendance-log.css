@@ -209,6 +209,9 @@
 .alog-swatch.is-closed {
   background: #8b6fd6;
 }
+.alog-swatch.is-away {
+  background: #c98a1b;
+}
 
 .alog-grid {
   border-top: 1px solid var(--alog-line);
@@ -279,6 +282,10 @@
 .alog-cell.is-closed {
   background: #ede8fa;
   color: #5b3fa6;
+}
+.alog-cell.is-away {
+  background: #fbf1dc;
+  color: #7a4f06;
 }
 .alog-cell.is-void {
   background: #d3d9e2;

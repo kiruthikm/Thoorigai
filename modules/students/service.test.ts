@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   error: null as null | { code?: string; message?: string },
   updateSpy: vi.fn(),
   rpcSpy: vi.fn(),
+  rpcArgs: vi.fn(),
   createNotification: vi.fn(),
   notifyCourseTrainers: vi.fn(),
 }))
@@ -38,8 +39,9 @@ vi.mock('@/lib/supabase/server', () => {
     return query
   }
   // Admins and moderators read whole student rows (fees included) through manager_students().
-  const rpc = (name: string) => {
+  const rpc = (name: string, args: unknown = {}) => {
     mocks.rpcSpy(name)
+    mocks.rpcArgs(args)
     return from(name === 'manager_students' ? 'students' : name)
   }
   return { createClient: async () => ({ from, rpc }) }
@@ -64,6 +66,7 @@ vi.mock('@/modules/notifications/service', () => ({
 }))
 
 import {
+  changeStudyStatus,
   createStudent,
   deleteStudent,
   getStudentAcademicHistory,
@@ -183,6 +186,7 @@ describe('student service', () => {
     mocks.listPayments.mockResolvedValueOnce({ data: [{ id: 'p1' }] })
     await expect(getStudentDetail(8)).resolves.toEqual({
       student: { registerId: 8, name: 'Asha', paid: 0 },
+      breaks: [],
       payments: [{ id: 'p1' }],
       certificateVerificationCode: null,
       hasCertificate: false,
@@ -208,6 +212,7 @@ describe('student service', () => {
     mocks.rows.students = { register_id: 8, name: 'Asha' }
     await expect(getStudentDetail(8)).resolves.toEqual({
       student: { registerId: 8, name: 'Asha', paid: 0, total: 0, status: 'Pending', moneyHidden: true },
+      breaks: [],
       payments: [],
       certificateVerificationCode: null,
       hasCertificate: false,
@@ -315,6 +320,47 @@ describe('student edits, deletes and enrolment rules', () => {
   ])('maps database error %j to a user-facing error', async (error, expected) => {
     mocks.error = error
     await expect(updateStudent(7, { name: 'X' })).rejects.toBeInstanceOf(expected)
+  })
+
+  it('puts on hold, changes, drops and resumes through the matching database function', async () => {
+    mocks.role = 'staff'
+    await changeStudyStatus(7, { action: 'hold', startedOn: '2026-12-01', expectedReturnOn: null, reason: 'Exams' })
+    expect(mocks.rpcSpy).toHaveBeenLastCalledWith('hold_student')
+    expect(mocks.rpcArgs).toHaveBeenLastCalledWith({
+      p_register_id: 7,
+      p_started_on: '2026-12-01',
+      p_expected_return_on: null,
+      p_reason: 'Exams',
+    })
+    await changeStudyStatus(7, { action: 'change', expectedReturnOn: '2027-01-05' })
+    expect(mocks.rpcSpy).toHaveBeenLastCalledWith('change_student_hold')
+    await changeStudyStatus(7, { action: 'drop', startedOn: '2026-12-01', reason: 'Moved away' })
+    expect(mocks.rpcSpy).toHaveBeenLastCalledWith('drop_student')
+    await changeStudyStatus(7, { action: 'resume', backOn: '2026-12-20' })
+    expect(mocks.rpcArgs).toHaveBeenLastCalledWith({ p_register_id: 7, p_back_on: '2026-12-20' })
+    mocks.role = 'pending'
+    await expect(changeStudyStatus(7, { action: 'resume', backOn: '2026-12-20' })).rejects.toBeInstanceOf(
+      ForbiddenError,
+    )
+  })
+
+  it.each([
+    [{ code: '42501', message: 'Only admins and moderators can mark a student as dropped' }, 'not allowed'],
+    [{ code: 'P0002', message: 'STUDENT_NOT_FOUND' }, 'not found'],
+    [{ code: 'P0001', message: 'CERTIFICATE_ISSUED: the student holds a certificate' }, 'has a certificate'],
+    [{ code: 'P0001', message: 'STUDENT_AWAY' }, 'already changed'],
+    [{ code: 'P0001', message: 'STUDENT_NOT_AWAY' }, 'already changed'],
+    [{ code: 'P0001', message: 'BREAK_ATTENDED: 2026-12-05' }, 'marked present on 5 Dec 2026'],
+    [{ code: 'P0001', message: 'BREAK_OVERLAP' }, 'already away'],
+    [{ code: '22023', message: 'RETURN_DATE_INVALID' }, 'return date'],
+    [{ code: '22023', message: 'BREAK_DATE_INVALID' }, 'tomorrow at the latest'],
+    [{ code: '22023', message: 'BREAK_REASON_REQUIRED' }, 'why the student left'],
+    [{ code: 'XX000', message: 'boom' }, 'boom'],
+  ])('explains hold and drop-out error %j', async (error, text) => {
+    mocks.error = error
+    await expect(changeStudyStatus(7, { action: 'resume', backOn: '2026-12-20' })).rejects.toMatchObject({
+      message: expect.stringContaining(text),
+    })
   })
 
   it('rethrows database errors it does not recognise', async () => {

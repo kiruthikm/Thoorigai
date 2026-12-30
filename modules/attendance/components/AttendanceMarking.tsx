@@ -42,6 +42,8 @@ interface AttendanceMarkingProps {
   roster: RosterStudent[]
   /** Students whose batch starts after this session; they are named under the header and cannot be marked. */
   notStarted?: NotStartedStudent[]
+  /** Students on hold on this session's date; they are named under the header and cannot be marked. */
+  onHold?: { registerId: number; name: string }[]
   /** Students left out because their batch has ended (the course's batches end after a 7 day grace period). */
   endedHidden?: number
   /** Students left out because they do not attend on this session's weekday. */
@@ -88,6 +90,7 @@ export function AttendanceMarking({
   sessionDate,
   roster,
   notStarted = [],
+  onHold = [],
   endedHidden = 0,
   offDayHidden = 0,
   offDayName = 'this day',
@@ -474,6 +477,17 @@ export function AttendanceMarking({
         </p>
       )}
 
+      {onHold.length > 0 && (
+        <p className="text-xs sm:text-sm text-slate-600" data-testid="on-hold-students">
+          <span className="font-semibold text-slate-700">On hold:</span>{' '}
+          {onHold
+            .slice(0, 5)
+            .map((student) => student.name)
+            .join(', ')}
+          {onHold.length > 5 && ` and ${onHold.length - 5} more`}
+        </p>
+      )}
+
       {/* 2. Roster Controls: Search, Quick Filters & Bulk Actions */}
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3.5">
         <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
@@ -619,7 +633,9 @@ export function AttendanceMarking({
                 ? 'No current students in this course'
                 : notStarted.length > 0
                   ? 'No students have started yet'
-                  : 'No students enrolled in this course'}
+                  : onHold.length > 0
+                    ? 'Everyone in this course is on hold'
+                    : 'No students enrolled in this course'}
           </p>
           <p className="text-sm text-slate-500 max-w-sm mx-auto">
             {endedHidden > 0
@@ -630,7 +646,9 @@ export function AttendanceMarking({
                 ? `${offDayHidden} ${offDayHidden === 1 ? 'student does' : 'students do'} not attend on ${offDayName}. Show them to mark a make-up session.`
                 : notStarted.length > 0
                   ? 'Their batches start after this date.'
-                  : 'Please select another course or enroll students in this curriculum to view and mark attendance.'}
+                  : onHold.length > 0
+                    ? 'Resume a student from their page to mark them again.'
+                    : 'Please select another course or enroll students in this curriculum to view and mark attendance.'}
           </p>
         </div>
       ) : filteredRows.length === 0 ? (

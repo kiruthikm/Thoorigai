@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   BATCH_GRACE_DAYS,
+  batchEndAfterBreaks,
   batchEndDate,
   batchSchedule,
   closedDaysOf,
@@ -285,5 +286,37 @@ describe('days classes are closed on the calendar', () => {
     expect(batchSchedule('2026-12-21', '3 Months', '2027-01-10', '2027-03-19', monToFri, friClosed)?.endDate).toBe(
       '2027-03-19',
     )
+  })
+})
+
+describe('batchEndAfterBreaks', () => {
+  const weekdays = [1, 2, 3, 4, 5]
+  const start = '2026-12-07'
+  const end = '2026-12-18'
+
+  it('gives back the class days that were left when they stopped', () => {
+    // Away Mon 14 to Sun 20 Dec: five class days left, counted again from Monday the 21st.
+    const breaks = [{ startedOn: '2026-12-14', endedOn: '2026-12-21' }]
+    expect(batchEndAfterBreaks(end, start, breaks, weekdays)).toBe('2026-12-25')
+    expect(batchEndAfterBreaks(end, start, breaks, weekdays, closedDaysOf(['2026-12-25']))).toBe('2026-12-28')
+  })
+
+  it('leaves the date alone for a break that is open, undone, before the start or after the end', () => {
+    for (const breaks of [
+      [{ startedOn: '2026-12-14' }],
+      [{ startedOn: '2026-12-14', endedOn: '2026-12-14' }],
+      [{ startedOn: '2026-11-02', endedOn: '2026-11-09' }],
+      [{ startedOn: '2026-12-21', endedOn: '2026-12-28' }],
+    ])
+      expect(batchEndAfterBreaks(end, start, breaks, weekdays)).toBe(end)
+    expect(batchEndAfterBreaks(null, start, [{ startedOn: '2026-12-14', endedOn: '2026-12-21' }])).toBeNull()
+  })
+
+  it('applies one break after another, whatever order they come in', () => {
+    const breaks = [
+      { startedOn: '2026-12-21', endedOn: '2026-12-28' },
+      { startedOn: '2026-12-14', endedOn: '2026-12-21' },
+    ]
+    expect(batchEndAfterBreaks(end, start, breaks, weekdays)).toBe('2027-01-01')
   })
 })

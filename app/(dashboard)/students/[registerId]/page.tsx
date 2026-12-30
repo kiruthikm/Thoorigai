@@ -35,6 +35,7 @@ export default async function StudentPage({ params }: PageProps<'/students/[regi
   return (
     <StudentDetailClient
       student={result.student}
+      breaks={result.breaks}
       payments={isStaff ? [] : result.payments}
       courses={courses}
       gstRate={gst?.enabled ? gst.rate : 0}

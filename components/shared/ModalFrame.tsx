@@ -14,6 +14,7 @@ export function ModalFrame({
   destructive = false,
   maxWidth = 'max-w-md',
   zIndex = 'z-50',
+  solid = false,
   children,
 }: {
   dialogRef: RefObject<HTMLDivElement | null>
@@ -26,6 +27,8 @@ export function ModalFrame({
   destructive?: boolean
   maxWidth?: string
   zIndex?: string
+  /** For a dialog that opens over another one: the card colour lets what is behind it show through. */
+  solid?: boolean
   children: ReactNode
 }) {
   return (
@@ -38,6 +41,7 @@ export function ModalFrame({
     >
       <div
         className={`my-auto flex max-h-[92vh] w-full ${maxWidth} flex-col overflow-hidden rounded-[26px] border border-[var(--border)] bg-[var(--card)] shadow-2xl animate-in zoom-in-95 duration-150`}
+        style={solid ? { background: 'linear-gradient(var(--card), var(--card)), var(--bg-canvas-color)' } : undefined}
       >
         <div
           className={`flex shrink-0 items-center justify-between border-b px-5 py-4 sm:px-6 ${
