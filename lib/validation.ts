@@ -5,6 +5,7 @@ import { MAX_PAYMENT_PARTS, isKnownPaymentMethod, normalizePaymentMethod } from 
 import { paiseToRupees, rupeesToPaise } from '@/lib/money'
 import { parseCourseDuration } from '@/lib/batch-schedule'
 import { tidyPersonName } from '@/lib/person-name'
+import { tidyCourseName } from '@/lib/course-name'
 
 /** A real calendar date written as YYYY-MM-DD (2026-02-31 is rejected). */
 export const isoDateSchema = z.string().refine(isIsoDate, { message: 'Enter a valid date (YYYY-MM-DD).' })
@@ -209,7 +210,7 @@ export const courseCategorySchema = z.object({
 })
 
 export const courseSchema = z.object({
-  name: z.string().min(1, { message: 'Name is required' }),
+  name: z.string().trim().min(1, { message: 'Name is required' }).transform(tidyCourseName),
   fee: z.number().nonnegative({ message: 'Fee must be a non-negative number' }),
   // The batch end date is worked out from this, so it must be present and readable.
   duration: z
@@ -226,7 +227,7 @@ export const courseSchema = z.object({
   // Optional, so a request that does not send them leaves a course's studio as it is.
   studio: z.enum(STUDIO_KEYS).optional(),
   programType: z.enum(PROGRAM_TYPES).optional(),
-  certificateName: z.string().trim().max(160).optional(),
+  certificateName: z.string().trim().max(160).transform(tidyCourseName).optional(),
 })
 
 /**
