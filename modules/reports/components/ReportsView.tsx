@@ -12,7 +12,7 @@ import {
   Users,
   Wallet,
 } from 'lucide-react'
-import type { Payment, Student, Course, CourseCategory } from '@/lib/types'
+import type { Payment, Refund, Student, Course, CourseCategory } from '@/lib/types'
 import { money } from '@/lib/formatters'
 import { isSplitPayment, paymentMethodLabel, paymentPartLines } from '@/lib/payment-parts'
 import { toCsv } from '@/lib/csv'
@@ -53,7 +53,9 @@ const PaymentClearanceChart = dynamic(
 function downloadReportCsv(metrics: ReportMetrics, range: ReportDateRange) {
   const rows: string[][] = [
     ['Report period', `${range.start} to ${range.end}`],
-    ['Revenue collected in period', String(metrics.revenue)],
+    ['Received in period', String(metrics.received)],
+    ['Refunded in period', String(metrics.refunded)],
+    ['Revenue after refunds', String(metrics.revenue)],
     ['GST in period', String(metrics.gstCollected)],
     ['Students enrolled by end date', String(metrics.studentCount)],
     ['Total course fees', String(metrics.totalFees)],
@@ -98,6 +100,23 @@ function downloadReportCsv(metrics: ReportMetrics, range: ReportDateRange) {
       String(p.cgst ?? 0),
       String(p.sgst ?? 0),
     ]),
+    ...(metrics.periodRefunds.length > 0
+      ? [
+          [],
+          ['Refund', 'Date', 'Student', 'Register ID', 'Method', 'Invoices', 'Amount', 'CGST', 'SGST'],
+          ...metrics.periodRefunds.map((r) => [
+            r.number,
+            r.refundDate,
+            r.student,
+            'TAI-' + r.studentId,
+            r.method,
+            r.items.map((item) => item.invoice).join(' + '),
+            String(r.grandTotal),
+            String(r.cgst),
+            String(r.sgst),
+          ]),
+        ]
+      : []),
   ]
   const csv = toCsv(rows)
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
@@ -111,6 +130,7 @@ function downloadReportCsv(metrics: ReportMetrics, range: ReportDateRange) {
 export function ReportsView({
   students = [],
   payments = [],
+  refunds = [],
   categories = [],
   courses = [],
   dateRange,
@@ -119,6 +139,7 @@ export function ReportsView({
 }: {
   students: Student[]
   payments: Payment[]
+  refunds?: Refund[]
   categories?: CourseCategory[]
   courses?: Course[]
   /** Inside the admin Reports page, which has its own h1 and tabs: this section's title is an h2. */
@@ -134,8 +155,16 @@ export function ReportsView({
   const endDateStr = range.end
   const metrics = useMemo(
     () =>
-      computeReportMetrics({ students, payments, categories, courses, startDate: startDateStr, endDate: endDateStr }),
-    [students, payments, categories, courses, startDateStr, endDateStr],
+      computeReportMetrics({
+        students,
+        payments,
+        refunds,
+        categories,
+        courses,
+        startDate: startDateStr,
+        endDate: endDateStr,
+      }),
+    [students, payments, refunds, categories, courses, startDateStr, endDateStr],
   )
   const download = () => downloadReportCsv(metrics, range)
 
@@ -163,7 +192,7 @@ export function ReportsView({
         <KpiCard
           title="Revenue collected"
           value={money(metrics.revenue)}
-          subtitle={`In selected period · GST ${money(metrics.gstCollected)}`}
+          subtitle={`${metrics.refunded > 0 ? `After ${money(metrics.refunded)} refunded` : 'In selected period'} · GST ${money(metrics.gstCollected)}`}
           icon={CircleDollarSign}
         />
 
@@ -227,7 +256,7 @@ export function ReportsView({
           <PaymentMethodTotalsChart
             paymentChartData={metrics.paymentChartData}
             paymentChartConfig={metrics.paymentChartConfig}
-            revenue={metrics.revenue}
+            revenue={metrics.received}
           />
         </section>
 
@@ -266,7 +295,7 @@ export function ReportsView({
 
           <PaymentVelocityChart
             data={metrics.velocity}
-            revenue={metrics.revenue}
+            revenue={metrics.received}
             transactionCount={metrics.periodPayments.length}
           />
         </section>

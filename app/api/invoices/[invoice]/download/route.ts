@@ -96,7 +96,14 @@ async function getInvoicePdf(supabase: SupabaseClient, context: { params: Promis
     .select('id, amount, payment_date, instance_number, created_at, cancelled_at')
     .eq('student_id', paymentRow.student_id)
   if (ledgerError) return unexpectedApiError(ledgerError, 'Failed to load invoice balance')
-  const balanceAfter = studentRow ? balanceAfterPayment(String(paymentRow.id), ledger ?? [], studentRow) : undefined
+  const { data: refunds, error: refundsError } = await supabase
+    .from('refunds')
+    .select('amount, created_at, cancelled_at')
+    .eq('student_id', paymentRow.student_id)
+  if (refundsError) return unexpectedApiError(refundsError, 'Failed to load invoice balance')
+  const balanceAfter = studentRow
+    ? balanceAfterPayment(String(paymentRow.id), ledger ?? [], studentRow, refunds ?? [])
+    : undefined
 
   const { data: gstSettings, error: gstError } = await supabase
     .from('gst_settings')

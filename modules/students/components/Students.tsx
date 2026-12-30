@@ -104,7 +104,7 @@ export function Students({
                   <td className="align-right amount">{money(differenceRupees(s.total, s.paid))}</td>
                   <td>{s.studentSource || '-'}</td>
                   <td>
-                    <Status status={s.status} />
+                    <Status status={s.status} studyStatus={s.studyStatus} />
                   </td>
                 </tr>
               ))}

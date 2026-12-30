@@ -24,6 +24,7 @@ import type { CreateStudentInput } from './schema'
 import { getCurrentProfile } from '@/lib/auth/current-profile'
 import { createHash } from 'node:crypto'
 import { idempotencyKeySchema } from '@/modules/payments/schema'
+import { listStudentRefunds } from '@/modules/payments/refunds'
 import { createNotification, notifyCourseTrainers } from '@/modules/notifications/service'
 import { formatIndiaDate, indiaToday } from '@/lib/dates'
 
@@ -335,6 +336,7 @@ export async function getStudentDetail(registerId: number) {
   const payments = can(role, 'payments', 'read')
     ? (await listPayments(supabase, { page: 1, pageSize: 100, studentId: registerId })).data
     : []
+  const refunds = can(role, 'payments', 'read') ? await listStudentRefunds(supabase, String(row.id)) : []
   // The dossier QR links to the student's latest certificate. Verification codes are admin-only.
   let certificateVerificationCode: string | null = null
   if (can(role, 'certificates', 'read')) {
@@ -375,6 +377,7 @@ export async function getStudentDetail(registerId: number) {
     student: can(role, 'payments', 'read') ? student : withoutMoney(student),
     breaks: await listStudentBreaks(supabase, String(row.id)),
     payments,
+    refunds,
     certificateVerificationCode,
     hasCertificate: certificates.length > 0,
     courseCertificateId: courseCertificate?.certificate_id ? String(courseCertificate.certificate_id) : null,

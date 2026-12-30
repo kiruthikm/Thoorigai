@@ -13,6 +13,7 @@
    - **Resume** counts the class days they had left from the day they are back, so the batch end date moves by the class days missed, skipping closed days. A hand-set end date moves the same way and stays hand-set.
    - The student list keeps students on hold with the running batches and labels them; students who dropped out appear only under the **Dropped out** and **All students** filters.
    - What students on hold owe is shown as "on hold" next to the outstanding balance, on the dashboard and in reports. The unpaid fee of a student who dropped out stays on their record but is not counted anywhere as owed.
+   - **Refund** appears for admins and moderators on a student who dropped out and has paid, when no class was held for them: no attendance is marked before their first day away (any mark counts, Exempt too). Otherwise the page says how many classes were held. The full paid amount is filled in and can be lowered; a reason and a fresh sign-in code are needed. It opens a [refund receipt](invoices.md). A student who comes back owes the refunded amount again.
    - Each time away is a row in `student_breaks`, written only by `hold_student`, `change_student_hold`, `drop_student` and `return_student`.
 
 CSV import with dry-run and row-level errors, export, and duplicate-phone warnings are not connected yet.

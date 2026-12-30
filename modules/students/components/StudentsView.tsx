@@ -569,7 +569,7 @@ export function StudentsView({
                           <span className="block text-xs font-mono text-[var(--mute)]">TAI-{s.registerId}</span>
                         </div>
                       </div>
-                      {!isStaff && <Status status={s.status} />}
+                      {!isStaff && <Status status={s.status} studyStatus={s.studyStatus} />}
                     </div>
 
                     <div className="mb-2.5 pt-2.5 border-t border-[var(--border)] space-y-1.5 text-xs">

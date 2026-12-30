@@ -64,6 +64,7 @@ const TABLES: Array<{ value: string; label: string }> = [
   { value: 'notifications', label: 'Notifications' },
   { value: 'payments', label: 'Payments' },
   { value: 'profiles', label: 'Users' },
+  { value: 'refunds', label: 'Refunds' },
   { value: 'skill_tags', label: 'Skill tags' },
   { value: 'students', label: 'Students' },
   { value: 'verifiable_documents', label: 'Certificates' },

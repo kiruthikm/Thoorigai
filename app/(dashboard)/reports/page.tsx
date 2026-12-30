@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { requirePermission } from '@/lib/auth/current-profile'
 import { indiaMonthToDate } from '@/lib/dates'
 import { getAllStudents, getAllPayments, getStaffAcademicReportData } from '@/modules/reports/service'
+import { getAllRefunds } from '@/modules/payments/refunds'
 import { StaffReportsClient } from '@/modules/reports/components/StaffReportsView'
 import { AdminReportsClient } from '@/modules/reports/components/AdminReportsClient'
 import { getCachedCourseOptions, listCourseCategories } from '@/modules/courses/service'
@@ -35,9 +36,10 @@ export default async function ReportsPage() {
   }
 
   // Admin Executive Reports: Fetch both financial and academic data for toggle switching
-  const [students, payments, academicData, categories, courseOptions] = await Promise.all([
+  const [students, payments, refunds, academicData, categories, courseOptions] = await Promise.all([
     getAllStudents(),
     getAllPayments(),
+    getAllRefunds(),
     getStaffAcademicReportData(academicRange),
     listCourseCategories().catch(() => []),
     getCachedCourseOptions().catch(() => []),
@@ -47,6 +49,7 @@ export default async function ReportsPage() {
     <AdminReportsClient
       students={students}
       payments={payments}
+      refunds={refunds}
       academicData={academicData}
       initialRange={initialRange}
       categories={categories}

@@ -56,7 +56,7 @@ describe('sign-in code prompt', () => {
     render(<MfaPrompt />)
     const request = send()
     const input = await screen.findByLabelText('6-digit code')
-    expect(input).toHaveFocus()
+    await waitFor(() => expect(input).toHaveFocus())
     expect(changes).toEqual([])
 
     await userEvent.type(input, '123456')

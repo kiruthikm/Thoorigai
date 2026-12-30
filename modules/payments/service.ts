@@ -2,6 +2,7 @@ import 'server-only'
 import { createClient } from '@/lib/supabase/server'
 import { selectStudents } from '@/lib/supabase/students'
 import { paymentFromRow, PAYMENT_PARTS_SELECT } from '@/lib/server-data'
+import { PAYMENT_REFUNDS_SELECT } from '@/lib/refunds'
 import { balanceAfterPayment } from './balance'
 import { listPayments } from '@/lib/server-data'
 import { paiseToRupees } from '@/lib/money'
@@ -42,6 +43,8 @@ function paymentRpcError(error: unknown): never {
   if (message.includes('PAYMENT_NOT_FOUND')) throw new NotFoundError('Payment not found.')
   if (message.includes('CERTIFICATE_ISSUED'))
     throw new ConflictError('This student has a certificate. Revoke the certificate first, then cancel the payment.')
+  if (message.includes('PAYMENT_REFUNDED'))
+    throw new ConflictError('Money from this invoice was refunded. Cancel the refund first, then the invoice.')
   if (message.includes('PAYMENT_ALREADY_CANCELLED')) throw new ConflictError('This payment is already cancelled.')
   if (message.includes('CANCEL_REASON_REQUIRED')) throw new ValidationError('Give a reason of at least 3 characters.')
   // The database says who may do it (admins and moderators record payments; only admins cancel).
@@ -169,7 +172,9 @@ export async function getPaymentByInvoice(invoice: string) {
   const supabase = await createClient()
   const { data, error } = await supabase
     .from('payments')
-    .select(`*,students!payments_student_id_fkey(id,register_id,name,phone,course,batch),${PAYMENT_PARTS_SELECT}`)
+    .select(
+      `*,students!payments_student_id_fkey(id,register_id,name,phone,course,batch),${PAYMENT_PARTS_SELECT},${PAYMENT_REFUNDS_SELECT}`,
+    )
     .eq('invoice', invoice)
     .maybeSingle()
   if (error) throw error
@@ -195,7 +200,14 @@ export async function getPaymentByInvoice(invoice: string) {
     .select('id, amount, payment_date, instance_number, created_at, cancelled_at')
     .eq('student_id', data.student_id)
   if (ledgerError) throw ledgerError
-  const balanceAfter = studentRow ? balanceAfterPayment(String(data.id), ledger ?? [], studentRow) : undefined
+  const { data: refunds, error: refundsError } = await supabase
+    .from('refunds')
+    .select('amount, created_at, cancelled_at')
+    .eq('student_id', data.student_id)
+  if (refundsError) throw refundsError
+  const balanceAfter = studentRow
+    ? balanceAfterPayment(String(data.id), ledger ?? [], studentRow, refunds ?? [])
+    : undefined
   const payment = paymentFromRow({
     ...data,
     student_name: studentRow?.name,

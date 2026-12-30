@@ -1,9 +1,11 @@
 import { ArrowLeft, Ban, Printer, Plus, RefreshCw, ShieldCheck } from 'lucide-react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { apiErrorMessage } from '@/lib/api/error-message'
 import { Button, buttonVariants } from '@/components/ui/button'
 import type { Course, Payment, Student } from '@/lib/types'
-import { money } from '@/lib/formatters'
+import { exactMoney, money } from '@/lib/formatters'
+import { refundHref } from '@/lib/refunds'
 import { useEffect, useRef, useState } from 'react'
 import { brand } from '@/lib/brand'
 import { formatIndiaDate } from '@/lib/dates'
@@ -531,6 +533,21 @@ function CancelInvoiceControl({ payment, canCancel }: { payment: Payment; canCan
         Cancelled on {formatIndiaDate(payment.cancelledAt)}
         {payment.cancelReason ? `: ${payment.cancelReason}` : ''}
       </p>
+    )
+  }
+  // Money given back: the refund is cancelled first, then the invoice.
+  if (payment.refunds) {
+    return (
+      <ul className="mt-2 space-y-1 text-xs font-semibold text-[var(--text)]">
+        {payment.refunds.map((refund) => (
+          <li key={refund.number}>
+            {exactMoney(refund.amount)} refunded,{' '}
+            <Link href={refundHref(refund.number)} className="font-mono text-[var(--g1)] hover:underline">
+              {refund.number}
+            </Link>
+          </li>
+        ))}
+      </ul>
     )
   }
   if (!canCancel) return null

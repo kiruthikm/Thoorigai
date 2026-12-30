@@ -129,6 +129,17 @@ The repository includes `supabase/config.toml`; `pnpm test:ci` uses only this lo
 - `get_dashboard_summary` and `get_dashboard_summary_for_period` count only active students as owing and return `onHoldPaise`.
 - Rollback notes are at the top of the file. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
 
+## Refunds
+
+`20270106120000_refunds.sql` adds `refunds` (one row per refund, numbered REF00000001 onwards) and `refund_items` (the invoices the money is taken from, with the GST taken back on each). It changes no existing data.
+
+- `refund_student` (admins and moderators) needs a student who dropped out and had no attendance marked before their first day away, and takes any amount up to what they paid, newest invoice first. `cancel_refund` (admins) undoes one recorded by mistake.
+- `students.paid` is now payments less refunds. An invoice with a refund cannot be cancelled until the refund is.
+- The dashboard summaries take refunds off revenue and GST on the day they were given; earlier periods keep their figures.
+- Only admins and moderators read the tables; nobody signed in writes to them directly. Both have the `require_mfa` policy, and `refunds` has the audit trigger.
+- `public_verify_document` and the new `public_verify_refund` answer for a receipt's code (without the reason), and `public_verify_invoice` returns how much of an invoice was refunded.
+- Rollback notes are at the top of the file. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
+
 ## Before a remote push
 
 1. Confirm the CLI is linked to the intended staging Supabase project and inspect `pnpm exec supabase migration list --linked`.

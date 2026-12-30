@@ -3,7 +3,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { CircleDollarSign, GraduationCap } from 'lucide-react'
 import { SlidingTabList, tabState } from '@/components/shared/SlidingTabList'
-import type { Student, Payment, Course, CourseCategory } from '@/lib/types'
+import type { Student, Payment, Refund, Course, CourseCategory } from '@/lib/types'
 import type { AcademicReportData } from '@/modules/reports/service'
 import { ReportsView } from '@/modules/reports/components/ReportsView'
 import { StaffReportsView } from '@/modules/reports/components/StaffReportsView'
@@ -18,6 +18,7 @@ import {
 interface AdminReportsClientProps {
   students: Student[]
   payments: Payment[]
+  refunds?: Refund[]
   /** Academic data the server loaded for `initialRange`. */
   academicData: AcademicReportData
   /** The window the server loaded; defaults to the current month. */
@@ -29,6 +30,7 @@ interface AdminReportsClientProps {
 export function AdminReportsClient({
   students,
   payments,
+  refunds,
   academicData: initialAcademicData,
   initialRange,
   categories = [],
@@ -135,6 +137,7 @@ export function AdminReportsClient({
           <ReportsView
             students={students}
             payments={payments}
+            refunds={refunds}
             categories={categories}
             courses={courses}
             dateRange={range}

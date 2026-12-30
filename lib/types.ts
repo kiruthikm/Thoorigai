@@ -174,6 +174,49 @@ export type Payment = {
   /** Set when an admin cancelled the payment; the invoice stays on record but no longer counts. */
   cancelledAt?: string
   cancelReason?: string
+  /** Refunds taken from this payment that count, when any. */
+  refunds?: { number: string; amount: number }[]
+}
+
+/** One invoice a refund is taken from. Rupees. */
+export type RefundItem = {
+  invoice: string
+  /** ISO date (YYYY-MM-DD). */
+  paymentDate: string
+  taxableValue: number
+  cgst: number
+  sgst: number
+  gstRate: number
+}
+
+/** Money given back to a student who dropped out. Rupees at the API/UI boundary, like Payment. */
+export type Refund = {
+  id: string
+  /** REF00000001 */
+  number: string
+  student: string
+  /** Matches Student.registerId */
+  studentId: number
+  phone?: string
+  course?: string
+  /** What it takes off the amount the student has paid. */
+  amount: number
+  taxableValue: number
+  cgst: number
+  sgst: number
+  /** The money handed back, GST included. */
+  grandTotal: number
+  /** ISO date (YYYY-MM-DD). */
+  refundDate: string
+  method: PaymentMethod
+  transactionId?: string
+  reason?: string
+  /** The invoices it is taken from, newest first. */
+  items: RefundItem[]
+  verificationCode?: string
+  /** Set when an admin cancelled a refund recorded by mistake; the money counts as paid again. */
+  cancelledAt?: string
+  cancelReason?: string
 }
 
 export type Receipt = Payment & {

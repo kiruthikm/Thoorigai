@@ -3,8 +3,8 @@ import type { Role } from '@/lib/types'
 /**
  * Who may do what. Roles, highest first:
  *   admin      everything.
- *   moderator  day-to-day work on every course. Not: deleting students or courses, cancelling payments or changing
- *              a fee (`payments: update`), revoking certificates (`certificates: update`), the audit log, GST/tax
+ *   moderator  day-to-day work on every course. Not: deleting students or courses, cancelling payments or refunds,
+ *              or changing a fee (`payments: update`), revoking certificates (`certificates: update`), the audit log, GST/tax
  *              changes, the brand, or any account other than staff and pending ones.
  *   staff      every course, without fees; or only their assigned courses when an admin limits them (course_scope;
  *              the database scopes the rows, see can_access_course).

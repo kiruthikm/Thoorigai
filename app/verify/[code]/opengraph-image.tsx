@@ -21,13 +21,15 @@ export default async function Image({ params }: { params: Promise<{ code: string
   const eyebrow = valid
     ? valid.kind === 'certificate'
       ? 'VERIFIED CERTIFICATE'
-      : 'VERIFIED INVOICE'
+      : valid.kind === 'refund'
+        ? 'VERIFIED REFUND RECEIPT'
+        : 'VERIFIED INVOICE'
     : 'CREDENTIAL CHECK'
   const headline = valid ? valid.holderName : 'Credential verification'
   const subline = valid
     ? valid.kind === 'certificate'
       ? (valid.courseName ?? 'Certificate')
-      : `Invoice ${valid.invoiceNumber ?? ''}`
+      : `${valid.kind === 'refund' ? 'Refund' : 'Invoice'} ${valid.invoiceNumber ?? ''}`
     : `Check certificates and invoices from ${brand.displayName}`
   const issuer = valid?.issuerName ?? brand.displayName
 

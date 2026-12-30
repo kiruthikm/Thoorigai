@@ -4,13 +4,14 @@ import { brand } from '@/lib/brand'
 export type Credential =
   | {
       status: 'valid'
-      kind: 'certificate' | 'invoice'
+      kind: 'certificate' | 'invoice' | 'refund'
       code: string
       holderName: string
       courseName: string | null
       /** ISO date (yyyy-mm-dd). */
       issueDate: string
       credentialId: string | null
+      /** The invoice's number, or the refund receipt's. */
       invoiceNumber: string | null
       startDate: string | null
       endDate: string | null
@@ -48,7 +49,7 @@ const isoDate = (value: string | null | undefined) =>
 export function credentialFromRow(code: string, row: Row | null | undefined): Credential {
   if (!row || row.status !== 'Valid') return { status: 'invalid' }
   const issueDate = isoDate(row.issue_date)
-  const kind = row.document_type === 'invoice' ? 'invoice' : row.document_type === 'certificate' ? 'certificate' : null
+  const kind = (['certificate', 'invoice', 'refund'] as const).find((known) => known === row.document_type)
   if (!issueDate || !kind) return { status: 'invalid' }
   const amount = row.amount_paise === null || row.amount_paise === undefined ? null : Number(row.amount_paise)
 
@@ -59,7 +60,7 @@ export function credentialFromRow(code: string, row: Row | null | undefined): Cr
     holderName: row.student_name?.trim() || 'Name not recorded',
     courseName: row.course_name?.trim() || null,
     issueDate,
-    credentialId: row.credential_id?.trim() || (kind === 'invoice' ? row.invoice_number?.trim() || null : null),
+    credentialId: row.credential_id?.trim() || (kind === 'certificate' ? null : row.invoice_number?.trim() || null),
     invoiceNumber: row.invoice_number?.trim() || null,
     startDate: isoDate(row.start_date),
     endDate: isoDate(row.end_date),

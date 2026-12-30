@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { Payment, Student } from '@/lib/types'
-import { knownPhone, money } from '@/lib/formatters'
+import { exactMoney, knownPhone, money } from '@/lib/formatters'
+import { refundedAmount } from '@/lib/refunds'
 import { paymentMethodLabel, paymentReferenceLines } from '@/lib/payment-parts'
 import { formatIndiaDate, indiaToday } from '@/lib/dates'
 import { brand } from '@/lib/brand'
@@ -67,6 +68,7 @@ export function StudentPrintDossier({
   const balance = differenceRupees(student.total, student.paid)
   const isSettled = balance === 0
   const history = payments.filter((p) => p.studentId === student.registerId)
+  const refunded = history.reduce((sum, p) => sum + refundedAmount(p), 0)
   const today = indiaToday()
   const issuedOn = formatIndiaDate(today)
 
@@ -234,6 +236,14 @@ export function StudentPrintDossier({
                 </tbody>
                 {last && (
                   <tfoot>
+                    {refunded > 0 && (
+                      <tr className="border-t border-slate-300">
+                        <td colSpan={5} className="py-2 pr-3 text-slate-800">
+                          Refunded
+                        </td>
+                        <td className="py-2 text-right font-mono font-bold text-slate-900">-{exactMoney(refunded)}</td>
+                      </tr>
+                    )}
                     <tr className="border-t-2 border-slate-800">
                       <td colSpan={5} className="py-2 pr-3 font-bold text-slate-900 uppercase text-[9px] tracking-wide">
                         Total paid ({history.length} {history.length === 1 ? 'payment' : 'payments'})
