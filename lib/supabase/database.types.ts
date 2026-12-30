@@ -1361,6 +1361,13 @@ export type Database = {
             foreignKeyName: "refunds_student_id_fkey"
             columns: ["student_id"]
             isOneToOne: false
+            referencedRelation: "student_ledger_mismatches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "refunds_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
             referencedRelation: "students"
             referencedColumns: ["id"]
           },
