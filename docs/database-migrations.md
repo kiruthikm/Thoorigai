@@ -153,6 +153,10 @@ The repository includes `supabase/config.toml`; `pnpm test:ci` uses only this lo
 
 `20270108120000_course_rename_capitals.sql` replaces the rename trigger on `courses`, which ignored a change of capitals only and left students with the old spelling. It changes no data. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
 
+## One active certificate per student
+
+`20270109120000_one_active_certificate.sql` replaces `issue_certificate`. It looked for an earlier certificate by course name, so renaming a course allowed a second one; it now looks for any active certificate of the student. It changes no data. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
+
 ## Before a remote push
 
 1. Confirm the CLI is linked to the intended staging Supabase project and inspect `pnpm exec supabase migration list --linked`.
