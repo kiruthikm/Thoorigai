@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PROGRAM_TYPES, STUDIO_KEYS } from '@/lib/studios'
 import { addDaysIso, indiaToday, isIsoDate } from '@/lib/dates'
 import { MAX_PAYMENT_PARTS, isKnownPaymentMethod, normalizePaymentMethod } from '@/lib/payment-methods'
 import { paiseToRupees, rupeesToPaise } from '@/lib/money'
@@ -222,16 +223,23 @@ export const courseSchema = z.object({
   description: z.string().default(''),
   gstInclusive: z.boolean().default(false),
   categoryId: z.union([z.guid(), z.string(), z.null()]).optional(),
+  // Optional, so a request that does not send them leaves a course's studio as it is.
+  studio: z.enum(STUDIO_KEYS).optional(),
+  programType: z.enum(PROGRAM_TYPES).optional(),
+  certificateName: z.string().trim().max(160).optional(),
 })
 
 /**
- * POST /api/certificates. The certificate number, student name and course come from the database
- * (issue_certificate); older clients may still send them and they are ignored.
+ * POST /api/certificates. The certificate number, student name and enrolled course come from the database
+ * (issue_certificate); older clients may still send the number and name and they are ignored.
  */
 export const certificateSchema = z.object({
   certificateId: z.string().optional(),
   studentRegisterId: z.number().int().positive({ message: 'Student register ID must be a positive integer' }),
-  courseName: z.string().optional(),
+  /** The name to print; the course name when left empty. */
+  courseName: z.string().trim().max(160).optional(),
+  /** "3-month", "4-week"; left out of the certificate when empty. */
+  duration: z.string().trim().max(30).optional(),
   studentName: z.string().optional(),
   issueDate: certificateIssueDateSchema.optional(),
   studentRowId: z.union([z.string(), z.null()]).optional(),

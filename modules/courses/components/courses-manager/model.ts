@@ -1,4 +1,5 @@
 import type { Course, CourseCategory } from '@/lib/types'
+import { studioForCategory, type ProgramType, type Studio } from '@/lib/studios'
 
 export type CourseForm = {
   name: string
@@ -7,6 +8,9 @@ export type CourseForm = {
   categoryId: string
   description: string
   gstInclusive: boolean
+  studio: Studio
+  programType: ProgramType
+  certificateName: string
 }
 
 export type CourseListParams = {
@@ -51,6 +55,8 @@ export function newCourseForm(categories: CourseCategory[], selectedCategoryId?:
     categoryId: category ? category.id : '',
     description: '',
     gstInclusive: false,
+    ...studioForCategory(category?.name),
+    certificateName: '',
   }
 }
 
@@ -62,6 +68,9 @@ export function courseFormFromCourse(course: Course): CourseForm {
     categoryId: course.categoryId || '',
     description: course.description || '',
     gstInclusive: Boolean(course.gstInclusive),
+    studio: course.studio ?? 'learning',
+    programType: course.programType ?? 'course',
+    certificateName: course.certificateName ?? '',
   }
 }
 
@@ -83,6 +92,9 @@ export function coursePayload(
       description: form.description.trim(),
       gstInclusive: form.gstInclusive,
       categoryId: form.categoryId && form.categoryId !== 'none' ? form.categoryId : null,
+      studio: form.studio,
+      programType: form.programType,
+      certificateName: form.certificateName.trim(),
     },
   }
 }

@@ -8,6 +8,7 @@ import { getCurrentProfile } from '@/lib/auth/current-profile'
 import { activeRoles, can } from '@/lib/auth/permissions'
 import { ConflictError, ForbiddenError } from '@/lib/http/errors'
 import type { Course, CourseCategory } from '@/lib/types'
+import { courseStudioFields } from '@/lib/studios'
 import type { TablesUpdate } from '@/lib/supabase/database.types'
 
 const readCachedCourseOptions = unstable_cache(
@@ -197,6 +198,7 @@ export async function listCoursePage(options: {
       gstInclusive: Boolean(row.gst_inclusive),
       categoryId: row.category_id ? String(row.category_id) : undefined,
       categoryName: row.category?.name ? String(row.category.name) : undefined,
+      ...courseStudioFields(row),
     })),
     totalCount: count ?? 0,
   }
@@ -222,6 +224,7 @@ export async function getCourse(courseId: string): Promise<Course | null> {
         gstInclusive: Boolean(data.gst_inclusive),
         categoryId: data.category_id ? String(data.category_id) : undefined,
         categoryName: data.category?.name ? String(data.category.name) : undefined,
+        ...courseStudioFields(data),
       }
     : null
 }

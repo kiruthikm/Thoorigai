@@ -28,7 +28,8 @@ select is(
     'course_name', 'Full Stack Development', 'issue_date', '2026-11-30', 'invoice_number', null,
     'credential_id', 'TAI-TEST-0001', 'start_date', '2026-08-01', 'end_date', '2026-11-15',
     'skills', jsonb_build_array('React', 'SQL'), 'amount_paise', null,
-    'director_name', 'Dr. Test Director', 'trainer_name', null),
+    'director_name', 'Dr. Test Director', 'trainer_name', null,
+    'studio', null, 'program_type', null, 'duration_label', null),
   'a valid certificate shows the full name, credential id, dates, skills and signatories (blank names are null)'
 );
 
@@ -85,7 +86,7 @@ select is(
    where oid = 'public.public_verify_document(text)'::regprocedure),
   array['p_code', 'status', 'document_type', 'student_name', 'course_name', 'issue_date', 'invoice_number',
         'credential_id', 'start_date', 'end_date', 'skills', 'amount_paise', 'issuer_name',
-        'director_name', 'trainer_name']::text[],
+        'director_name', 'trainer_name', 'studio', 'program_type', 'duration_label']::text[],
   'existing columns keep their order, so the app version still deployed keeps reading them'
 );
 

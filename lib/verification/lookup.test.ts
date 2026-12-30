@@ -52,15 +52,15 @@ describe('lookupCredential', () => {
   it('caches lookups under the shared tag, for a bounded time, keyed to the function version', () => {
     expect(mocks.cacheOptions).toEqual([
       {
-        keyParts: ['public-verify-document', '20270106120000'],
+        keyParts: ['public-verify-document', '20270107120000'],
         options: { tags: [CREDENTIALS_CACHE_TAG], revalidate: CREDENTIAL_CACHE_SECONDS },
       },
       {
-        keyParts: ['public-verify-invoice', '20270106120000'],
+        keyParts: ['public-verify-invoice', '20270107120000'],
         options: { tags: [CREDENTIALS_CACHE_TAG], revalidate: CREDENTIAL_CACHE_SECONDS },
       },
       {
-        keyParts: ['public-verify-refund', '20270106120000'],
+        keyParts: ['public-verify-refund', '20270107120000'],
         options: { tags: [CREDENTIALS_CACHE_TAG], revalidate: CREDENTIAL_CACHE_SECONDS },
       },
     ])

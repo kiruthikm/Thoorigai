@@ -21,6 +21,9 @@ vi.mock('@/lib/auth/current-profile', () => ({
 vi.mock('@/modules/students/service', () => ({
   getStudentDetail: async () => ({ student: { registerId: 7 } }),
 }))
+vi.mock('@/modules/certificates/service', () => ({
+  getCertificateCourse: async () => ({ studio: 'learning', programType: 'course', title: 'Web', duration: '3-month' }),
+}))
 vi.mock('@/modules/certificates/components/CertificatePrintDynamic', () => ({
   CertificatePrintDynamic: () => null,
 }))

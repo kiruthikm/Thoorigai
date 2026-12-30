@@ -1,3 +1,5 @@
+import type { ProgramType, Studio } from '@/lib/studios'
+
 export type Role = 'admin' | 'moderator' | 'staff' | 'pending'
 
 export type GstSettings = {
@@ -36,6 +38,11 @@ export type Course = {
   gstInclusive?: boolean
   categoryId?: string | null
   categoryName?: string | null
+  /** Which studio runs it, and whether it is a course or an internship: both decide the certificate's wording. */
+  studio?: Studio
+  programType?: ProgramType
+  /** Printed on certificates instead of the name, when set. */
+  certificateName?: string
   createdAt?: string
   updatedAt?: string
 }
@@ -243,6 +250,12 @@ export type CertificateRecord = {
   /** Set when an admin revoked the certificate; its QR code no longer verifies. */
   revokedAt?: string
   revokeReason?: string
+  /** Saved when issued; all unset on certificates issued before studios, which keep their original wording. */
+  studio?: Studio
+  programType?: ProgramType
+  /** The name printed, when the certificate has its own. */
+  courseTitle?: string
+  duration?: string
 }
 
 export type InviteCode = {

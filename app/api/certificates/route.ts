@@ -10,6 +10,7 @@ import { pagePaginationFromSearchParams } from '@/lib/pagination'
 import { withApi } from '@/lib/http/handler'
 import { rolesFor } from '@/lib/auth/permissions'
 import { forgetCachedCredentials } from '@/lib/verification/invalidate'
+import { certificateStudioFields } from '@/lib/studios'
 
 // F-29: authentication, the admin check, CSRF, rate limiting and body validation happen in withApi.
 async function getCertificates(request: Request, supabase: SupabaseClient) {
@@ -34,6 +35,7 @@ async function getCertificates(request: Request, supabase: SupabaseClient) {
       customNote: row.custom_note ? String(row.custom_note) : undefined,
       issuedAt: row.issued_at ? String(row.issued_at) : undefined,
       verificationCode: row.verification_code ? String(row.verification_code) : undefined,
+      ...certificateStudioFields(row),
     }))
     return NextResponse.json({ ...result, data: mapped })
   } catch (error) {
@@ -60,6 +62,7 @@ function certificateRecord(row: Record<string, unknown>, verificationCode?: stri
     revokedAt: row.revoked_at ? String(row.revoked_at) : undefined,
     revokeReason: row.revoke_reason ? String(row.revoke_reason) : undefined,
     verificationCode,
+    ...certificateStudioFields(row),
   }
 }
 
@@ -84,7 +87,8 @@ const CERTIFICATE_ERRORS: Record<string, { status: number; message: string }> = 
 /**
  * Issues a certificate in one database transaction with its verification record (F-certificates):
  * the number comes from a database sequence, each student gets one active certificate per course,
- * and the fee must be fully paid. Student name and course are taken from the student record.
+ * and the fee must be fully paid. Student name and course are taken from the student record; the studio and
+ * type come from the course, and the name and duration printed may be changed on the issue page.
  */
 async function postCertificate(parsedBody: z.infer<typeof certificateSchema>, supabase: SupabaseClient) {
   try {
@@ -99,6 +103,8 @@ async function postCertificate(parsedBody: z.infer<typeof certificateSchema>, su
       p_trainer_name: parsedBody.trainerName ?? null,
       p_custom_note: parsedBody.customNote ?? null,
       p_verification_code: verificationCode,
+      p_course_title: parsedBody.courseName,
+      p_duration: parsedBody.duration,
     })
     if (error) {
       const known = Object.entries(CERTIFICATE_ERRORS).find(([code]) => error.message.includes(code))

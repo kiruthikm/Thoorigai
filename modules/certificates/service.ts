@@ -4,6 +4,7 @@ import { createClient } from '@/lib/supabase/server'
 import { listCertificates } from '@/lib/server-data'
 import { getStudentDetail } from '@/modules/students/service'
 import type { CertificateRecord, Student } from '@/lib/types'
+import { certificateStudioFields, courseStudioFields, durationLabel, type CertificateCourse } from '@/lib/studios'
 
 export async function listCertificatePage(options: {
   page: number
@@ -88,6 +89,7 @@ export async function getCertificateDetail(certificateIdentifier: string) {
     directorName: cert.director_name ? String(cert.director_name) : undefined,
     trainerName: cert.trainer_name ? String(cert.trainer_name) : undefined,
     verificationCode: doc?.verification_code,
+    ...certificateStudioFields(cert),
   }
 
   const fallbackStudent: Student = studentData ?? {
@@ -106,4 +108,17 @@ export async function getCertificateDetail(certificateIdentifier: string) {
     certificate: certificateRecord,
     student: fallbackStudent,
   }
+}
+
+/** The course details a new certificate takes, for the preview on the issue page. */
+export async function getCertificateCourse(courseName: string): Promise<CertificateCourse> {
+  const supabase = await createClient()
+  const { data, error } = await supabase
+    .from('courses')
+    .select('studio, program_type, certificate_name, duration')
+    .eq('name', courseName)
+    .maybeSingle()
+  if (error) throw error
+  const { studio, programType, certificateName } = courseStudioFields(data ?? {})
+  return { studio, programType, title: certificateName ?? courseName, duration: durationLabel(data?.duration) }
 }

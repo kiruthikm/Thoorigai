@@ -9,6 +9,7 @@ import { money } from '@/lib/formatters'
 import { calculateGstForRupees } from '@/lib/money'
 import { CategoryBadge } from '@/components/CategoryBadge'
 import { errorMessage } from '@/lib/api/error-message'
+import { PROGRAM_TYPES, STUDIOS, STUDIO_KEYS, studioForCategory, type ProgramType, type Studio } from '@/lib/studios'
 import { courseFormFromCourse, coursePayload, newCourseForm, type CourseForm } from './model'
 
 export function CourseFormModal({
@@ -44,10 +45,15 @@ export function CourseFormModal({
   const setField = <K extends keyof CourseForm>(field: K, value: CourseForm[K]) =>
     setForm((prev) => ({ ...prev, [field]: value }))
 
-  // The selected category supplies the course duration.
+  // The selected category supplies the course duration, and whether it is a course or an internship.
   const selectCategory = (categoryId: string) => {
     const category = categoryId && categoryId !== 'none' ? categories.find((c) => c.id === categoryId) : undefined
-    setForm((prev) => ({ ...prev, categoryId, duration: category ? category.duration : prev.duration }))
+    setForm((prev) => ({
+      ...prev,
+      categoryId,
+      duration: category ? category.duration : prev.duration,
+      ...(category ? studioForCategory(category.name, prev.studio) : {}),
+    }))
   }
   const enteredFee = Number(form.fee) || 0
   const breakdown = calculateGstForRupees(enteredFee, gstRate, form.gstInclusive)
@@ -177,6 +183,58 @@ export function CourseFormModal({
                 <option value="none">No Category</option>
               </select>
               <p className="text-[11px] text-[var(--mute)] mt-1">The duration is set by the selected category.</p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="course-studio" className="block text-xs font-bold text-[var(--text)] mb-1">
+                  Studio
+                </label>
+                <select
+                  id="course-studio"
+                  value={form.studio}
+                  onChange={(e) => setField('studio', e.target.value as Studio)}
+                  className="w-full px-3.5 py-2 border border-[var(--border)] rounded-full text-xs text-[var(--text)] bg-[var(--panel)] focus:outline-none focus:ring-1 focus:ring-[var(--g1)]"
+                >
+                  {STUDIO_KEYS.map((key) => (
+                    <option key={key} value={key}>
+                      {STUDIOS[key].name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label htmlFor="course-program-type" className="block text-xs font-bold text-[var(--text)] mb-1">
+                  Certificate type
+                </label>
+                <select
+                  id="course-program-type"
+                  value={form.programType}
+                  onChange={(e) => setField('programType', e.target.value as ProgramType)}
+                  className="w-full px-3.5 py-2 border border-[var(--border)] rounded-full text-xs text-[var(--text)] bg-[var(--panel)] focus:outline-none focus:ring-1 focus:ring-[var(--g1)]"
+                >
+                  {PROGRAM_TYPES.map((type) => (
+                    <option key={type} value={type}>
+                      {type === 'internship' ? 'Internship' : 'Course completion'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="course-certificate-name" className="block text-xs font-bold text-[var(--text)] mb-1">
+                Name on certificate (Optional)
+              </label>
+              <input
+                id="course-certificate-name"
+                type="text"
+                maxLength={160}
+                placeholder={form.name || 'Same as the course name'}
+                value={form.certificateName}
+                onChange={(e) => setField('certificateName', e.target.value)}
+                className="w-full px-3.5 py-2 border border-[var(--border)] rounded-full text-xs text-[var(--text)] bg-[var(--panel)] focus:outline-none focus:ring-1 focus:ring-[var(--g1)]"
+              />
             </div>
 
             {/* GST Pricing Mode Selector */}

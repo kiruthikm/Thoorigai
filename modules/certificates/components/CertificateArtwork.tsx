@@ -1,4 +1,5 @@
 import { brandIdentity } from '@/lib/brand-identity'
+import { STUDIOS, indefiniteArticle, type ProgramType, type Studio } from '@/lib/studios'
 import { CertificateBackdrop } from './CertificateBackdrop'
 import { CertificateFoilSeal } from './CertificateFoilSeal'
 
@@ -33,6 +34,14 @@ export type CertificateArtworkProps = {
   trainerSignature?: string
   /** Verification QR as an image URL. `undefined` leaves the QR out (not issued yet); `null` keeps a blank slot. */
   qrCode?: string | null
+  /**
+   * The studio that runs the course. Certificates issued before studios have none and keep the wording they were
+   * issued with: no studio line, "at ThoorigAI Infotech LLP", and no duration.
+   */
+  studio?: Studio | null
+  programType?: ProgramType | null
+  /** "3-month", "4-week"; left out of the sentence when empty. */
+  duration?: string | null
 }
 
 /**
@@ -41,10 +50,16 @@ export type CertificateArtworkProps = {
  * layout would need beyond its own (a one-line name, a two-line sentence, two rows of skills) and turns them
  * into height.
  */
-export function certificateDensity(studentName: string, courseName: string, skills: readonly string[]): 0 | 1 | 2 | 3 {
+export function certificateDensity(
+  studentName: string,
+  courseName: string,
+  skills: readonly string[],
+  studio?: Studio | null,
+): 0 | 1 | 2 | 3 {
   // Characters a line holds in the roomy layout: the name at 44px Playfair caps, the sentence at 17px Garamond.
   const nameLines = Math.max(1, Math.ceil(studentName.length / NAME_CHARS_PER_LINE))
-  const sentenceLines = Math.max(2, Math.ceil((courseName.length + SENTENCE_FIXED_CHARS) / SENTENCE_CHARS_PER_LINE))
+  const fixedChars = studio ? STUDIO_SENTENCE_FIXED_CHARS : SENTENCE_FIXED_CHARS
+  const sentenceLines = Math.max(2, Math.ceil((courseName.length + fixedChars) / SENTENCE_CHARS_PER_LINE))
   const skillRows = Math.max(2, Math.ceil(skills.length / 2))
   const extraHeight = (nameLines - 1) * 48 + (sentenceLines - 2) * 24 + (skillRows - 2) * 24
   if (extraHeight <= ROOMY_SPARE_HEIGHT) return 0
@@ -54,6 +69,8 @@ export function certificateDensity(studentName: string, courseName: string, skil
 
 const NAME_CHARS_PER_LINE = 20
 const SENTENCE_FIXED_CHARS = 95
+// With a studio: the longer sentence, and room for the studio line under the logo.
+const STUDIO_SENTENCE_FIXED_CHARS = 150
 const SENTENCE_CHARS_PER_LINE = 62
 const ROOMY_SPARE_HEIGHT = 12
 const TRIMMED_SPARE_HEIGHT = 36
@@ -76,9 +93,18 @@ export function CertificateArtwork({
   directorSignature,
   trainerSignature,
   qrCode,
+  studio,
+  programType,
+  duration,
 }: CertificateArtworkProps) {
   const listedSkills = skills.length > 0 ? skills : DEFAULT_CERTIFICATE_SKILLS
-  const density = certificateDensity(studentName, courseName, listedSkills)
+  const density = certificateDensity(studentName, courseName, listedSkills, studio)
+  const studioName = studio ? STUDIOS[studio].name : null
+  const internship = Boolean(studio) && programType === 'internship'
+  const length = studio ? (duration?.trim() ?? '') : ''
+  // New certificates write "Sep", not "Sept", so every date is DD MMM YYYY.
+  const date = (value: string | null | undefined) =>
+    studio ? formatCertificateDate(value).replace('Sept', 'Sep') : formatCertificateDate(value)
 
   return (
     <article className="ttk-certificate" data-density={density}>
@@ -89,8 +115,14 @@ export function CertificateArtwork({
           <img src={brandIdentity.colourLogoPath} alt={brandIdentity.shortName} />
         </div>
 
+        {studioName && (
+          <div className="cert-studio" data-studio={studio}>
+            {studioName}
+          </div>
+        )}
+
         <div className="cert-kicker">CERTIFICATE OF</div>
-        <div className="cert-title">COMPLETION</div>
+        <div className="cert-title">{internship ? 'INTERNSHIP' : 'COMPLETION'}</div>
 
         <div className="cert-mid">
           <div className="cert-lead">This is to certify that</div>
@@ -98,18 +130,42 @@ export function CertificateArtwork({
           <div className="cert-name-rule" />
 
           <div className="cert-body">
-            has successfully completed the <b>{courseName || 'Course Name'} Program</b> at{' '}
-            <b className="nb">{brandIdentity.legalName}</b>
+            {internship ? (
+              <>
+                has successfully completed{' '}
+                {length ? (
+                  <>
+                    {indefiniteArticle(length)} <b className="nb">{length}</b>
+                  </>
+                ) : (
+                  'an'
+                )}{' '}
+                internship in <b>{courseName || 'Course Name'}</b>
+              </>
+            ) : (
+              <>
+                has successfully completed the{' '}
+                {length && (
+                  <>
+                    <b className="nb">{length}</b>{' '}
+                  </>
+                )}
+                <b>{courseName || 'Course Name'} Program</b>
+              </>
+            )}{' '}
+            at{' '}
+            <b className="nb">
+              {studioName ? `${brandIdentity.displayName} – ${studioName}` : brandIdentity.legalName}
+            </b>
             {startDate && endDate ? (
               <>
                 {' '}
-                from <b className="nb">{formatCertificateDate(startDate)}</b> to{' '}
-                <b className="nb">{formatCertificateDate(endDate)}</b>
+                from <b className="nb">{date(startDate)}</b> to <b className="nb">{date(endDate)}</b>
               </>
             ) : endDate ? (
               <>
                 {' '}
-                on <b className="nb">{formatCertificateDate(endDate)}</b>
+                on <b className="nb">{date(endDate)}</b>
               </>
             ) : null}
             .
@@ -117,8 +173,8 @@ export function CertificateArtwork({
 
           <div className="cert-box">
             <div className="cert-note">
-              During the course, the candidate demonstrated dedication, professionalism, and technical proficiency in
-              the following core competencies:
+              During the {internship ? 'internship, the intern' : 'course, the candidate'} demonstrated dedication,
+              professionalism, and technical proficiency in the following core competencies:
             </div>
             <ul className="skills-list">
               {listedSkills.map((skill, i) => (
@@ -143,8 +199,8 @@ export function CertificateArtwork({
             {trainerSignature && <img src={trainerSignature} alt={`Signature of ${trainerName}`} />}
           </div>
           <div className="sig-line" />
-          <div className="sig-name">{trainerName || 'Trainer'}</div>
-          <div className="sig-role">Trainer</div>
+          <div className="sig-name">{trainerName || (internship ? 'Mentor' : 'Trainer')}</div>
+          <div className="sig-role">{internship ? 'Internship Mentor' : 'Trainer'}</div>
         </div>
       </div>
 
@@ -162,7 +218,7 @@ export function CertificateArtwork({
         ) : null}
         <div className="meta-block">
           <div className="lbl">Date of issue</div>
-          <div className="val">{formatCertificateDate(issueDate)}</div>
+          <div className="val">{date(issueDate)}</div>
         </div>
       </div>
     </article>

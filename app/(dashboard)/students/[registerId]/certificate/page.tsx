@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { requirePermission } from '@/lib/auth/current-profile'
 import { getStudentDetail } from '@/modules/students/service'
 import { CertificatePrintDynamic } from '@/modules/certificates/components/CertificatePrintDynamic'
+import { getCertificateCourse } from '@/modules/certificates/service'
 
 export const metadata: Metadata = { title: 'Student certificate' }
 
@@ -14,5 +15,6 @@ export default async function NewCertificatePage({ params }: PageProps<'/student
   if (!Number.isSafeInteger(registerId) || registerId <= 0) notFound()
   const result = await getStudentDetail(registerId)
   if (!result) notFound()
-  return <CertificatePrintDynamic student={result.student} />
+  const course = await getCertificateCourse(result.student.course)
+  return <CertificatePrintDynamic student={result.student} course={course} />
 }

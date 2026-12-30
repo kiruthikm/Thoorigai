@@ -438,6 +438,10 @@ export async function listPayments(
 
 export type CertificateRow = {
   id: string
+  studio?: string | null
+  program_type?: string | null
+  course_title?: string | null
+  duration_label?: string | null
   certificate_id: string
   student_id: string
   student_register_id: number
