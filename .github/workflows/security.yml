@@ -120,8 +120,10 @@ jobs:
           # package under these licences still fails.
           # Owner decision 2026-12-30: the prebuilt binaries of `sharp`, which Next.js uses to resize images
           # (LGPL-3.0-or-later), one name per platform.
+          # Owner decision 2026-12-30: lru-cache (BlueOak-1.0.0), used by jsdom in the tests.
           allow-dependencies-licenses: >-
             pkg:npm/glob, pkg:npm/minimatch, pkg:npm/path-scurry, pkg:npm/%40isaacs/nonrecursive-glob-match,
+            pkg:npm/lru-cache,
             pkg:npm/caniuse-lite, pkg:npm/argparse, pkg:npm/sentry,
             pkg:npm/%40img/sharp-libvips-darwin-arm64, pkg:npm/%40img/sharp-libvips-darwin-x64,
             pkg:npm/%40img/sharp-libvips-linux-arm, pkg:npm/%40img/sharp-libvips-linux-arm64,

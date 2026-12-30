@@ -30,6 +30,8 @@ function size(width: number, height: number) {
 }
 
 beforeEach(() => {
+  // The drags below use made-up pointers, which jsdom, like a browser, refuses to capture.
+  Object.assign(HTMLElement.prototype, { setPointerCapture: () => {}, releasePointerCapture: () => {} })
   paintPixels.mockClear()
 })
 afterEach(() => {
