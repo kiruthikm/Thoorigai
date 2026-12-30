@@ -8,7 +8,7 @@ select ok(
   'anonymous callers cannot execute the readiness RPC'
 );
 select is(
-  (select migration_matches from public.get_app_readiness('20270108120000')),
+  (select migration_matches from public.get_app_readiness('20270109120000')),
   true,
   'readiness RPC recognizes the latest migration version'
 );
