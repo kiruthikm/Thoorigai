@@ -2088,8 +2088,8 @@ export type Database = {
           skills: string[]
           start_date: string
           status: string
-          studio: string
           student_name: string
+          studio: string
           trainer_name: string
         }[]
       }
