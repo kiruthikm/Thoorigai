@@ -9,6 +9,7 @@ import { brand } from '@/lib/brand'
 import { apiErrorMessage } from '@/lib/api/error-message'
 import { EARLIEST_CERTIFICATE_DATE } from '@/lib/validation'
 import { signatureFor } from '@/lib/signatories'
+import { STUDIOS, type CertificateCourse, type Studio } from '@/lib/studios'
 import { useSignatories } from '@/lib/hooks/useSignatories'
 import { CertificateArtwork, DEFAULT_CERTIFICATE_SKILLS } from './CertificateArtwork'
 import { CERTIFICATE_QR_OPTIONS } from '../qr'
@@ -30,8 +31,9 @@ function todayISO() {
 }
 
 /** Placeholder shown until the certificate is issued; the database assigns the real number. */
-function genCertId() {
-  return `TAI-${new Date().getFullYear()}-XXXX`
+function genCertId(studio: Studio | null) {
+  const code = studio ? `${STUDIOS[studio].code}-` : ''
+  return `TAI-${code}${new Date().getFullYear()}-XXXX`
 }
 
 function parseBatchToISO(batch: string) {
@@ -48,6 +50,7 @@ function parseBatchToISO(batch: string) {
 type CertFormState = {
   studentName: string
   courseName: string
+  duration: string
   startDate: string
   endDate: string
   issueDate: string
@@ -101,24 +104,31 @@ export function CertificatePrint({
   onBack,
   className,
   certificateRecord,
+  course,
 }: {
   student: Student
   onBack: () => void
   className?: string
   certificateRecord?: CertificateRecord
+  /** The student's course, for a certificate not issued yet. */
+  course?: CertificateCourse
 }) {
+  // An issued certificate keeps what it was issued with; one issued before studios has none.
+  const studio = certificateRecord ? (certificateRecord.studio ?? null) : (course?.studio ?? 'learning')
+  const programType = certificateRecord ? (certificateRecord.programType ?? null) : (course?.programType ?? 'course')
+  const signatoryRole = studio && programType === 'internship' ? 'Mentor' : 'Trainer'
+
   const [form, setForm] = useState<CertFormState>(() => {
     // If we have certificate record data (for viewing existing certificates), use it
     if (certificateRecord) {
       return {
         studentName: certificateRecord.studentName,
-        courseName: certificateRecord.courseName,
+        courseName: certificateRecord.courseTitle ?? certificateRecord.courseName,
+        duration: certificateRecord.duration ?? '',
         startDate: certificateRecord.startDate ?? student.batchStartDate ?? parseBatchToISO(student.batch),
         endDate: certificateRecord.endDate ?? student.batchEndDate ?? todayISO(),
         issueDate: certificateRecord.issueDate ?? todayISO(),
-        certId:
-          certificateRecord.certificateId ??
-          `TAI-${new Date().getFullYear()}-${String(student.registerId).padStart(4, '0')}`,
+        certId: certificateRecord.certificateId,
         skills: certificateRecord.skills ? certificateRecord.skills.join('\n') : DEFAULT_SKILLS.join('\n'),
         director: certificateRecord.directorName ?? '',
         trainer: certificateRecord.trainerName ?? '',
@@ -128,11 +138,12 @@ export function CertificatePrint({
     // Otherwise, use student data for preview mode
     return {
       studentName: student.name,
-      courseName: student.course,
+      courseName: course?.title ?? student.course,
+      duration: course?.duration ?? '',
       startDate: student.batchStartDate ?? parseBatchToISO(student.batch),
       endDate: student.batchEndDate ?? todayISO(),
       issueDate: todayISO(),
-      certId: `TAI-${new Date().getFullYear()}-${String(student.registerId).padStart(4, '0')}`,
+      certId: genCertId(studio),
       skills: DEFAULT_SKILLS.join('\n'),
       director: '',
       trainer: '',
@@ -202,16 +213,17 @@ export function CertificatePrint({
   const set = <K extends keyof CertFormState>(key: K, value: CertFormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }))
 
-  const regenId = () => set('certId', genCertId())
+  const regenId = () => set('certId', genCertId(studio))
 
   const resetForm = () => {
     setForm({
       studentName: '',
       courseName: '',
+      duration: '',
       startDate: '',
       endDate: '',
       issueDate: todayISO(),
-      certId: genCertId(),
+      certId: genCertId(studio),
       skills: '',
       director: '',
       trainer: '',
@@ -233,6 +245,7 @@ export function CertificatePrint({
           studentRowId: student.id ?? null,
           studentRegisterId: student.registerId,
           courseName: form.courseName,
+          duration: form.duration,
           studentName: form.studentName,
           startDate: form.startDate || null,
           endDate: form.endDate || null,
@@ -277,7 +290,10 @@ export function CertificatePrint({
       startDate={form.startDate}
       endDate={form.endDate}
       issueDate={form.issueDate}
-      certificateId={form.certId || genCertId()}
+      certificateId={form.certId || genCertId(studio)}
+      studio={studio}
+      programType={programType}
+      duration={form.duration}
       skills={skillsArray}
       directorName={form.director}
       trainerName={form.trainer}
@@ -322,7 +338,7 @@ export function CertificatePrint({
               <div className="edit-section">
                 <div className="edit-section-title">Course</div>
                 <label className="edit-label">
-                  Course Name
+                  {studio ? 'Name on certificate' : 'Course Name'}
                   <span className="edit-req">*</span>
                   <input
                     type="text"
@@ -332,6 +348,19 @@ export function CertificatePrint({
                     className="edit-input edit-input-light"
                   />
                 </label>
+                {studio && (
+                  <label className="edit-label">
+                    Duration
+                    <input
+                      type="text"
+                      maxLength={30}
+                      placeholder="e.g., 3-month"
+                      value={form.duration}
+                      onChange={(e) => set('duration', e.target.value)}
+                      className="edit-input edit-input-light"
+                    />
+                  </label>
+                )}
                 <div className="edit-row2">
                   <label className="edit-label">
                     Start Date
@@ -408,7 +437,7 @@ export function CertificatePrint({
                     onChange={(name) => set('director', name)}
                   />
                   <SignatoryField
-                    label="Trainer"
+                    label={signatoryRole}
                     value={form.trainer}
                     names={signatoryNames}
                     onChange={(name) => set('trainer', name)}

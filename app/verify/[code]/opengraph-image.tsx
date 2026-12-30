@@ -28,7 +28,9 @@ export default async function Image({ params }: { params: Promise<{ code: string
   const headline = valid ? valid.holderName : 'Credential verification'
   const subline = valid
     ? valid.kind === 'certificate'
-      ? (valid.courseName ?? 'Certificate')
+      ? valid.programType === 'internship' && valid.courseName
+        ? `Internship in ${valid.courseName}`
+        : (valid.courseName ?? 'Certificate')
       : `${valid.kind === 'refund' ? 'Refund' : 'Invoice'} ${valid.invoiceNumber ?? ''}`
     : `Check certificates and invoices from ${brand.displayName}`
   const issuer = valid?.issuerName ?? brand.displayName

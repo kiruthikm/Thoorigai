@@ -140,6 +140,15 @@ The repository includes `supabase/config.toml`; `pnpm test:ci` uses only this lo
 - `public_verify_document` and the new `public_verify_refund` answer for a receipt's code (without the reason), and `public_verify_invoice` returns how much of an invoice was refunded.
 - Rollback notes are at the top of the file. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
 
+## Certificate studios
+
+`20270107120000_certificate_studios.sql` adds `studio`, `program_type` and `certificate_name` to `courses`, and `studio`, `program_type`, `course_title` and `duration_label` to `certificates`.
+
+- Existing courses with "intern" in their name or category become Product Studio internships; all others stay Learning Studio courses.
+- Certificates already issued are not changed. New ones are numbered `TAI-LS-`, `TAI-PS-` or `TAI-MS-` from the same sequence.
+- `issue_certificate` takes an optional printed name and duration, and `public_verify_document` returns three more columns at the end, so the version still deployed keeps working.
+- Rollback notes are at the top of the file. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
+
 ## Before a remote push
 
 1. Confirm the CLI is linked to the intended staging Supabase project and inspect `pnpm exec supabase migration list --linked`.

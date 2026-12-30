@@ -1,4 +1,5 @@
 import { brand } from '@/lib/brand'
+import { isProgramType, isStudio, type ProgramType, type Studio } from '@/lib/studios'
 
 /** One public verification answer, as the credential page and its share image use it. */
 export type Credential =
@@ -21,6 +22,10 @@ export type Credential =
       /** Signatories printed on a certificate; null when not recorded or for invoices. */
       directorName: string | null
       trainerName: string | null
+      /** Null for invoices, and for certificates issued before studios. */
+      studio: Studio | null
+      programType: ProgramType | null
+      duration: string | null
     }
   | { status: 'invalid' }
   | { status: 'unavailable' }
@@ -40,6 +45,9 @@ type Row = {
   issuer_name?: string | null
   director_name?: string | null
   trainer_name?: string | null
+  studio?: string | null
+  program_type?: string | null
+  duration_label?: string | null
 }
 
 const isoDate = (value: string | null | undefined) =>
@@ -69,6 +77,9 @@ export function credentialFromRow(code: string, row: Row | null | undefined): Cr
     issuerName: row.issuer_name?.trim() || brand.displayName,
     directorName: kind === 'certificate' ? row.director_name?.trim() || null : null,
     trainerName: kind === 'certificate' ? row.trainer_name?.trim() || null : null,
+    studio: kind === 'certificate' && isStudio(row.studio) ? row.studio : null,
+    programType: kind === 'certificate' && isProgramType(row.program_type) ? row.program_type : null,
+    duration: kind === 'certificate' ? row.duration_label?.trim() || null : null,
   }
 }
 
@@ -96,7 +107,10 @@ export function linkedInAddToProfileUrl(credential: Extract<Credential, { status
   const [year, month] = credential.issueDate.split('-')
   const params = new URLSearchParams({
     startTask: 'CERTIFICATION_NAME',
-    name: credential.courseName ?? 'Certificate',
+    name:
+      credential.programType === 'internship' && credential.courseName
+        ? `${credential.courseName} Internship`
+        : (credential.courseName ?? 'Certificate'),
     organizationName: credential.issuerName,
     issueYear: year ?? '',
     issueMonth: String(Number(month ?? '1')),

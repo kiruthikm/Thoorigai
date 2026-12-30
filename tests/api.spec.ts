@@ -157,7 +157,7 @@ test('staff enrols a student and admin pays in instalments, issues a certificate
     })
     expect(issued.status()).toBe(201)
     const certificateId = (await issued.json()).data.certificateId as string
-    expect(certificateId).toMatch(/^TAI-2026-\d{4,}$/)
+    expect(certificateId).toMatch(/^TAI-(LS|PS|MS)-2026-\d{4,}$/)
     const duplicate = await admin.post('/api/certificates', {
       headers,
       data: { studentRegisterId: registerId, issueDate: '2026-09-29', skills: [] },

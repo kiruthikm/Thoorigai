@@ -16,6 +16,7 @@ import {
 import Image from 'next/image'
 import { brand } from '@/lib/brand'
 import { rupeesToPaise } from '@/lib/money'
+import { STUDIOS } from '@/lib/studios'
 import {
   type Credential,
   credentialUrl,
@@ -162,10 +163,15 @@ async function verificationQr(url: string): Promise<string | null> {
 async function CertificateView({ credential }: { credential: Valid }) {
   const url = credentialUrl(credential.code)
   const qrCode = await verificationQr(url)
+  // Certificates with a studio write "Sep", as the certificate itself does.
+  const date = (iso: string) =>
+    credential.studio ? formatCredentialDate(iso).replace('Sept', 'Sep') : formatCredentialDate(iso)
   const period =
-    credential.startDate && credential.endDate
-      ? `${formatCredentialDate(credential.startDate)} – ${formatCredentialDate(credential.endDate)}`
-      : null
+    credential.startDate && credential.endDate ? `${date(credential.startDate)} – ${date(credential.endDate)}` : null
+  const internship = credential.programType === 'internship'
+  const issuedBy = credential.studio
+    ? `${credential.issuerName} – ${STUDIOS[credential.studio].name}`
+    : credential.issuerName
 
   return (
     // One banner: first on narrow screens, top of the right-hand column from lg up (the certificate spans both rows).
@@ -180,7 +186,7 @@ async function CertificateView({ credential }: { credential: Valid }) {
           height={877}
           maxWidth={620}
           scaleGuess="[--cert-scale:0.516] min-[390px]:[--cert-scale:0.565] min-[414px]:[--cert-scale:0.6] min-[480px]:[--cert-scale:0.71] sm:[--cert-scale:0.967] min-[660px]:[--cert-scale:1] lg:[--cert-scale:0.88]"
-          label={`Certificate of completion for ${credential.courseName ?? 'the course'}, awarded to ${credential.holderName}`}
+          label={`Certificate of ${internship ? 'internship' : 'completion'} for ${credential.courseName ?? 'the course'}, awarded to ${credential.holderName}`}
         >
           <CertificateArtwork
             studentName={credential.holderName}
@@ -192,6 +198,9 @@ async function CertificateView({ credential }: { credential: Valid }) {
             skills={credential.skills}
             directorName={credential.directorName}
             trainerName={credential.trainerName}
+            studio={credential.studio}
+            programType={credential.programType}
+            duration={credential.duration}
             qrCode={qrCode}
           />
         </DocumentStage>
@@ -207,13 +216,13 @@ async function CertificateView({ credential }: { credential: Valid }) {
             {credential.holderName}
           </Detail>
           <Detail icon={<Landmark size={16} />} label="Issued by">
-            {credential.issuerName}
+            {issuedBy}
           </Detail>
           <Detail icon={<CalendarDays size={16} />} label="Issue date">
-            {formatCredentialDate(credential.issueDate)}
+            {date(credential.issueDate)}
           </Detail>
           {period && (
-            <Detail icon={<Clock3 size={16} />} label="Course period" wide>
+            <Detail icon={<Clock3 size={16} />} label={internship ? 'Internship period' : 'Course period'} wide>
               {period}
             </Detail>
           )}
@@ -243,7 +252,11 @@ async function CertificateView({ credential }: { credential: Valid }) {
           addToProfileUrl={linkedInAddToProfileUrl(credential)}
           // What the certificate prints: its own skills, or the usual ones when none were recorded.
           skills={credential.skills.length > 0 ? credential.skills : [...DEFAULT_CERTIFICATE_SKILLS]}
-          shareMessage={`I've completed ${credential.courseName ?? 'a course'} at ${credential.issuerName}.`}
+          shareMessage={
+            internship
+              ? `I've completed an internship in ${credential.courseName} at ${issuedBy}.`
+              : `I've completed ${credential.courseName ?? 'a course'} at ${issuedBy}.`
+          }
           downloadName={pdfFileName(credential.holderName, 'certificate')}
         />
         <IssuerCard issuerName={credential.issuerName} />

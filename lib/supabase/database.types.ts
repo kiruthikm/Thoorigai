@@ -354,13 +354,16 @@ export type Database = {
         Row: {
           certificate_id: string
           course_name: string
+          course_title: string | null
           custom_note: string | null
           director_name: string | null
+          duration_label: string | null
           end_date: string | null
           enrolment_id: string | null
           id: string
           issue_date: string
           issued_at: string
+          program_type: string | null
           revoke_reason: string | null
           revoked_at: string | null
           revoked_by: string | null
@@ -369,18 +372,22 @@ export type Database = {
           student_id: string
           student_name: string
           student_register_id: number
+          studio: string | null
           trainer_name: string | null
         }
         Insert: {
           certificate_id: string
           course_name: string
+          course_title?: string | null
           custom_note?: string | null
           director_name?: string | null
+          duration_label?: string | null
           end_date?: string | null
           enrolment_id?: string | null
           id?: string
           issue_date?: string
           issued_at?: string
+          program_type?: string | null
           revoke_reason?: string | null
           revoked_at?: string | null
           revoked_by?: string | null
@@ -389,18 +396,22 @@ export type Database = {
           student_id: string
           student_name: string
           student_register_id: number
+          studio?: string | null
           trainer_name?: string | null
         }
         Update: {
           certificate_id?: string
           course_name?: string
+          course_title?: string | null
           custom_note?: string | null
           director_name?: string | null
+          duration_label?: string | null
           end_date?: string | null
           enrolment_id?: string | null
           id?: string
           issue_date?: string
           issued_at?: string
+          program_type?: string | null
           revoke_reason?: string | null
           revoked_at?: string | null
           revoked_by?: string | null
@@ -409,6 +420,7 @@ export type Database = {
           student_id?: string
           student_name?: string
           student_register_id?: number
+          studio?: string | null
           trainer_name?: string | null
         }
         Relationships: [
@@ -578,6 +590,7 @@ export type Database = {
       courses: {
         Row: {
           category_id: string | null
+          certificate_name: string | null
           created_at: string
           description: string | null
           duration: string | null
@@ -585,10 +598,13 @@ export type Database = {
           gst_inclusive: boolean
           id: string
           name: string
+          program_type: string
+          studio: string
           updated_at: string
         }
         Insert: {
           category_id?: string | null
+          certificate_name?: string | null
           created_at?: string
           description?: string | null
           duration?: string | null
@@ -596,10 +612,13 @@ export type Database = {
           gst_inclusive?: boolean
           id: string
           name: string
+          program_type?: string
+          studio?: string
           updated_at?: string
         }
         Update: {
           category_id?: string | null
+          certificate_name?: string | null
           created_at?: string
           description?: string | null
           duration?: string | null
@@ -607,6 +626,8 @@ export type Database = {
           gst_inclusive?: boolean
           id?: string
           name?: string
+          program_type?: string
+          studio?: string
           updated_at?: string
         }
         Relationships: [
@@ -1961,8 +1982,10 @@ export type Database = {
       is_working_day: { Args: { p_date: string }; Returns: boolean }
       issue_certificate: {
         Args: {
+          p_course_title?: string
           p_custom_note: string
           p_director_name: string
+          p_duration?: string
           p_end_date: string
           p_issue_date: string
           p_skills: string[]
@@ -1977,6 +2000,7 @@ export type Database = {
         Args: never
         Returns: {
           category_id: string | null
+          certificate_name: string | null
           created_at: string
           description: string | null
           duration: string | null
@@ -1984,6 +2008,8 @@ export type Database = {
           gst_inclusive: boolean
           id: string
           name: string
+          program_type: string
+          studio: string
           updated_at: string
         }[]
         SetofOptions: {
@@ -2053,14 +2079,17 @@ export type Database = {
           credential_id: string
           director_name: string
           document_type: string
+          duration_label: string
           end_date: string
           invoice_number: string
           issue_date: string
           issuer_name: string
+          program_type: string
           skills: string[]
           start_date: string
           status: string
           student_name: string
+          studio: string
           trainer_name: string
         }[]
       }

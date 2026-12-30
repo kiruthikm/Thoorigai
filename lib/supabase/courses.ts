@@ -5,7 +5,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
  * them: the database hides it (20261214120000_shared_rate_limits_and_hidden_course_fees), and
  * admins and moderators read it through manager_courses().
  */
-export const COURSE_PUBLIC_COLUMNS = 'id,name,duration,description,gst_inclusive,created_at,updated_at,category_id'
+export const COURSE_PUBLIC_COLUMNS =
+  'id,name,duration,description,gst_inclusive,created_at,updated_at,category_id,studio,program_type,certificate_name'
 
 // The builder type of an untyped courses select (rows are loosely typed, as for students).
 const untypedCoursesSelect = (client: SupabaseClient) => client.from('courses').select('*')

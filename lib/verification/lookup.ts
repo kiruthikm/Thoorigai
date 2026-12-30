@@ -37,7 +37,7 @@ const cachedRow = unstable_cache(
     if (error) throw error
     return Array.isArray(data) ? (data[0] ?? null) : null
   },
-  ['public-verify-document', '20270106120000'],
+  ['public-verify-document', '20270107120000'],
   { tags: [CREDENTIALS_CACHE_TAG], revalidate: CREDENTIAL_CACHE_SECONDS },
 )
 
@@ -80,7 +80,7 @@ const cachedInvoice = unstable_cache(
     if (error) throw error
     return (data as InvoiceRow | null) ?? null
   },
-  ['public-verify-invoice', '20270106120000'],
+  ['public-verify-invoice', '20270107120000'],
   { tags: [CREDENTIALS_CACHE_TAG], revalidate: CREDENTIAL_CACHE_SECONDS },
 )
 
@@ -96,7 +96,7 @@ const cachedRefund = unstable_cache(
     if (error) throw error
     return (data as RefundRow | null) ?? null
   },
-  ['public-verify-refund', '20270106120000'],
+  ['public-verify-refund', '20270107120000'],
   { tags: [CREDENTIALS_CACHE_TAG], revalidate: CREDENTIAL_CACHE_SECONDS },
 )
 

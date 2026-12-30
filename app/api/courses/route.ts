@@ -8,6 +8,7 @@ import { revalidateTag } from 'next/cache'
 import { randomUUID } from 'node:crypto'
 import { ConflictError, NotFoundError } from '@/lib/http/errors'
 import { selectCourses } from '@/lib/supabase/courses'
+import { courseStudioFields } from '@/lib/studios'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Tables } from '@/lib/supabase/database.types'
 
@@ -36,6 +37,7 @@ function courseResponse(data: Tables<'courses'> & { category: { name: string } |
     gstInclusive: Boolean(data.gst_inclusive),
     categoryId: data.category_id ?? null,
     categoryName: data.category?.name ?? null,
+    ...courseStudioFields(data),
   }
 }
 
@@ -86,6 +88,7 @@ export const GET = withApi(
       gstInclusive: course.gst_inclusive,
       categoryId: course.category_id ?? null,
       categoryName: course.category?.name ?? null,
+      ...courseStudioFields(course),
     }))
     return apiResult(courses, { meta: paginationMeta(count ?? 0, pagination) })
   },
@@ -108,6 +111,9 @@ export const POST = withApi(
         description: body.description,
         gst_inclusive: body.gstInclusive,
         category_id: body.categoryId ?? null,
+        studio: body.studio,
+        program_type: body.programType,
+        certificate_name: body.certificateName || null,
       })
       .select('id')
       .single()
@@ -131,6 +137,9 @@ export const PATCH = withApi(
         description: body.description,
         gst_inclusive: body.gstInclusive,
         category_id: body.categoryId ?? null,
+        studio: body.studio,
+        program_type: body.programType,
+        certificate_name: body.certificateName === undefined ? undefined : body.certificateName || null,
       })
       .eq('id', body.id)
       .select('id')

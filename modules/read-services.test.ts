@@ -131,7 +131,18 @@ describe('read-only domain services', () => {
       count: 1,
     })
     await expect(listCoursePage(opts)).resolves.toEqual({
-      data: [{ id: 'C1', name: 'Web', fee: 123.45, duration: '3m', description: undefined, gstInclusive: false }],
+      data: [
+        {
+          id: 'C1',
+          name: 'Web',
+          fee: 123.45,
+          duration: '3m',
+          description: undefined,
+          gstInclusive: false,
+          studio: 'learning',
+          programType: 'course',
+        },
+      ],
       totalCount: 1,
     })
     setResults('courses', {

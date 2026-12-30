@@ -56,6 +56,9 @@ describe('course form', () => {
         description: 'x',
         gstInclusive: true,
         categoryId: null,
+        studio: 'learning',
+        programType: 'course',
+        certificateName: '',
       },
     })
   })

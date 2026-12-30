@@ -7,6 +7,22 @@
 
 Bulk issue by batch is not implemented.
 
+## Studios and wording
+
+Every course belongs to a studio (**Learning**, **Product** or **Marketing**) and is either a course or an internship; both are chosen on the course form. Picking an internship category sets Product Studio and Internship.
+
+|           | Course                                 | Internship                                |
+| --------- | -------------------------------------- | ----------------------------------------- |
+| Title     | Certificate of Completion              | Certificate of Internship                 |
+| Sentence  | … completed the 3-month X Program at … | … completed a 4-week internship in X at … |
+| Issuer    | ThoorigAI Infotech – Learning Studio   | ThoorigAI Infotech – Product Studio       |
+| Signatory | Trainer                                | Internship Mentor                         |
+| Number    | TAI-LS-2027-0001 (MS for Marketing)    | TAI-PS-2027-0001                          |
+
+One sequence numbers all three studios. The issue page prefills the printed name (the course's **Name on certificate**, or its name) and the duration (from the course length); both can be changed before saving, and an empty duration is left out.
+
+The certificate stores its studio, type, printed name and duration when it is issued, so changing a course never rewrites one. Certificates issued before studios have none of these and are drawn as they always were: no studio line, "at ThoorigAI Infotech LLP", and numbers without a studio code.
+
 ## How the certificate looks
 
 The certificate is drawn live from one component, `CertificateArtwork`, so a design change reaches every certificate at once, including ones issued earlier. Nothing about the design is stored in the database. The same component is used by the admin print page, the public `/verify/<code>` page and the PDF download. It is a 620 x 877 px design (A4 portrait); printing scales it by 1.28 to fill the page.

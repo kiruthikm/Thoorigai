@@ -120,7 +120,7 @@ select lives_ok($$ select public.admin_revoke_certificate(
 select lives_ok($$ select public.issue_certificate((select register_id from public.students where name = 'DF Paid'),
   null, null, null, null, null, null, null, 'df-cert-0004') $$, 'a replacement can be issued after revoking');
 reset role;
-select ok((select bool_and(certificate_id ~ ('^TAI-' || to_char(public.india_today(), 'YYYY') || '-\d{4,}$')) from public.certificates where student_name = 'DF Paid'),
+select ok((select bool_and(certificate_id ~ ('^TAI-LS-' || to_char(public.india_today(), 'YYYY') || '-\d{4,}$')) from public.certificates where student_name = 'DF Paid'),
   'certificate numbers come from the database');
 select is((select string_agg(d.status || ':' || (c.revoked_at is not null)::text, ',' order by d.status) from public.certificates c join public.verifiable_documents d on d.reference_id = c.id::text where c.student_name = 'DF Paid'),
   'active:false,revoked:true', 'each certificate has a verification record; the revoked one is invalid');
