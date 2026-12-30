@@ -149,6 +149,10 @@ The repository includes `supabase/config.toml`; `pnpm test:ci` uses only this lo
 - `issue_certificate` takes an optional printed name and duration, and `public_verify_document` returns three more columns at the end, so the version still deployed keeps working.
 - Rollback notes are at the top of the file. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
 
+## Course renames that only change capitals
+
+`20270108120000_course_rename_capitals.sql` replaces the rename trigger on `courses`, which ignored a change of capitals only and left students with the old spelling. It changes no data. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
+
 ## Before a remote push
 
 1. Confirm the CLI is linked to the intended staging Supabase project and inspect `pnpm exec supabase migration list --linked`.

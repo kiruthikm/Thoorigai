@@ -37,18 +37,18 @@ describe('student names', () => {
   const enrol = { phone: '9876543210', course: 'Web', total: 1 }
 
   it('tidies a dot typed where a space belongs, on registration', () => {
-    expect(studentSchema.parse({ ...enrol, name: 'JOHN SAMUEL.J' }).name).toBe('JOHN SAMUEL J')
-    expect(studentSchema.parse({ ...enrol, name: '  JAISHNAVI P.M ' }).name).toBe('JAISHNAVI P M')
+    expect(studentSchema.parse({ ...enrol, name: 'JOHN SAMUEL.J' }).name).toBe('John Samuel J')
+    expect(studentSchema.parse({ ...enrol, name: '  JAISHNAVI P.M ' }).name).toBe('Jaishnavi P M')
   })
 
   it('tidies it on edit, and leaves a name alone when it is not part of the edit', () => {
-    expect(studentUpdateSchema.parse({ name: 'NAVITHA.U' })).toEqual({ name: 'NAVITHA U' })
+    expect(studentUpdateSchema.parse({ name: 'NAVITHA.U' })).toEqual({ name: 'Navitha U' })
     expect(studentUpdateSchema.parse({ batch: '2026-12-19' })).toEqual({ batch: '2026-12-19' })
   })
 
   it('keeps a name that needs no tidying, including usual initials', () => {
     expect(studentSchema.parse({ ...enrol, name: 'Asha' }).name).toBe('Asha')
-    expect(studentSchema.parse({ ...enrol, name: 'A.K. KUMAR' }).name).toBe('A.K. KUMAR')
+    expect(studentSchema.parse({ ...enrol, name: 'A.K. KUMAR' }).name).toBe('A.K. Kumar')
   })
 
   it('still requires a name', () => {
@@ -297,5 +297,15 @@ describe('validation schemas', () => {
 
     // Invalid: excessively long (> 128 chars)
     expect(passwordSchema.safeParse('A1' + 'x'.repeat(128)).success).toBe(false)
+  })
+})
+
+describe('course names', () => {
+  const course = { fee: 1000, duration: '6 weeks' }
+
+  it('are written normally as they are saved, with the name on the certificate', () => {
+    const saved = courseSchema.parse({ ...course, name: 'DIGITAL MARKETING WITH Ai', certificateName: 'data ANALYST' })
+    expect(saved).toMatchObject({ name: 'Digital Marketing with AI', certificateName: 'Data Analyst' })
+    expect(courseSchema.safeParse({ ...course, name: '   ' }).success).toBe(false)
   })
 })
