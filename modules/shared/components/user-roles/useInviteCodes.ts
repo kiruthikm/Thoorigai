@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { InviteCode } from '@/lib/types'
 import { apiErrorMessage } from '@/lib/api/error-message'
+import { fetchWithMfa } from '@/lib/auth/mfa-prompt'
 import { redirectIfMfaAsked } from '@/lib/auth/mfa-redirect'
 import type { GeneratedInvite } from './model'
 
@@ -43,7 +44,7 @@ export function useInviteCodes({ onError, onSuccess }: Notify) {
   const generate = async (input: GenerateInviteInput): Promise<GeneratedInvite | null> => {
     onError('')
     try {
-      const response = await fetch('/api/admin/invite-codes', {
+      const response = await fetchWithMfa('/api/admin/invite-codes', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

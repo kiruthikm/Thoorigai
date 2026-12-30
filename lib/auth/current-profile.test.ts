@@ -1,10 +1,15 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   user: { id: 'u1' } as null | { id: string; created_at?: string },
   authError: null as Error | null,
   profile: { id: 'u1', role: 'staff', full_name: null } as any,
   profileError: null as Error | null,
+  aal: 'aal2',
+  requestedPath: null as string | null,
+}))
+vi.mock('next/headers', () => ({
+  headers: async () => new Headers(mocks.requestedPath ? { 'x-requested-path': mocks.requestedPath } : {}),
 }))
 vi.mock('server-only', () => ({}))
 vi.mock('next/navigation', () => ({
@@ -14,7 +19,10 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
-    auth: { getUser: async () => ({ data: { user: mocks.user }, error: mocks.authError }) },
+    auth: {
+      getUser: async () => ({ data: { user: mocks.user }, error: mocks.authError }),
+      getClaims: async () => ({ data: { claims: { aal: mocks.aal } } }),
+    },
     from: () => ({
       select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: mocks.profile, error: mocks.profileError }) }) }),
     }),
@@ -29,7 +37,10 @@ describe('current profile and permission guard', () => {
     mocks.authError = null
     mocks.profile = { id: 'u1', role: 'staff', full_name: null }
     mocks.profileError = null
+    mocks.aal = 'aal2'
+    mocks.requestedPath = null
   })
+  afterEach(() => vi.unstubAllEnvs())
 
   it('maps the signed-in profile and defaults an empty display name', async () => {
     await expect(getCurrentProfile()).resolves.toEqual({
@@ -63,6 +74,21 @@ describe('current profile and permission guard', () => {
       await expect(getCurrentProfile()).rejects.toThrow('REDIRECT:/login')
     },
   )
+
+  it.each([
+    ['/settings/users?filter=staff', '/mfa?next=%2Fsettings%2Fusers%3Ffilter%3Dstaff'],
+    ['/', '/mfa'],
+    ['/api/notifications', '/mfa'],
+    ['//evil.example', '/mfa'],
+    [null, '/mfa'],
+  ])('asks for a sign-in code, then comes back to %s', async (requested, target) => {
+    vi.stubEnv('MFA_REQUIRED', 'true')
+    mocks.profile = { id: 'u1', role: 'admin', full_name: 'A' }
+    mocks.requestedPath = requested
+    await expect(getCurrentProfile()).resolves.toMatchObject({ role: 'admin' })
+    mocks.aal = 'aal1'
+    await expect(getCurrentProfile()).rejects.toThrow(new Error(`REDIRECT:${target}`))
+  })
 
   it('returns an authorized profile and explains a denied page', async () => {
     await expect(requirePermission('students', 'read')).resolves.toMatchObject({ role: 'staff' })

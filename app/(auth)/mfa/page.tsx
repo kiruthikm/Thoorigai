@@ -5,6 +5,7 @@ import { AlertCircle } from 'lucide-react'
 import { AuthShell } from '@/components/auth/AuthShell'
 import { safeNextPath } from '@/lib/auth/next-path'
 import { apiErrorMessage } from '@/lib/api/error-message'
+import { signInCodeDigits, verifySignInCode } from '@/lib/auth/mfa-prompt'
 
 type Setup = { factorId: string; qrCode?: string; secret?: string }
 
@@ -48,13 +49,7 @@ export default function MfaPage() {
     setError(null)
     setLoading(true)
     try {
-      const response = await fetch('/api/auth/mfa/verify', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ factorId: setup.factorId, code: value }),
-      })
-      const body = await response.json().catch(() => null)
-      if (!response.ok) throw new Error(apiErrorMessage(body, 'That code did not work. Try again.'))
+      await verifySignInCode(setup.factorId, value)
       const next = safeNextPath(new URLSearchParams(window.location.search).get('next'))
       window.location.replace(next.startsWith('/mfa') ? '/' : next)
     } catch (err) {
@@ -72,7 +67,7 @@ export default function MfaPage() {
 
   // Typing, pasting or auto-filling the sixth digit signs in without another click.
   const handleCodeChange = (value: string) => {
-    const digits = value.replace(/\D/g, '').slice(0, 6)
+    const digits = signInCodeDigits(value)
     setCode(digits)
     if (digits.length === 6) void verify(digits)
   }

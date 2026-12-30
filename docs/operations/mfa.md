@@ -6,7 +6,7 @@ Admins and moderators enter a 6-digit code from an authenticator app after their
 
 - **First sign-in:** a QR code to scan with Google Authenticator, Microsoft Authenticator or similar, then the code it shows.
 - **Every sign-in after that:** just the code.
-- **Before a high-risk change** (roles, admin or moderator invite codes, password-reset links, removing a user, resetting someone's code, GST, brand settings): the code again if it was last entered more than 15 minutes ago. Save the change again after entering it.
+- **Before a high-risk change** (roles, admin or moderator invite codes, password-reset links, removing a user, resetting someone's code, GST, brand settings): the code again if it was last entered more than 15 minutes ago. It is asked for on the same page, and the change is saved once the code is accepted.
 
 ## Lost or new phone
 
@@ -41,7 +41,7 @@ and remove the `require_mfa` policies from the tables (see `supabase/migrations/
 
 | Layer        | Rule                                                                                  |
 | ------------ | ------------------------------------------------------------------------------------- |
-| Pages        | `getCurrentProfile` sends admins and moderators without a code to `/mfa`              |
+| Pages        | `getCurrentProfile` sends admins and moderators without a code to `/mfa`, then back   |
 | API          | `withApi` answers `403 MFA_REQUIRED`, or `MFA_REAUTH_REQUIRED` for a high-risk change |
 | Database     | An account with a code set up can read only its own profile until the code is entered |
 | File storage | Same rule                                                                             |
