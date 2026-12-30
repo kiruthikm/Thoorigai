@@ -1,16 +1,19 @@
-import type { Payment, Student } from '@/lib/types'
+import type { Payment, Refund, Student } from '@/lib/types'
 import { ArrowRight, CheckCircle2, CircleDollarSign, FileCheck2 } from 'lucide-react'
 import Link from 'next/link'
 import { Button, buttonVariants } from '@/components/ui/button'
-import { money } from '@/lib/formatters'
+import { exactMoney, money } from '@/lib/formatters'
 import { PaymentsTable } from '@/components/shared/PaymentsTable'
+import { formatIndiaDate } from '@/lib/dates'
 import { percentageOfRupees } from '@/lib/money'
+import { refundHref } from '@/lib/refunds'
 import { FeeSplitBar } from '../FeeBar'
 import { hasDropped, isOnHold, isStudying } from '@/lib/study-status'
 
 export function StudentFeeSummary({
   student,
   history,
+  refunds = [],
   balance,
   gstRate,
   isStaff,
@@ -21,6 +24,8 @@ export function StudentFeeSummary({
   student: Student
   /** This student's payments. */
   history: Payment[]
+  /** Money given back to them, newest first. */
+  refunds?: Refund[]
   balance: number
   gstRate: number
   isStaff: boolean
@@ -30,6 +35,7 @@ export function StudentFeeSummary({
   certificateId?: string | null
 }) {
   const studying = isStudying(student)
+  const refunded = refunds.filter((r) => !r.cancelledAt).reduce((sum, r) => sum + r.grandTotal, 0)
   const owedLabel = studying
     ? 'Outstanding dues'
     : isOnHold(student)
@@ -112,6 +118,12 @@ export function StudentFeeSummary({
                   {history.length} installment{history.length === 1 ? '' : 's'}
                 </strong>
               </div>
+              {refunded > 0 && (
+                <div className="flex justify-between">
+                  <span>Refunded</span>
+                  <strong className="text-slate-900 font-semibold">{exactMoney(refunded)}</strong>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span>Settled</span>
                 <strong className="text-emerald-700 font-semibold">
@@ -188,6 +200,41 @@ export function StudentFeeSummary({
         </div>
         <PaymentsTable payments={history} />
       </div>
+
+      {refunds.length > 0 && (
+        <div className="panel mt-4">
+          <div className="panel-header">
+            <div>
+              <h2>Refunds</h2>
+            </div>
+          </div>
+          <ul className="divide-y divide-[var(--border)] px-5 pb-2 text-xs">
+            {refunds.map((refund) => (
+              <li key={refund.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-3">
+                <Link
+                  href={refundHref(refund.number)}
+                  className="inline-flex min-h-[28px] items-center font-mono font-semibold text-[var(--g1)] hover:underline"
+                >
+                  {refund.number}
+                </Link>
+                <span className="text-[var(--mute)]">
+                  {formatIndiaDate(refund.refundDate)} · {refund.method}
+                </span>
+                <span className="ml-auto font-bold text-[var(--text)]">
+                  {refund.cancelledAt ? (
+                    <>
+                      <s className="text-[var(--mute)]">{exactMoney(refund.grandTotal)}</s>{' '}
+                      <span className="text-[var(--danger)]">Cancelled</span>
+                    </>
+                  ) : (
+                    exactMoney(refund.grandTotal)
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </section>
   )
 }

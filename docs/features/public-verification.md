@@ -40,9 +40,15 @@ Every certificate and invoice gets a random verification code when it is issued.
 
 A verifier can compare the amount with the PDF they were given, so an edited invoice amount does not pass as genuine.
 
+An invoice that was refunded since also shows how much.
+
+### Verified refund receipt
+
+The receipt as printed, with the invoices it is taken from and the GST taken back. The reason for the refund is never sent to the public page.
+
 ### Not verified
 
-Unknown, malformed, revoked (certificates) and cancelled (invoices) codes all show the same "We couldn't verify this credential" page. The page never says that a code once existed or why it stopped verifying.
+Unknown, malformed, revoked (certificates) and cancelled (invoices and refunds) codes all show the same "We couldn't verify this credential" page. The page never says that a code once existed or why it stopped verifying.
 
 ### Temporarily unavailable
 
@@ -99,7 +105,7 @@ A certificate link is a bearer link: whoever has it sees the holder's name, cour
 
 ## Revoking and cancelling
 
-- **Revoking a certificate** (admins, with a reason) or **cancelling an invoice** makes its page show "We couldn't verify this credential" straight away. Those routes clear the page cache (`lib/verification/invalidate.ts`, with `expire: 0`, so no visitor is shown the old answer).
+- **Revoking a certificate** (admins, with a reason) or **cancelling an invoice or a refund** makes its page show "We couldn't verify this credential" straight away. Those routes clear the page cache (`lib/verification/invalidate.ts`, with `expire: 0`, so no visitor is shown the old answer).
 - **Other changes that clear the cache:** editing a student (invoice pages show the student's current name and course) and saving brand settings (the issuer name).
 - **Changes made outside the app**, such as an edit in the SQL editor, show within 5 minutes.
 - **Copies already shared:** LinkedIn and other sites may keep a cached preview image for a while.

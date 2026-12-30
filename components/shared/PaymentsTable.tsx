@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation'
 import { InvoiceLink, invoiceHref } from '@/components/shared/InvoiceLink'
 import type { Payment } from '@/lib/types'
-import { money } from '@/lib/formatters'
+import { exactMoney, money } from '@/lib/formatters'
+import { refundedAmount } from '@/lib/refunds'
 
 function formatPaymentType(p: Payment, index?: number): { title: string; isFull: boolean } {
   if (p.paymentType) {
@@ -109,7 +110,14 @@ export function PaymentsTable({ payments, compact = false }: { payments: Payment
                         <s className="text-[var(--mute)]">{money(p.amount)}</s> Cancelled
                       </span>
                     ) : (
-                      <span className="amount text-xs font-bold text-[var(--text-heading)]">{money(p.amount)}</span>
+                      <>
+                        <span className="amount text-xs font-bold text-[var(--text-heading)]">{money(p.amount)}</span>
+                        {p.refunds && (
+                          <small className="block text-[11px] text-[var(--mute)]">
+                            {exactMoney(refundedAmount(p))} refunded
+                          </small>
+                        )}
+                      </>
                     )}
                   </td>
                 </tr>

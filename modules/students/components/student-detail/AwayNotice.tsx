@@ -10,12 +10,18 @@ export function AwayNotice({
   reason,
   canDrop,
   onAction,
+  onRefund,
+  noRefund,
 }: {
   student: Student
   reason?: string
   /** Admins and moderators: they drop students and bring back the ones who dropped. */
   canDrop: boolean
   onAction: (mode: StudyStatusDialogMode) => void
+  /** Set when the student can be given money back. */
+  onRefund?: () => void
+  /** Why they cannot, when they have paid. */
+  noRefund?: string
 }) {
   if (isStudying(student) || !student.awaySince) return null
   const dropped = hasDropped(student)
@@ -39,6 +45,7 @@ export function AwayNotice({
           </p>
         )}
         {reason && <p className="[overflow-wrap:anywhere]">{reason}</p>}
+        {noRefund && <p className="text-[var(--mute)]">{noRefund}</p>}
       </div>
       <div className="flex shrink-0 flex-wrap items-center gap-2">
         {!dropped && (
@@ -49,6 +56,11 @@ export function AwayNotice({
         {!dropped && canDrop && (
           <Button variant="outline" size="sm" onClick={() => onAction('drop')} className="text-xs font-semibold">
             Dropped out
+          </Button>
+        )}
+        {onRefund && (
+          <Button variant="outline" size="sm" onClick={onRefund} className="text-xs font-semibold">
+            Refund
           </Button>
         )}
         {(!dropped || canDrop) && (

@@ -79,7 +79,7 @@ export function StudentProfileHero({
               <h1 className="min-w-0 text-2xl font-bold text-slate-900 tracking-tight leading-tight [overflow-wrap:anywhere]">
                 {student.name}
               </h1>
-              {!student.moneyHidden && <Status status={student.status} />}
+              {!student.moneyHidden && <Status status={student.status} studyStatus={student.studyStatus} />}
             </div>
 
             <div className="flex items-center gap-2 flex-wrap text-sm mt-1.5">

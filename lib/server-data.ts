@@ -5,6 +5,7 @@ import { normalizeJoined } from '@/lib/supabase/relations'
 import { pagePagination } from '@/lib/pagination'
 import { selectStudents } from '@/lib/supabase/students'
 import { paiseToRupees } from '@/lib/money'
+import { PAYMENT_REFUNDS_SELECT, paymentRefundsFromRow } from '@/lib/refunds'
 import { decodeCursor, encodeCursor } from '@/lib/pagination'
 import { z } from 'zod'
 import { formatIndiaDate, indiaToday, isIsoDate } from '@/lib/dates'
@@ -122,6 +123,7 @@ export function paymentFromRow(row: Record<string, unknown>): Payment {
     verification_code: row.verification_code ? String(row.verification_code) : undefined,
     cancelledAt: row.cancelled_at ? String(row.cancelled_at) : undefined,
     cancelReason: row.cancel_reason ? String(row.cancel_reason) : undefined,
+    refunds: paymentRefundsFromRow(row.refund_items),
     paymentType: row.payment_type ? String(row.payment_type) : undefined,
     instanceNumber:
       row.instance_number !== undefined && row.instance_number !== null ? Number(row.instance_number) : undefined,
@@ -338,7 +340,7 @@ export async function listPayments(
       transaction_id, custom_note, payment_type, instance_number, gst_rate, cgst, sgst,
       gst_inclusive, taxable_value, grand_total, cancelled_at, cancel_reason,
       students!payments_student_id_fkey ( id, name, course ),
-      ${PAYMENT_PARTS_SELECT}
+      ${PAYMENT_PARTS_SELECT}, ${PAYMENT_REFUNDS_SELECT}
     `,
     options.keyset ? undefined : { count: 'exact' },
   )

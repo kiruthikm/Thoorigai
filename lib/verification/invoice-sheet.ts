@@ -12,6 +12,8 @@ export type InvoiceRow = {
   payment: Record<string, unknown>
   student: { register_id: number; name: string; phone: string | null; course: string | null }
   balance_after: number
+  /** How much of it was given back since. */
+  refunded?: number
   gstin: string | null
   current_gst_rate: number
 }
@@ -39,4 +41,9 @@ export function invoiceSheetFromRow(code: string, row: InvoiceRow) {
   }
   const amounts = invoiceAmounts(payment, form.grossAmount, Number(row.current_gst_rate))
   return { form, ...amounts, gstin: row.gstin, balanceAfter: paiseToRupees(Number(row.balance_after)) }
+}
+
+/** Rupees given back on the invoice since it was issued. */
+export function invoiceRefunded(row: Pick<InvoiceRow, 'refunded'>): number {
+  return paiseToRupees(Number(row.refunded ?? 0))
 }

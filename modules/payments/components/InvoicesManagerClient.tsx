@@ -7,7 +7,8 @@ import { useLiveSearch } from '@/lib/hooks/useLiveSearch'
 import { SlidingTabList, tabState } from '@/components/shared/SlidingTabList'
 import { Receipt, Banknote, Search, Calendar, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { ViewModeToggle } from '@/components/shared/ViewModeToggle'
-import { money } from '@/lib/formatters'
+import { exactMoney, money } from '@/lib/formatters'
+import { refundedAmount } from '@/lib/refunds'
 import { paymentMethodLabel } from '@/lib/payment-parts'
 import { CategoryBadge } from '@/components/CategoryBadge'
 import { InvoiceTableRow } from './InvoiceTableRow'
@@ -68,9 +69,9 @@ export function InvoicesManagerClient({
   const [startDateInput, setStartDateInput] = useState(initialStartDate)
   const [endDateInput, setEndDateInput] = useState(initialEndDate)
 
-  // Cancelled invoices stay listed but collected nothing, so they are left out of the total.
+  // Cancelled invoices stay listed but collected nothing, so they are left out of the total. Refunds come off it.
   const pageTotal = useMemo(
-    () => payments.filter((p) => !p.cancelledAt).reduce((acc, p) => acc + (p.amount || 0), 0),
+    () => payments.filter((p) => !p.cancelledAt).reduce((acc, p) => acc + (p.amount || 0) - refundedAmount(p), 0),
     [payments],
   )
 
@@ -393,7 +394,11 @@ export function InvoicesManagerClient({
                         Cancelled
                       </span>
                     ) : (
-                      <span className="inline-flex items-center text-[11px] font-bold text-emerald-700">Paid</span>
+                      <span
+                        className={`inline-flex items-center text-[11px] font-bold ${p.refunds ? 'text-[var(--mute)]' : 'text-emerald-700'}`}
+                      >
+                        {p.refunds ? `${exactMoney(refundedAmount(p))} refunded` : 'Paid'}
+                      </span>
                     )}
                   </div>
 

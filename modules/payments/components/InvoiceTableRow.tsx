@@ -3,7 +3,8 @@
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import type { Payment } from '@/lib/types'
-import { money } from '@/lib/formatters'
+import { exactMoney, money } from '@/lib/formatters'
+import { refundedAmount } from '@/lib/refunds'
 import { paymentMethodLabel } from '@/lib/payment-parts'
 import { CategoryBadge } from '@/components/CategoryBadge'
 import { InvoiceLink, invoiceHref } from '@/components/shared/InvoiceLink'
@@ -59,7 +60,14 @@ export function InvoiceTableRow({
             <span className="ml-1 text-[11px] font-bold text-red-700">Cancelled</span>
           </span>
         ) : (
-          money(payment.amount)
+          <>
+            {money(payment.amount)}
+            {payment.refunds && (
+              <span className="block text-[11px] font-semibold text-[var(--mute)]">
+                {exactMoney(refundedAmount(payment))} refunded
+              </span>
+            )}
+          </>
         )}
       </td>
     </tr>

@@ -10,10 +10,12 @@ import {
   ShieldAlert,
   ShieldX,
   Sparkles,
+  Undo2,
   UserRound,
 } from 'lucide-react'
 import Image from 'next/image'
 import { brand } from '@/lib/brand'
+import { rupeesToPaise } from '@/lib/money'
 import {
   type Credential,
   credentialUrl,
@@ -22,12 +24,13 @@ import {
   linkedInAddToProfileUrl,
   linkedInShareUrl,
 } from '@/lib/verification/credential'
-import { lookupCredential, lookupInvoiceSheet } from '@/lib/verification/lookup'
+import { lookupCredential, lookupInvoiceSheet, lookupRefundSheet } from '@/lib/verification/lookup'
 import { CertificateArtwork, DEFAULT_CERTIFICATE_SKILLS } from '@/modules/certificates/components/CertificateArtwork'
 import { CERTIFICATE_QR_OPTIONS } from '@/modules/certificates/qr'
 import { VerifyChrome } from '../VerifyChrome'
 import { VerifyCodeForm } from '../VerifyCodeForm'
 import { InvoiceCopy } from '@/modules/payments/components/InvoiceCopy'
+import { RefundCopy } from '@/modules/payments/components/RefundCopy'
 import { CredentialActions } from './CredentialActions'
 import { pdfFileName } from './download-certificate'
 import { DocumentStage } from './DocumentStage'
@@ -36,6 +39,12 @@ import '@/modules/payments/invoice-paper.css'
 type Params = { params: Promise<{ code: string }> }
 type Valid = Extract<Credential, { status: 'valid' }>
 
+const KIND_LABEL: Record<Valid['kind'], string> = {
+  certificate: 'certificate',
+  invoice: 'invoice',
+  refund: 'refund receipt',
+}
+
 export async function generateMetadata({ params }: Params): Promise<Metadata> {
   const { code } = await params
   const credential = await lookupCredential(code)
@@ -43,15 +52,20 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     return { title: 'Credential not verified', robots: { index: false, follow: false } }
   }
 
-  const what = credential.kind === 'certificate' ? credential.courseName || 'Certificate' : 'Invoice'
+  const what =
+    credential.kind === 'certificate'
+      ? credential.courseName || 'Certificate'
+      : credential.kind === 'refund'
+        ? 'Refund'
+        : 'Invoice'
   const title =
     credential.kind === 'certificate'
       ? `${credential.holderName}, ${what}`
-      : `Invoice ${credential.invoiceNumber ?? ''}, ${credential.holderName}`
+      : `${what} ${credential.invoiceNumber ?? ''}, ${credential.holderName}`
   const description =
     credential.kind === 'certificate'
       ? `Verified certificate issued to ${credential.holderName} by ${credential.issuerName} on ${formatCredentialDate(credential.issueDate)}.`
-      : `Verified invoice issued by ${credential.issuerName} on ${formatCredentialDate(credential.issueDate)}.`
+      : `Verified ${KIND_LABEL[credential.kind]} issued by ${credential.issuerName} on ${formatCredentialDate(credential.issueDate)}.`
   const url = credentialUrl(credential.code)
 
   return {
@@ -96,9 +110,9 @@ function VerifiedBanner({ kind, issuerName }: { kind: Valid['kind']; issuerName:
     <div className="flex items-start gap-3 rounded-2xl border border-[#b7dcc7] bg-[#e8f4ee] p-4 text-[#14532d]">
       <BadgeCheck size={22} className="shrink-0 text-[#1b7a4b]" />
       <div>
-        <div className="text-sm font-bold">{kind === 'certificate' ? 'Verified certificate' : 'Verified invoice'}</div>
+        <div className="text-sm font-bold">Verified {KIND_LABEL[kind]}</div>
         <div className="text-xs">
-          This {kind} was issued by {issuerName} and is valid. Checked {formatCredentialDate(todayIso())}.
+          This {KIND_LABEL[kind]} was issued by {issuerName} and is valid. Checked {formatCredentialDate(todayIso())}.
         </div>
       </div>
     </div>
@@ -248,7 +262,7 @@ async function InvoiceView({ credential }: { credential: Valid }) {
   const sheet = await lookupInvoiceSheet(credential.code)
   if (!sheet) return <Unavailable />
   const qrCode = await verificationQr(url)
-  const number = sheet.form.invoiceNumber
+  const number = sheet.copy.form.invoiceNumber
   const date = formatCredentialDate(credential.issueDate)
   const amount = credential.amountPaise === null ? null : formatRupees(credential.amountPaise)
 
@@ -267,7 +281,7 @@ async function InvoiceView({ credential }: { credential: Valid }) {
           >
             <article className="ttk-invoice-paper">
               <InvoiceCopy
-                {...sheet}
+                {...sheet.copy}
                 qrCode={qrCode}
                 verificationCode={credential.code}
                 copy="Customer Copy"
@@ -302,6 +316,11 @@ async function InvoiceView({ credential }: { credential: Valid }) {
               {amount}
             </Detail>
           )}
+          {sheet.refunded > 0 && (
+            <Detail icon={<Undo2 size={16} />} label="Refunded since">
+              {formatRupees(rupeesToPaise(sheet.refunded))}
+            </Detail>
+          )}
           {credential.courseName && (
             <Detail icon={<FileCheck2 size={16} />} label="For" wide>
               {credential.courseName}
@@ -325,6 +344,74 @@ async function InvoiceView({ credential }: { credential: Valid }) {
   )
 }
 
+async function RefundView({ credential }: { credential: Valid }) {
+  const sheet = await lookupRefundSheet(credential.code)
+  if (!sheet) return <Unavailable />
+  const url = credentialUrl(credential.code)
+  const qrCode = await verificationQr(url)
+  const { refund, gstin } = sheet
+
+  return (
+    <div className="verify-invoice mx-auto grid max-w-[84rem] gap-5 lg:grid-cols-[minmax(0,56rem)_minmax(0,25rem)] lg:justify-center lg:gap-x-8">
+      <div className="min-w-0 space-y-5">
+        <VerifiedBanner kind="refund" issuerName={credential.issuerName} />
+        <div className="verify-cert-stage">
+          <DocumentStage
+            width={794}
+            height={562}
+            maxWidth={896}
+            scaleGuess="[--cert-scale:0.41] min-[480px]:[--cert-scale:0.55] sm:[--cert-scale:0.75] lg:[--cert-scale:0.72] min-[1400px]:[--cert-scale:1.128]"
+            label={`Refund receipt ${refund.number}, given to ${credential.holderName}`}
+          >
+            <article className="ttk-invoice-paper">
+              <RefundCopy refund={refund} gstin={gstin} qrCode={qrCode} copy="Customer Copy" digitallyVerified />
+            </article>
+          </DocumentStage>
+        </div>
+      </div>
+
+      <aside className="verify-cert-side space-y-5 rounded-[22px] border border-black/5 bg-white p-6 sm:p-7 lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
+        <div>
+          <h1 className="text-xl font-extrabold tracking-tight">
+            Refund <span className="font-mono">{refund.number}</span>
+          </h1>
+          <div className="mt-1 text-sm text-[#64748b]">
+            Check that these details match the receipt you were given. If something is different, contact us.
+          </div>
+        </div>
+        <dl className="verify-cert-details divide-y divide-black/5 border-y border-black/5">
+          <Detail icon={<UserRound size={16} />} label="Refunded to">
+            {credential.holderName}
+          </Detail>
+          <Detail icon={<Landmark size={16} />} label="Issued by">
+            {credential.issuerName}
+          </Detail>
+          <Detail icon={<CalendarDays size={16} />} label="Refund date">
+            {formatCredentialDate(credential.issueDate)}
+          </Detail>
+          <Detail icon={<IndianRupee size={16} />} label="Amount refunded (incl. GST)">
+            {formatRupees(rupeesToPaise(refund.grandTotal))}
+          </Detail>
+          <Detail icon={<FileCheck2 size={16} />} label={refund.items.length === 1 ? 'Invoice' : 'Invoices'} wide>
+            {refund.items.map((item) => item.invoice).join(', ')}
+          </Detail>
+        </dl>
+        <CredentialActions
+          url={url}
+          shareMessage={`Refund receipt ${refund.number} from ${credential.issuerName}.`}
+          downloadName={pdfFileName(credential.holderName, refund.number)}
+        />
+        <IssuerCard issuerName={credential.issuerName} />
+        <p className="text-xs leading-relaxed text-[#475569]">
+          <strong className="text-[#0f172a]">Privacy:</strong> Anyone with this receipt&apos;s link or QR code can see
+          the whole receipt, including the mobile number, student ID, amounts and payment details. Share it only with
+          people you want to see these. To correct a detail, contact the academy office.
+        </p>
+      </aside>
+    </div>
+  )
+}
+
 function NotVerified({ code }: { code: string }) {
   return (
     <div className="mx-auto max-w-xl rounded-[26px] border border-black/5 bg-white p-7 sm:p-10">
@@ -333,8 +420,8 @@ function NotVerified({ code }: { code: string }) {
       </div>
       <h1 className="text-2xl font-extrabold tracking-tight">We couldn&apos;t verify this credential</h1>
       <div className="mt-2 text-sm text-[#64748b]">
-        No valid {brand.displayName} certificate or invoice matches this code. The code may have been mistyped, or the
-        credential may have been withdrawn.
+        No valid {brand.displayName} certificate, invoice or refund receipt matches this code. The code may have been
+        mistyped, or the credential may have been withdrawn.
       </div>
       <ul className="mt-4 list-disc space-y-1 pl-5 text-xs text-[#64748b]">
         <li>Check the code against the document, or scan its QR code again.</li>
@@ -386,6 +473,8 @@ export default async function VerificationPage({ params }: Params) {
         <NotVerified code={typed.slice(0, 128)} />
       ) : credential.kind === 'certificate' ? (
         <CertificateView credential={credential} />
+      ) : credential.kind === 'refund' ? (
+        <RefundView credential={credential} />
       ) : (
         <InvoiceView credential={credential} />
       )}

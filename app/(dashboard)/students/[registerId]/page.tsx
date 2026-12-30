@@ -37,6 +37,7 @@ export default async function StudentPage({ params }: PageProps<'/students/[regi
       student={result.student}
       breaks={result.breaks}
       payments={isStaff ? [] : result.payments}
+      refunds={result.refunds}
       courses={courses}
       gstRate={gst?.enabled ? gst.rate : 0}
       canRecordPayment={can(profile.role, 'payments', 'create')}

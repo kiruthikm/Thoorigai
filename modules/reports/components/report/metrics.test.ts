@@ -202,3 +202,48 @@ describe('computeReportMetrics', () => {
     expect(metrics.velocity.map((v) => v.fullDate)).toEqual(['15 Jan 2026', '2026-02-01'])
   })
 })
+
+describe('computeReportMetrics with refunds', () => {
+  const refund = {
+    id: 'r1',
+    number: 'REF00000001',
+    student: 'Student 1',
+    studentId: 1,
+    amount: 300,
+    taxableValue: 254.24,
+    cgst: 22.88,
+    sgst: 22.88,
+    grandTotal: 300,
+    refundDate: '2026-02-10',
+    method: 'UPI',
+    items: [],
+  }
+  const run = (startDate: string, endDate: string) =>
+    computeReportMetrics({
+      students: [student(1, { studyStatus: 'dropped', awaySince: '2026-02-05', paid: 700 })],
+      payments: [payment(1, 1000, '2026-01-15', { cgst: 76.27, sgst: 76.27 })],
+      refunds: [refund],
+      categories: [],
+      courses: [],
+      startDate,
+      endDate,
+    })
+
+  it('comes off revenue and GST on the day it was given, and leaves the month before alone', () => {
+    expect(run('2026-01-01', '2026-01-31')).toMatchObject({
+      revenue: 1000,
+      refunded: 0,
+      gstCollected: 152.54,
+      totalPaid: 1000,
+    })
+    expect(run('2026-02-01', '2026-02-28')).toMatchObject({
+      revenue: -300,
+      received: 0,
+      gstCollected: -45.76,
+      totalPaid: 700,
+    })
+    const both = run('2026-01-01', '2026-02-28')
+    expect(both).toMatchObject({ revenue: 700, received: 1000, refunded: 300 })
+    expect(both.paymentChartData.find((item) => item.method === 'UPI')?.amount).toBe(1000)
+  })
+})

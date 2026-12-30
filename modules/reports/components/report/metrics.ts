@@ -1,5 +1,5 @@
 import type { ChartConfig } from '@/components/ui/chart'
-import type { Course, CourseCategory, Payment, Student } from '@/lib/types'
+import type { Course, CourseCategory, Payment, Refund, Student } from '@/lib/types'
 import { paiseToRupees, rupeesToPaise } from '@/lib/money'
 import { isoDateInIndia } from '@/lib/dates'
 import { ALL_PAYMENT_METHODS, PAYMENT_METHODS, normalizePaymentMethod } from '@/lib/payment-methods'
@@ -65,6 +65,8 @@ const percent = (part: number, whole: number) => (whole > 0 ? Math.round((part /
 export type ReportMetricsInput = {
   students: Student[]
   payments: Payment[]
+  /** Refunds that count. */
+  refunds?: Refund[]
   categories: CourseCategory[]
   courses: Course[]
   /** YYYY-MM-DD, inclusive. */
@@ -76,6 +78,7 @@ export type ReportMetricsInput = {
 export function computeReportMetrics({
   students: allStudents,
   payments,
+  refunds = [],
   categories,
   courses,
   startDate,
@@ -102,6 +105,11 @@ export function computeReportMetrics({
       map[p.studentId] = (map[p.studentId] || 0) + p.amount
       return map
     }, {})
+  // A refund counts from the day it was given, so earlier months keep their figures.
+  const periodRefunds = refunds.filter((r) => r.refundDate >= startDate && r.refundDate <= endDate)
+  for (const r of refunds) {
+    if (r.refundDate <= endDate) paidPerStudent[r.studentId] = (paidPerStudent[r.studentId] ?? 0) - r.amount
+  }
   // A student with no payment by the end date had paid nothing then (not today's amount).
   const paidAsOfEnd = (s: Student) => paidPerStudent[s.registerId] ?? 0
   const fullyPaidAsOfEnd = (s: Student) => s.total > 0 && paidAsOfEnd(s) >= s.total
@@ -132,10 +140,13 @@ export function computeReportMetrics({
     }
   })
 
-  const revenue = periodPayments.reduce((sum, p) => sum + p.amount, 0)
+  const received = periodPayments.reduce((sum, p) => sum + p.amount, 0)
+  const refunded = periodRefunds.reduce((sum, r) => sum + r.amount, 0)
+  const revenue = paiseToRupees(rupeesToPaise(received) - rupeesToPaise(refunded))
   // F-18: GST is reported separately from fee revenue (summed in paise to avoid float drift).
   const gstCollected = paiseToRupees(
-    periodPayments.reduce((sum, p) => sum + rupeesToPaise(p.cgst ?? 0) + rupeesToPaise(p.sgst ?? 0), 0),
+    periodPayments.reduce((sum, p) => sum + rupeesToPaise(p.cgst ?? 0) + rupeesToPaise(p.sgst ?? 0), 0) -
+      periodRefunds.reduce((sum, r) => sum + rupeesToPaise(r.cgst) + rupeesToPaise(r.sgst), 0),
   )
   const totalFees = students.reduce((sum, s) => sum + feeAsOfEnd(s), 0)
   const totalPaid = students.reduce((sum, s) => sum + paidAsOfEnd(s), 0)
@@ -203,7 +214,12 @@ export function computeReportMetrics({
 
   return {
     periodPayments,
+    periodRefunds,
     categoryStats,
+    /** Money that came in, before refunds: what the charts of payments add up to. */
+    received,
+    refunded,
+    /** Received less refunded. */
     revenue,
     gstCollected,
     totalFees,

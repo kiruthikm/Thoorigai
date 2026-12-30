@@ -1239,6 +1239,133 @@ export type Database = {
         }
         Relationships: []
       }
+      refund_items: {
+        Row: {
+          amount: number
+          cgst: number
+          gst_rate: number
+          payment_id: string
+          refund_id: string
+          sgst: number
+          taxable_value: number
+        }
+        Insert: {
+          amount: number
+          cgst: number
+          gst_rate: number
+          payment_id: string
+          refund_id: string
+          sgst: number
+          taxable_value: number
+        }
+        Update: {
+          amount?: number
+          cgst?: number
+          gst_rate?: number
+          payment_id?: string
+          refund_id?: string
+          sgst?: number
+          taxable_value?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "refund_items_payment_id_fkey"
+            columns: ["payment_id"]
+            isOneToOne: false
+            referencedRelation: "payments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "refund_items_refund_id_fkey"
+            columns: ["refund_id"]
+            isOneToOne: false
+            referencedRelation: "refunds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      refunds: {
+        Row: {
+          amount: number
+          cancel_reason: string | null
+          cancelled_at: string | null
+          cancelled_by: string | null
+          cgst: number
+          created_at: string
+          created_by: string | null
+          grand_total: number | null
+          id: string
+          method: string
+          number: string
+          reason: string
+          refund_date: string
+          sgst: number
+          student_id: string
+          taxable_value: number
+          transaction_id: string | null
+        }
+        Insert: {
+          amount: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          cgst: number
+          created_at?: string
+          created_by?: string | null
+          grand_total?: number | null
+          id?: string
+          method: string
+          number?: string
+          reason: string
+          refund_date: string
+          sgst: number
+          student_id: string
+          taxable_value: number
+          transaction_id?: string | null
+        }
+        Update: {
+          amount?: number
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          cancelled_by?: string | null
+          cgst?: number
+          created_at?: string
+          created_by?: string | null
+          grand_total?: number | null
+          id?: string
+          method?: string
+          number?: string
+          reason?: string
+          refund_date?: string
+          sgst?: number
+          student_id?: string
+          taxable_value?: number
+          transaction_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "refunds_cancelled_by_fkey"
+            columns: ["cancelled_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "refunds_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "refunds_student_id_fkey"
+            columns: ["student_id"]
+            isOneToOne: false
+            referencedRelation: "students"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       signatories: {
         Row: {
           created_at: string
@@ -1727,6 +1854,10 @@ export type Database = {
         Returns: boolean
       }
       cancel_leave_request: { Args: { p_id: string }; Returns: undefined }
+      cancel_refund: {
+        Args: { p_reason: string; p_refund_id: string }
+        Returns: Json
+      }
       change_student_hold: {
         Args: {
           p_expected_return_on: string
@@ -1927,6 +2058,7 @@ export type Database = {
         }[]
       }
       public_verify_invoice: { Args: { p_code: string }; Returns: Json }
+      public_verify_refund: { Args: { p_code: string }; Returns: Json }
       record_payment: {
         Args: {
           p_amount: number
@@ -1962,6 +2094,20 @@ export type Database = {
         Returns: string
       }
       refresh_automatic_batch_ends: { Args: never; Returns: number }
+      refund_student: {
+        Args: {
+          p_amount: number
+          p_idempotency_key: string
+          p_method: string
+          p_reason: string
+          p_refund_date: string
+          p_register_id: number
+          p_request_hash: string
+          p_transaction_id: string
+          p_verification_code: string
+        }
+        Returns: Json
+      }
       remove_signatory: { Args: { p_name: string }; Returns: undefined }
       remove_signature: { Args: { p_profile_id: string }; Returns: undefined }
       request_leave: {

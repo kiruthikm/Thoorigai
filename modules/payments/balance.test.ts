@@ -30,3 +30,22 @@ describe('balanceAfterPayment', () => {
     expect(balanceAfterPayment('RCPT-3', withCancelled, student)).toBe(7000)
   })
 })
+
+describe('balanceAfterPayment with refunds', () => {
+  const student = { total: 1000000, paid: 400000 }
+  const pay = (id: string, amount: number, day: string) => ({
+    id,
+    amount,
+    payment_date: day,
+    instance_number: 1,
+    created_at: `${day}T10:00:00Z`,
+  })
+  const ledger = [pay('a', 300000, '2026-11-01'), pay('b', 400000, '2026-12-20')]
+  const refund = { amount: 300000, created_at: '2026-12-01T10:00:00Z' }
+
+  it('owes refunded money again on later payments, and leaves earlier invoices as they were', () => {
+    expect(balanceAfterPayment('a', ledger, student, [refund])).toBe(7000)
+    expect(balanceAfterPayment('b', ledger, student, [refund])).toBe(6000)
+    expect(balanceAfterPayment('b', ledger, student, [{ ...refund, cancelled_at: '2026-12-02' }])).toBe(3000)
+  })
+})

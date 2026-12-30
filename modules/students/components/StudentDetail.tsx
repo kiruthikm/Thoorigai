@@ -7,11 +7,13 @@ import { apiErrorMessage } from '@/lib/api/error-message'
 import { EditStudentModal } from './student-detail/EditStudentModal'
 import { StudyStatusDialog, type StudyStatusDialogMode } from './student-detail/StudyStatusDialog'
 import { AwayNotice } from './student-detail/AwayNotice'
-import { isStudying } from '@/lib/study-status'
+import { RefundDialog } from './student-detail/RefundDialog'
+import { classesHeldBefore } from '@/lib/refunds'
+import { hasDropped, isStudying } from '@/lib/study-status'
 import { indiaToday } from '@/lib/dates'
 import Link from 'next/link'
 import { Button, buttonVariants } from '@/components/ui/button'
-import type { Course, Payment, Receipt as ReceiptType, Student, StudentBreak, Role } from '@/lib/types'
+import type { Course, Payment, Refund, Receipt as ReceiptType, Student, StudentBreak, Role } from '@/lib/types'
 import { differenceRupees } from '@/lib/money'
 import { StudentPrintDossier } from './StudentPrintDossier'
 import { PaymentRecordedBanner, useRecordedPaymentNotice } from './PaymentRecordedBanner'
@@ -26,6 +28,7 @@ export function StudentDetail({
   student,
   breaks = [],
   payments,
+  refunds = [],
   onBack,
   onPayment: _onPayment,
   onCertificate,
@@ -44,6 +47,8 @@ export function StudentDetail({
   /** Times the student was on hold or had dropped out, newest first. */
   breaks?: StudentBreak[]
   payments: Payment[]
+  /** Money given back to the student, newest first; empty for staff. */
+  refunds?: Refund[]
   onBack: () => void
   onPayment?: (amount: number, method: string, paymentType?: string) => Promise<ReceiptType | string>
   onCertificate: () => void
@@ -84,7 +89,11 @@ export function StudentDetail({
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
   const [statusDialog, setStatusDialog] = useState<StudyStatusDialogMode | null>(null)
+  const [refunding, setRefunding] = useState(false)
   const studying = isStudying(student)
+  // Money goes back only to a student who dropped out before any class was held (the database checks it again).
+  const refundable = hasDropped(student) && !isStaff && canRecordPayment && !hasCertificate && student.paid > 0
+  const classesHeld = student.awaySince ? classesHeldBefore(attendance, student.awaySince) : 0
   // The database lets the same people do this: admins and moderators.
   const canDrop = role === 'admin' || role === 'moderator'
   const currentReason = breaks.find((item) => !item.endedOn)?.reason
@@ -242,7 +251,18 @@ export function StudentDetail({
           />
         )}
 
-        <AwayNotice student={student} reason={currentReason} canDrop={canDrop} onAction={setStatusDialog} />
+        <AwayNotice
+          student={student}
+          reason={currentReason}
+          canDrop={canDrop}
+          onAction={setStatusDialog}
+          onRefund={refundable && classesHeld === 0 ? () => setRefunding(true) : undefined}
+          noRefund={
+            refundable && classesHeld > 0
+              ? `No refund: ${classesHeld} ${classesHeld === 1 ? 'class was' : 'classes were'} held before they left.`
+              : undefined
+          }
+        />
 
         <StudentProfileHero
           student={student}
@@ -258,6 +278,7 @@ export function StudentDetail({
           <StudentFeeSummary
             student={student}
             history={history}
+            refunds={refunds}
             balance={balance}
             gstRate={gstRate}
             isStaff={isStaff}
@@ -308,6 +329,14 @@ export function StudentDetail({
           reason={currentReason}
           closedDays={closedDays}
           onClose={() => setStatusDialog(null)}
+        />
+      )}
+
+      {refunding && (
+        <RefundDialog
+          student={student}
+          method={history.findLast((payment) => !payment.cancelledAt)?.method}
+          onClose={() => setRefunding(false)}
         />
       )}
 

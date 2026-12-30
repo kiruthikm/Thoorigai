@@ -1,7 +1,7 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import type { Course, Payment, Student, StudentBreak, Role } from '@/lib/types'
+import type { Course, Payment, Refund, Student, StudentBreak, Role } from '@/lib/types'
 import type { Receipt } from '@/lib/types'
 import { StudentDetail } from '@/modules/students/components/StudentDetail'
 import { useRef } from 'react'
@@ -13,6 +13,7 @@ export function StudentDetailClient({
   student,
   breaks = [],
   payments,
+  refunds = [],
   courses,
   gstRate,
   canRecordPayment,
@@ -28,6 +29,8 @@ export function StudentDetailClient({
   /** Times the student was on hold or had dropped out, newest first. */
   breaks?: StudentBreak[]
   payments: Payment[]
+  /** Money given back to the student, newest first; empty for staff. */
+  refunds?: Refund[]
   courses: Course[]
   gstRate: number
   canRecordPayment: boolean
@@ -58,6 +61,7 @@ export function StudentDetailClient({
       student={student}
       breaks={breaks}
       payments={payments}
+      refunds={refunds}
       courses={courses}
       gstRate={gstRate}
       canRecordPayment={canRecordPayment}

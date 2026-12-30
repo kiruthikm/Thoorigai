@@ -9,6 +9,7 @@ import { addDaysIso, formatIndiaDate, indiaToday } from '@/lib/dates'
 const refresh = vi.fn()
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }))
 
+import { Status } from '@/components/Status'
 import { StudyStatusDialog } from '@/modules/students/components/student-detail/StudyStatusDialog'
 import { AwayNotice } from '@/modules/students/components/student-detail/AwayNotice'
 import { BatchStartCell } from '@/modules/students/components/StudentCells'
@@ -118,5 +119,18 @@ describe('BatchStartCell', () => {
     render(<BatchStartCell student={held} durationByCourse={new Map()} today={today} />)
     expect(screen.getByText(/^On hold since/)).toBeInTheDocument()
     expect(screen.queryByText(/Week/)).toBeNull()
+  })
+})
+
+describe('Status', () => {
+  afterEach(cleanup)
+
+  it('does not call the fee of a dropped-out student pending', () => {
+    const { rerender, container } = render(<Status status="Pending" studyStatus="dropped" />)
+    expect(container).toBeEmptyDOMElement()
+    rerender(<Status status="Fully Paid" studyStatus="dropped" />)
+    expect(screen.getByText('Fully Paid')).toBeInTheDocument()
+    rerender(<Status status="Pending" studyStatus="on_hold" />)
+    expect(screen.getByText('Pending')).toBeInTheDocument()
   })
 })
