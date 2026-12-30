@@ -82,6 +82,25 @@ export type Student = {
   updatedAt?: string
   /** True when the viewer may not see fees (staff): total, paid and status are blanked server-side. */
   moneyHidden?: boolean
+  /** Whether they are attending. Not the fee `status` above. Absent means active. */
+  studyStatus?: StudyStatus
+  /** The first day away, YYYY-MM-DD, while on hold or dropped out. */
+  awaySince?: string
+  /** When a student on hold said they would be back, YYYY-MM-DD, if they said. */
+  expectedReturnOn?: string
+}
+
+/** Attending, taking a gap (on hold), or left the course (dropped). */
+export type StudyStatus = 'active' | 'on_hold' | 'dropped'
+
+/** One stretch away from the course. The day in `endedOn` is the first day back; none while still away. */
+export type StudentBreak = {
+  id: string
+  kind: 'on_hold' | 'dropped'
+  startedOn: string
+  expectedReturnOn?: string
+  endedOn?: string
+  reason?: string
 }
 
 export const PAYMENT_TYPES = [

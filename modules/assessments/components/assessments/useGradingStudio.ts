@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import type { Student } from '@/lib/types'
+import { hasDropped } from '@/lib/study-status'
 import { apiErrorMessage } from '@/lib/api/error-message'
 import type { StudentOption } from '../../utils/google-form-parser'
 import { bulkScoreEntries, scoresByStudent, type Assessment, type AssessmentResult } from './model'
@@ -65,11 +66,13 @@ export function useGradingStudio(assessment: Assessment | null, { onError, onNot
         )
         // /api/students returns camelCase students; the grading table and Google Forms import key on register_id.
         setStudents(
-          roster.map((student) => ({
-            id: student.id ?? String(student.registerId),
-            register_id: student.registerId,
-            name: student.name,
-          })),
+          roster
+            .filter((student) => !hasDropped(student))
+            .map((student) => ({
+              id: student.id ?? String(student.registerId),
+              register_id: student.registerId,
+              name: student.name,
+            })),
         )
       } catch (error) {
         setStudents([])

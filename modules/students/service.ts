@@ -12,10 +12,10 @@ import {
   type StudentPaymentFilter,
 } from '@/lib/server-data'
 import { normalizeJoined } from '@/lib/supabase/relations'
-import type { Role } from '@/lib/types'
+import type { Role, StudentBreak } from '@/lib/types'
 import { can } from '@/lib/auth/permissions'
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '@/lib/http/errors'
-import type { StudentUpdateInput } from './schema'
+import type { StudentUpdateInput, StudyStatusInput } from './schema'
 import type { TablesUpdate } from '@/lib/supabase/database.types'
 import { paiseToRupees, rupeesToPaise } from '@/lib/money'
 import { generateVerificationCode } from '@/lib/utils'
@@ -96,6 +96,82 @@ function studentWriteError(error: { code?: string; message?: string }): never {
       'Check the payment methods: up to 5, each above ₹0, with references of 100 characters or fewer.',
     )
   throw error
+}
+
+/** Maps database errors from holding, dropping and resuming a student. */
+function studyStatusError(error: { code?: string; message?: string }): never {
+  const message = error?.message ?? ''
+  if (error?.code === '42501') throw new ForbiddenError('You are not allowed to change this student.')
+  if (message.includes('STUDENT_NOT_FOUND')) throw new NotFoundError('Student not found.')
+  if (message.includes('CERTIFICATE_ISSUED'))
+    throw new ConflictError('This student has a certificate, so they have finished. Revoke the certificate first.')
+  if (message.includes('STUDENT_NOT_AWAY') || message.includes('STUDENT_AWAY'))
+    throw new ConflictError('Someone has already changed this student. Reload the page to see where they stand.')
+  if (message.includes('BREAK_ATTENDED')) {
+    const day = message.match(/\d{4}-\d{2}-\d{2}/)?.[0]
+    throw new ConflictError(
+      `They were marked present${day ? ` on ${formatIndiaDate(day)}` : ''}. Choose a later date, or correct that mark first.`,
+    )
+  }
+  if (message.includes('BREAK_OVERLAP'))
+    throw new ConflictError('They were already away on that date. Choose a day after they came back.')
+  if (message.includes('RETURN_DATE_INVALID'))
+    throw new ValidationError(
+      'Check the return date: it cannot be before the first day away, and nobody can be back in the future.',
+    )
+  if (message.includes('BREAK_DATE_INVALID'))
+    throw new ValidationError('The first day away can be tomorrow at the latest, and not before 2020.')
+  if (message.includes('BREAK_REASON_REQUIRED')) throw new ValidationError('Say why the student left.')
+  throw error
+}
+
+/**
+ * Puts a student on hold, changes the hold, marks them as dropped out, or resumes them. The database decides who may
+ * (staff hold and resume students of their courses; only admins and moderators drop or bring back a dropped student),
+ * stops attendance for the days away and moves the end date by the class days missed.
+ */
+export async function changeStudyStatus(registerId: number, input: StudyStatusInput) {
+  const { role } = await getCurrentProfile()
+  if (!can(role, 'students', 'update')) throw new ForbiddenError()
+  const supabase = await createClient()
+  const student = { p_register_id: registerId }
+  const reason = 'reason' in input ? (input.reason ?? '') : ''
+  // The generated types do not show that a date may be left empty; the functions accept null for it.
+  const expected = ('expectedReturnOn' in input ? (input.expectedReturnOn ?? null) : null) as unknown as string
+  const { error } =
+    input.action === 'hold'
+      ? await supabase.rpc('hold_student', {
+          ...student,
+          p_started_on: input.startedOn,
+          p_expected_return_on: expected,
+          p_reason: reason,
+        })
+      : input.action === 'change'
+        ? await supabase.rpc('change_student_hold', { ...student, p_expected_return_on: expected, p_reason: reason })
+        : input.action === 'drop'
+          ? await supabase.rpc('drop_student', { ...student, p_started_on: input.startedOn, p_reason: reason })
+          : await supabase.rpc('return_student', { ...student, p_back_on: input.backOn })
+  if (error) studyStatusError(error)
+  return { registerId, action: input.action }
+}
+
+/** A student's stretches away from the course, newest first. */
+async function listStudentBreaks(supabase: Awaited<ReturnType<typeof createClient>>, studentId: string) {
+  const { data, error } = await supabase
+    .from('student_breaks')
+    .select('id, kind, started_on, expected_return_on, ended_on, reason')
+    .eq('student_id', studentId)
+    .order('started_on', { ascending: false })
+    .order('created_at', { ascending: false })
+  if (error) throw error
+  return (data ?? []).map((row): StudentBreak => ({
+    id: String(row.id),
+    kind: row.kind === 'dropped' ? 'dropped' : 'on_hold',
+    startedOn: String(row.started_on),
+    expectedReturnOn: row.expected_return_on ? String(row.expected_return_on) : undefined,
+    endedOn: row.ended_on ? String(row.ended_on) : undefined,
+    reason: row.reason ? String(row.reason) : undefined,
+  }))
 }
 
 const STUDENT_COLUMNS: Record<keyof Omit<StudentUpdateInput, 'total'>, string> = {
@@ -297,6 +373,7 @@ export async function getStudentDetail(registerId: number) {
   const student = studentFromRow(row)
   return {
     student: can(role, 'payments', 'read') ? student : withoutMoney(student),
+    breaks: await listStudentBreaks(supabase, String(row.id)),
     payments,
     certificateVerificationCode,
     hasCertificate: certificates.length > 0,
@@ -362,7 +439,7 @@ export async function listStudentsForPayment() {
   const data = await fetchAllRows<Record<string, unknown>>((from, to) =>
     selectStudents(supabase, {
       withFees: true,
-      columns: 'id, register_id, name, course, batch, total, paid, phone, email',
+      columns: 'id, register_id, name, course, batch, total, paid, phone, email, study_status',
     })
       .order('register_id', { ascending: false })
       .range(from, to),
@@ -377,5 +454,6 @@ export async function listStudentsForPayment() {
     paid: paiseToRupees(Number(row.paid ?? 0)),
     phone: String(row.phone ?? ''),
     email: row.email ? String(row.email) : undefined,
+    studyStatus: studentFromRow(row).studyStatus,
   }))
 }

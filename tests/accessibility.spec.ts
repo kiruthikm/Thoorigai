@@ -5,6 +5,10 @@ import AxeBuilder from '@axe-core/playwright'
 const scan = async (page: Page) =>
   new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
 
+// Pages fade in when they open. A scan that lands inside the fade measures half-transparent text and reports a contrast
+// the finished page does not have, so these scans ask for reduced motion, which the app answers by skipping the fade.
+test.use({ contextOptions: { reducedMotion: 'reduce' } })
+
 test.describe('public pages', () => {
   test.use({ storageState: { cookies: [], origins: [] } })
 

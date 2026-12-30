@@ -1,17 +1,20 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import type { Student } from '@/lib/types'
+import type { Student, StudentBreak } from '@/lib/types'
 import { attendanceSummary, attendanceWeek, type AttendanceRecord } from './model'
 import { CalendarCheck, CheckCircle2, ChevronLeft, ChevronRight, Clock, ShieldCheck, XCircle } from 'lucide-react'
 import Link from 'next/link'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Gauge } from '@/components/ui/Gauge'
 import { AttendanceLogExport } from '../AttendanceLogExport'
+import { STUDY_STATUS_LABEL } from '@/lib/study-status'
+import { addDaysIso, formatIndiaDate } from '@/lib/dates'
 
 export function AttendancePanel({
   student,
   attendance,
+  breaks = [],
   categoryName,
   courseDuration,
   closedDays,
@@ -19,6 +22,8 @@ export function AttendancePanel({
 }: {
   student: Student
   attendance: AttendanceRecord[]
+  /** Times the student was on hold or had dropped out, newest first. */
+  breaks?: readonly StudentBreak[]
   /** The student's course category and length, for the log sheet's wording and its end date. */
   categoryName?: string | null
   courseDuration?: string | null
@@ -31,6 +36,10 @@ export function AttendancePanel({
   const { totalSessions, presentSessions, absentSessions, exemptSessions, attendanceRate } =
     attendanceSummary(attendance)
   const hasRecords = totalSessions > 0
+  // One undone before its first day covers no day. The current one is in the notice at the top of the page.
+  const pastBreaks = breaks.filter((item) => item.endedOn && item.endedOn > item.startedOn)
+  const awayOn = (day: string) =>
+    breaks.find((item) => day >= item.startedOn && (!item.endedOn || day < item.endedOn))?.kind
   const { weekDays, weekRangeLabel, isCurrentWeek, weekSummary } = useMemo(
     () => attendanceWeek(attendance, weekOffset),
     [attendance, weekOffset],
@@ -67,6 +76,7 @@ export function AttendancePanel({
               categoryName={categoryName}
               courseDuration={courseDuration}
               closedDays={closedDays}
+              breaks={breaks}
               canSign={canSign}
             />
             <Link
@@ -103,6 +113,18 @@ export function AttendancePanel({
           <p className="mt-5 rounded-[18px] bg-[var(--panel)] border border-[var(--border)] px-4 py-5 text-sm text-[var(--mute)] text-center">
             No attendance recorded yet. The rate appears after the first class is marked.
           </p>
+        )}
+
+        {pastBreaks.length > 0 && (
+          <ul className="mt-4 space-y-1 text-xs text-slate-600" aria-label="Earlier time away">
+            {pastBreaks.map((item) => (
+              <li key={item.id} className="[overflow-wrap:anywhere]">
+                <span className="font-semibold text-slate-700">{STUDY_STATUS_LABEL[item.kind]}</span>{' '}
+                {formatIndiaDate(item.startedOn)} to {formatIndiaDate(addDaysIso(item.endedOn!, -1))}
+                {item.reason && `: ${item.reason}`}
+              </li>
+            ))}
+          </ul>
         )}
 
         {/* Weekly Attendance Schedule & Historic Navigation */}
@@ -197,6 +219,10 @@ export function AttendancePanel({
                         )}
                         {att.status === 'Late' && <Clock size={12} className="shrink-0" />}
                         <span>{att.status === 'Excused' ? 'Exempt' : att.status}</span>
+                      </span>
+                    ) : awayOn(day.dateStr) ? (
+                      <span className="text-[11px] text-slate-500 font-medium block text-center py-1">
+                        {STUDY_STATUS_LABEL[awayOn(day.dateStr)!]}
                       </span>
                     ) : day.isFuture ? (
                       <span className="text-[11px] text-slate-500 font-medium italic block text-center py-1">

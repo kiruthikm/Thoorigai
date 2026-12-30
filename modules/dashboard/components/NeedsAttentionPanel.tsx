@@ -1,5 +1,14 @@
 import Link from 'next/link'
-import { ArrowRight, Award, CalendarX, ChevronDown, ChevronRight, IndianRupee, NotebookPen } from 'lucide-react'
+import {
+  ArrowRight,
+  Award,
+  CalendarClock,
+  CalendarX,
+  ChevronDown,
+  ChevronRight,
+  IndianRupee,
+  NotebookPen,
+} from 'lucide-react'
 import { money } from '@/lib/formatters'
 import { formatIndiaDate } from '@/lib/dates'
 import type { AttentionItem, AttentionStudent } from '@/modules/dashboard/attention'
@@ -15,6 +24,7 @@ export function NeedsAttentionPanel({ items }: { items: AttentionItem[] }) {
   // and the panel stays at four cards across.
   const myUpdate = items.find((i): i is Extract<AttentionItem, { kind: 'myUpdate' }> => i.kind === 'myUpdate')
   const attendance = items.find((i): i is Extract<AttentionItem, { kind: 'attendance' }> => i.kind === 'attendance')
+  const tiles = myUpdate && attendance ? items.length - 1 : items.length
   return (
     // shrink-0: the page body is a flex column, and an overflow-hidden child would otherwise collapse to its border.
     <section aria-labelledby="needs-attention-heading" className="mb-6 shrink-0">
@@ -34,7 +44,7 @@ export function NeedsAttentionPanel({ items }: { items: AttentionItem[] }) {
             <ChevronDown size={16} className="transition-transform group-open/panel:rotate-180" aria-hidden="true" />
           </span>
         </summary>
-        <div className={`border-t border-[var(--border)] p-4 ${TILE_GRID}`}>
+        <div className={`border-t border-[var(--border)] p-4 ${tiles > 4 ? FIVE_TILE_GRID : TILE_GRID}`}>
           {items.map((item) => {
             if (myUpdate && attendance) {
               if (item.kind === 'attendance') return null
@@ -61,11 +71,15 @@ export function NeedsAttentionPanel({ items }: { items: AttentionItem[] }) {
 }
 
 /**
- * The tiles (one to four) always fill the row: equal columns on wide screens, however many there are.
+ * Up to four tiles always fill the row: equal columns on wide screens, however many there are.
  * In the two-column layout an odd last tile takes the whole row instead of leaving a gap.
  */
 const TILE_GRID =
   'grid grid-cols-1 gap-3 md:grid-cols-2 md:max-xl:[&>*:last-child:nth-child(odd)]:col-span-2 xl:grid-flow-col xl:auto-cols-fr xl:grid-cols-none'
+
+/** Five tiles are too narrow side by side, so wide screens show three and then two. */
+const FIVE_TILE_GRID =
+  'grid grid-cols-1 gap-3 md:grid-cols-2 md:max-xl:[&>*:last-child]:col-span-2 xl:grid-cols-6 xl:[&>*]:col-span-2 xl:[&>*:nth-child(n+4)]:col-span-3'
 
 /** One neutral look for every chip and tile icon, so the panel follows the active theme instead of adding colours. */
 const BADGE =
@@ -80,6 +94,8 @@ function chipText(item: AttentionItem): string {
       return `${item.count} to certify`
     case 'fees':
       return `${money(item.totalBalance)} due`
+    case 'returns':
+      return `${item.count} due back from hold`
     case 'attendance':
       return 'No attendance today'
     case 'updates':
@@ -115,6 +131,17 @@ function AttentionTile({ item }: { item: AttentionItem }) {
           detail="Largest balance first."
         >
           <StudentList students={item.students} label="Students with fees due" />
+        </Tile>
+      )
+    case 'returns':
+      return (
+        <Tile
+          icon={<CalendarClock size={18} />}
+          value={String(item.count)}
+          label={`${item.count === 1 ? 'student' : 'students'} on hold ${item.count === 1 ? 'was' : 'were'} due back`}
+          detail="Resume a student from their page, or change the date."
+        >
+          <StudentList students={item.students} label="Students due back from hold" />
         </Tile>
       )
     case 'attendance':
@@ -250,6 +277,10 @@ function StudentRow({ student }: { student: AttentionStudent }) {
         {student.balance !== undefined ? (
           <span className="shrink-0 tabular-nums text-xs font-bold text-[var(--text-heading)]">
             {money(student.balance)}
+          </span>
+        ) : student.dueBack ? (
+          <span className="shrink-0 tabular-nums text-xs font-bold text-[var(--text-heading)]">
+            {formatIndiaDate(student.dueBack)}
           </span>
         ) : (
           <ChevronRight size={16} className="shrink-0 text-[var(--mute)]" aria-hidden="true" />

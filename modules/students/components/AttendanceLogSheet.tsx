@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react'
-import type { Student } from '@/lib/types'
+import type { Student, StudentBreak } from '@/lib/types'
 import { brandIdentity } from '@/lib/brand-identity'
 import { indiaToday } from '@/lib/dates'
 import { knownPhone } from '@/lib/formatters'
@@ -27,6 +27,8 @@ export interface AttendanceLogSheetProps {
   courseDuration?: string | null
   /** The days the calendar closes student classes (YYYY-MM-DD); a class day on the list with no record prints as H. */
   closedDays?: readonly string[]
+  /** Times the student was on hold or had dropped out; those class days print as B. */
+  breaks?: readonly StudentBreak[]
   /** Who mentors the student: any team member. Printed under the mentor's line. */
   mentorName?: string
   /** The mentor's signature, a PNG data URL. Without one the line is left for signing by hand. */
@@ -55,6 +57,7 @@ const SYMBOL: Record<LogCellKind, string> = {
   sunday: 'S',
   off: 'W',
   closed: 'H',
+  away: 'B',
   none: '',
   void: '',
 }
@@ -65,6 +68,7 @@ const CELL_TITLE: Partial<Record<LogCellKind, string>> = {
   absent: 'Absent',
   exempt: 'Exempt',
   closed: 'Holiday: classes closed',
+  away: 'On break: not counted',
 }
 
 const LEGEND_TEXT: Partial<Record<LogCellKind, string>> = {
@@ -75,6 +79,7 @@ const LEGEND_TEXT: Partial<Record<LogCellKind, string>> = {
   sunday: 'S = Sunday',
   off: 'W = Weekly off',
   closed: 'H = Holiday (no class)',
+  away: 'B = On break (not counted)',
 }
 
 const DAYS = Array.from({ length: 31 }, (_, i) => i + 1)
@@ -92,6 +97,7 @@ export function AttendanceLogSheet({
   categoryName,
   courseDuration,
   closedDays,
+  breaks,
   mentorName,
   mentorSignature,
   authorizedName,
@@ -118,6 +124,7 @@ export function AttendanceLogSheet({
     endDate,
     classDays: student.classDays,
     closedDays: closed,
+    breaks,
     today,
   })
 

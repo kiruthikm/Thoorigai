@@ -64,6 +64,10 @@ function certificateRecord(row: Record<string, unknown>, verificationCode?: stri
 }
 
 const CERTIFICATE_ERRORS: Record<string, { status: number; message: string }> = {
+  STUDENT_AWAY: {
+    status: 409,
+    message: 'This student is on hold or has dropped out. Resume them before issuing a certificate.',
+  },
   STUDENT_NOT_FOUND: { status: 404, message: 'Student not found.' },
   FEES_OUTSTANDING: { status: 409, message: 'Clear the outstanding course fees before issuing a certificate.' },
   CERTIFICATE_EXISTS: {

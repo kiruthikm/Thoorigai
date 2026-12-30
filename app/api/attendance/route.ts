@@ -237,6 +237,17 @@ async function postAttendance(
           { status: 403 },
         )
       }
+      if (String(attendanceError.message).includes('STUDENT_AWAY')) {
+        return NextResponse.json(
+          {
+            error: {
+              code: 'STUDENT_AWAY',
+              message: `${studentData.name} was on hold or had dropped out on this day, so it is not counted.`,
+            },
+          },
+          { status: 400 },
+        )
+      }
       if (String(attendanceError.message).includes('ATTENDANCE_DATE_IN_FUTURE')) {
         return NextResponse.json(
           { error: { message: 'Attendance cannot be marked for a future date.' } },

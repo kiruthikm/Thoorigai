@@ -14,7 +14,7 @@ import { DEFAULT_BATCH_FILTER, STUDENTS_VIEW_COOKIE, parseStudentsView } from '@
 
 export const dynamic = 'force-dynamic'
 
-const BATCH_FILTERS: StudentBatchFilter[] = ['current', 'running', 'upcoming', 'ended', 'all']
+const BATCH_FILTERS: StudentBatchFilter[] = ['current', 'running', 'upcoming', 'ended', 'on_hold', 'dropped', 'all']
 
 /** The students list shows 15 to a page unless the URL asks for another length. */
 const STUDENTS_PAGE_SIZE = 15

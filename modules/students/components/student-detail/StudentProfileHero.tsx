@@ -8,6 +8,7 @@ import { CategoryBadge } from '@/components/CategoryBadge'
 import { formatIndiaDate, indiaToday } from '@/lib/dates'
 import { DEFAULT_CLASS_DAYS, batchSchedule, formatClassDays, normalizeClassDays } from '@/lib/batch-schedule'
 import { courseLabel } from '@/modules/students/course-label'
+import { hasDropped, isStudying } from '@/lib/study-status'
 
 export function StudentProfileHero({
   student,
@@ -32,6 +33,7 @@ export function StudentProfileHero({
     student.batchEndDate,
     student.classDays,
   )
+  const studying = isStudying(student)
   const location = [student.area, student.city, student.state].filter(Boolean).join(', ')
   const gender = [student.gender, student.maritalStatus].filter(Boolean).join(' · ')
   const hasPhone = knownPhone(student.phone)
@@ -51,8 +53,11 @@ export function StudentProfileHero({
   const subtitle = [
     plan,
     student.batchStartDate
-      ? `Batch started ${formatIndiaDate(student.batchStartDate)}${schedule ? ` · ${schedule.label}` : ''}${
-          schedule?.endDate && schedule.state !== 'ended' ? ` · ends ${formatIndiaDate(schedule.endDate)}` : ''
+      ? `Batch started ${formatIndiaDate(student.batchStartDate)}${schedule && studying ? ` · ${schedule.label}` : ''}${
+          // While away the end date is not settled: it moves when they resume.
+          schedule?.endDate && schedule.state !== 'ended' && studying
+            ? ` · ends ${formatIndiaDate(schedule.endDate)}`
+            : ''
         }`
       : null,
     // Monday–Friday is the norm; a different schedule (Saturday classes) is worth saying.
@@ -89,7 +94,7 @@ export function StudentProfileHero({
           </div>
         </div>
 
-        {!isStaff && canRecordPayment && balance > 0 && (
+        {!isStaff && canRecordPayment && balance > 0 && !hasDropped(student) && (
           <Link
             href={`/invoices/record?studentId=${student.registerId}`}
             className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-emerald-700 hover:bg-emerald-800 shadow-xs transition-colors shrink-0"

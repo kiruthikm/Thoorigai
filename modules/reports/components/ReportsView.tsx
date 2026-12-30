@@ -20,6 +20,7 @@ import { PaymentsTable } from '@/components/shared/PaymentsTable'
 import { KpiCard } from '@/components/ui/KpiCard'
 import { computeReportMetrics, type ReportMetrics } from './report/metrics'
 import { isoDateInIndia } from '@/lib/dates'
+import { STUDY_STATUS_LABEL, isStudying } from '@/lib/study-status'
 import { CategoryPerformanceTiers } from './report/CategoryPerformanceTiers'
 import { GenderDemographicsChart } from './report/GenderDemographicsChart'
 import { ReportDateRangeBar } from './report/ReportDateRangeBar'
@@ -58,8 +59,20 @@ function downloadReportCsv(metrics: ReportMetrics, range: ReportDateRange) {
     ['Total course fees', String(metrics.totalFees)],
     ['Paid by end date', String(metrics.totalPaid)],
     ['Outstanding at end date', String(metrics.outstanding)],
+    ['Owed by students on hold', String(metrics.onHold)],
     [],
-    ['Student', 'Register ID', 'Course', 'Enrolled', 'Total Fees', 'Paid by end date', 'Balance', 'Status', 'Source'],
+    [
+      'Student',
+      'Register ID',
+      'Course',
+      'Enrolled',
+      'Total Fees',
+      'Paid by end date',
+      'Balance',
+      'Status',
+      'Attending',
+      'Source',
+    ],
     ...metrics.cohort.map(({ student, paid, balance, fullyPaid }) => [
       student.name,
       'TAI-' + student.registerId,
@@ -69,6 +82,7 @@ function downloadReportCsv(metrics: ReportMetrics, range: ReportDateRange) {
       String(paid),
       String(balance),
       fullyPaid ? 'Fully Paid' : 'Pending',
+      isStudying(student) ? 'Yes' : STUDY_STATUS_LABEL[student.studyStatus!],
       student.studentSource || '-',
     ]),
     [],
@@ -163,7 +177,7 @@ export function ReportsView({
         <KpiCard
           title="Outstanding balance"
           value={money(metrics.outstanding)}
-          subtitle="Pending collection"
+          subtitle={metrics.onHold > 0 ? `Pending collection · ${money(metrics.onHold)} on hold` : 'Pending collection'}
           icon={ArrowDownRight}
         />
 
@@ -270,7 +284,7 @@ export function ReportsView({
             collectionRate={metrics.collectionRate}
             fullyPaid={metrics.fullyPaid}
             pending={metrics.pending}
-            totalStudents={metrics.studentCount}
+            totalStudents={metrics.fullyPaid + metrics.pending}
             totalPaid={metrics.totalPaid}
             outstanding={metrics.outstanding}
           />

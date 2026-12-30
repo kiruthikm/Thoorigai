@@ -23,13 +23,15 @@ import {
 import { Button } from '@/components/ui/button'
 import { CategoryBadge } from '@/components/CategoryBadge'
 import { knownPhone, money } from '@/lib/formatters'
-import type { Course } from '@/lib/types'
+import type { Course, StudyStatus } from '@/lib/types'
+import { hasDropped, isStudying } from '@/lib/study-status'
 import { calculateGstForRupees, differenceRupees, percentageOfRupees } from '@/lib/money'
 import { useRecordPaymentMutation } from '@/lib/query/mutations'
 import { formatIndiaDate, indiaToday } from '@/lib/dates'
 import { balanceLast, splitParts, splitSummary, startSplit, type SplitRow } from '@/lib/payment-split'
 import { PaymentWaysSwitch, SplitPaymentRows } from './SplitPaymentRows'
 import { StudentPickerTable } from './StudentPickerTable'
+import { StudyStatusLabel } from '@/components/StudyStatusLabel'
 import { PAYMENT_METHOD_OPTIONS, paymentMethodOption } from '../payment-method-options'
 import { EARLIEST_PAYMENT_DATE } from '@/lib/validation'
 import { RECORD_PAYMENT_VIEW_COOKIE, serializeViewMode, type ViewMode } from '@/lib/view-mode'
@@ -45,6 +47,7 @@ export interface StudentPaymentCandidate {
   paid: number
   phone: string
   email?: string
+  studyStatus?: StudyStatus
 }
 
 interface RecordPaymentFormProps {
@@ -122,7 +125,8 @@ export function RecordPaymentForm({
       const studentBalance = differenceRupees(s.total, s.paid)
       if (filterDueOnly && studentBalance <= 0) return false
 
-      if (!q) return true
+      // Students who dropped out are found by searching; they are not in the list to collect from.
+      if (!q) return !hasDropped(s)
       const idMatch = String(s.registerId).includes(q) || `tai-${s.registerId}`.includes(q)
       const nameMatch = s.name.toLowerCase().includes(q)
       const phoneMatch = s.phone.includes(q)
@@ -484,6 +488,7 @@ export function RecordPaymentForm({
                                 <span className="font-mono text-[11px] text-slate-500 font-semibold block">
                                   TAI-{s.registerId}
                                 </span>
+                                {!isStudying(s) && <StudyStatusLabel student={s} />}
                               </div>
                             </div>
 

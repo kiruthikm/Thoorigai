@@ -40,6 +40,9 @@ export function studentFromRow(row: Record<string, unknown>): Student {
     /** Tags (Python, Java, Marketing, etc.) */
     knowledgeTags: Array.isArray(row.knowledge_tags) ? row.knowledge_tags : undefined,
     createdAt: row.created_at ? String(row.created_at) : undefined,
+    studyStatus: row.study_status === 'on_hold' || row.study_status === 'dropped' ? row.study_status : 'active',
+    awaySince: row.away_since ? String(row.away_since).slice(0, 10) : undefined,
+    expectedReturnOn: row.expected_return_on ? String(row.expected_return_on).slice(0, 10) : undefined,
   }
 }
 
@@ -152,8 +155,11 @@ export function paymentFromRow(row: Record<string, unknown>): Payment {
 }
 
 export type StudentPaymentFilter = 'paid' | 'due'
-/** 'current' is running plus upcoming: everyone whose batch has not ended. */
-export type StudentBatchFilter = 'current' | 'running' | 'upcoming' | 'ended' | 'all'
+/**
+ * 'current' is running plus upcoming: everyone whose batch has not ended. Students on hold stay in it, because their
+ * end date moves when they resume. Students who dropped out are listed only under 'dropped' and 'all'.
+ */
+export type StudentBatchFilter = 'current' | 'running' | 'upcoming' | 'ended' | 'on_hold' | 'dropped' | 'all'
 export type StudentCertificateFilter = 'eligible' | 'certified' | 'not-eligible'
 const NO_STUDENT_ID = '00000000-0000-0000-0000-000000000000'
 
@@ -173,7 +179,7 @@ export async function listStudents(
     payment?: StudentPaymentFilter
     /** Certificate state: finished and paid in full with none issued, holding one, or not yet paid. Managers only. */
     certificate?: StudentCertificateFilter
-    /** Which batches to list: not yet ended (running and upcoming), only running, only upcoming, only ended, or all. */
+    /** Which students to list by batch, or those on hold or dropped out (see StudentBatchFilter). */
     batchStatus?: StudentBatchFilter
     /** Today in India (YYYY-MM-DD), for the batch status; defaults to now. */
     today?: string
@@ -225,6 +231,8 @@ export async function listStudents(
   }
 
   const today = options.today && isIsoDate(options.today) ? options.today : indiaToday()
+  const batchStatus = options.batchStatus ?? 'all'
+  const listingAway = batchStatus === 'on_hold' || batchStatus === 'dropped'
 
   // Every filter except the batch status, so the ended count can match what is on screen.
   const filtered = (count?: 'exact') => {
@@ -238,14 +246,18 @@ export async function listStudents(
     if (options.onlyCourses) query = query.in('course', options.onlyCourses)
     if (options.withFees) {
       if (options.payment === 'paid') query = query.eq('status', 'Fully Paid')
-      if (options.payment === 'due') query = query.eq('status', 'Pending')
+      if (options.payment === 'due') {
+        query = query.eq('status', 'Pending')
+        // A balance is not being collected while the student is away, unless those are the students asked for.
+        if (!listingAway) query = query.eq('study_status', 'active')
+      }
       if (options.certificate === 'not-eligible') {
         query = query.eq('status', 'Pending')
       } else if (options.certificate === 'certified') {
         query = certified.length > 0 ? query.in('id', certified) : query.eq('id', NO_STUDENT_ID)
       } else if (options.certificate === 'eligible') {
         // Finished means the end date has passed (the dashboard's "to certify" rule); none recorded is not finished.
-        query = query.eq('status', 'Fully Paid').lt('batch_end_date', today)
+        query = query.eq('status', 'Fully Paid').lt('batch_end_date', today).eq('study_status', 'active')
         // ids are UUIDs read from the database, so they are safe to list in the filter.
         if (certified.length > 0) query = query.not('id', 'in', `(${certified.join(',')})`)
       }
@@ -255,21 +267,27 @@ export async function listStudents(
 
   // Batch status, judged on the day given (India time): an ended batch is past its end date and the grace period.
   const cutoff = endedBefore(today)
-  const batchStatus = options.batchStatus ?? 'all'
   let query = filtered('exact')
-  if (batchStatus === 'ended') {
-    query = query.lt('batch_end_date', cutoff)
+  if (listingAway) {
+    query = query.eq('study_status', batchStatus)
+  } else if (batchStatus === 'ended') {
+    query = query.lt('batch_end_date', cutoff).eq('study_status', 'active')
   } else if (batchStatus !== 'all') {
-    // Not ended: no end date known, or the end date plus the grace period is still ahead.
-    query = query.or(`batch_end_date.is.null,batch_end_date.gte.${cutoff}`)
+    // Not ended: no end date known, the end date plus the grace period is still ahead, or on hold.
+    query = query
+      .neq('study_status', 'dropped')
+      .or(`batch_end_date.is.null,batch_end_date.gte.${cutoff},study_status.eq.on_hold`)
     if (batchStatus === 'running') query = query.lte('batch_start_date', today)
     if (batchStatus === 'upcoming') query = query.gt('batch_start_date', today)
   }
 
   // How many ended students the current view leaves out, so the page can offer them.
   const endedHidden = async () => {
-    if (batchStatus === 'ended' || batchStatus === 'all') return 0
-    const { count, error } = await filtered('exact').lt('batch_end_date', cutoff).range(0, 0)
+    if (batchStatus === 'ended' || batchStatus === 'all' || listingAway) return 0
+    const { count, error } = await filtered('exact')
+      .lt('batch_end_date', cutoff)
+      .eq('study_status', 'active')
+      .range(0, 0)
     if (error) throw error
     return count ?? 0
   }

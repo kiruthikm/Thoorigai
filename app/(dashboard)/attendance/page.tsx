@@ -83,6 +83,7 @@ export default async function AttendancePage({ searchParams }: PageProps<'/atten
   let notStarted: { registerId: number; name: string; startsOn: string }[] = []
   let endedHidden = 0
   let offDayHidden = 0
+  let onHold: { registerId: number; name: string }[] = []
   // A day the calendar closes classes: nobody is expected, so unmarked students are left off the roster and only an
   // admin can mark anyway (a make-up class). Marks that are already there stay on the list.
   let closure: { title: string; canMarkAnyway: boolean; markingAnyway: boolean } | null = null
@@ -90,7 +91,11 @@ export default async function AttendancePage({ searchParams }: PageProps<'/atten
   if (courseId && date) {
     const selectedCourse = courses.find((course) => course.id === courseId)
     if (selectedCourse) {
-      const [{ data: students, error: studentError }, { data: records, error: attendanceError }] = await Promise.all([
+      const [
+        { data: students, error: studentError },
+        { data: records, error: attendanceError },
+        { data: breaks, error: breaksError },
+      ] = await Promise.all([
         supabase
           .from('students')
           .select('id,register_id,name,batch_start_date,batch_end_date,class_days')
@@ -105,7 +110,16 @@ export default async function AttendancePage({ searchParams }: PageProps<'/atten
           .eq('course_id', courseId)
           .eq('session_date', date)
           .limit(1000),
+        // Who was on hold or had dropped out on the session date; the day they came back is not a day away.
+        supabase
+          .from('student_breaks')
+          .select('student_id,kind')
+          .lte('started_on', date)
+          .or(`ended_on.is.null,ended_on.gt.${date}`)
+          .limit(1000),
       ])
+      if (breaksError) throw breaksError
+      const awayKind = new Map((breaks ?? []).map((row) => [String(row.student_id), String(row.kind)]))
       if (studentError) throw studentError
       if (attendanceError) throw attendanceError
       const recordByRegister = new Map(
@@ -123,6 +137,7 @@ export default async function AttendancePage({ searchParams }: PageProps<'/atten
         return {
           registerId: Number(student.register_id),
           name: String(student.name),
+          away: awayKind.get(String(student.id)) ?? null,
           status: record ? String(record.status) : null,
           markedBy:
             record?.marked_by && record.marked_by !== profile.id
@@ -143,10 +158,14 @@ export default async function AttendancePage({ searchParams }: PageProps<'/atten
         }
       })
       // Someone already marked that day stays on the list, so a record is never hidden.
-      notStarted = everyone.flatMap(({ registerId, name, startsOn, status }) =>
+      const here = everyone.filter((student) => !student.away || student.status)
+      onHold = everyone.flatMap(({ registerId, name, away, status }) =>
+        away === 'on_hold' && !status ? [{ registerId, name }] : [],
+      )
+      notStarted = here.flatMap(({ registerId, name, startsOn, status }) =>
         startsOn && !status ? [{ registerId, name, startsOn }] : [],
       )
-      const joined = everyone.filter((student) => !student.startsOn || student.status)
+      const joined = here.filter((student) => !student.startsOn || student.status)
       const hidden = joined.filter((student) => (student.pastGrace || student.offDay) && !student.status)
       endedHidden = hidden.filter((student) => student.pastGrace).length
       offDayHidden = hidden.filter((student) => !student.pastGrace).length
@@ -311,6 +330,7 @@ export default async function AttendancePage({ searchParams }: PageProps<'/atten
       notStarted={notStarted}
       endedHidden={endedHidden}
       offDayHidden={offDayHidden}
+      onHold={onHold}
       offDayName={fullWeekdayName(date ?? indiaToday())}
       closure={closure}
       closedHidden={closedHidden}

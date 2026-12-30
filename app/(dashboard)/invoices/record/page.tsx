@@ -40,6 +40,7 @@ export default async function RecordPaymentPage({
       paid: s.paid,
       phone: s.phone,
       email: s.email,
+      studyStatus: s.studyStatus,
     }
   } else if (studentId) {
     initialStudent = students.find((s) => s.registerId === studentId) ?? null

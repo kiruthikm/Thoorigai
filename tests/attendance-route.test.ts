@@ -83,6 +83,13 @@ describe('/api/attendance', () => {
     })
   })
 
+  it('says so when the student was on hold or had dropped out on that day', async () => {
+    saveError = { message: 'STUDENT_AWAY: the student was on hold or had dropped out on that day.' }
+    const response = await mark({})
+    expect(response.status).toBe(400)
+    await expect(response.json()).resolves.toMatchObject({ error: { code: 'STUDENT_AWAY' } })
+  })
+
   it('does not change another person’s mark until they confirm', async () => {
     rows.attendance = { status: 'Present', marked_by: 'other-user' }
     const refused = await mark({})

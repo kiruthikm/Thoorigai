@@ -119,6 +119,16 @@ The repository includes `supabase/config.toml`; `pnpm test:ci` uses only this lo
 
 `20270104120000_daily_leave_notifies_admins.sql` tells each other admin when someone marks a day as leave in Daily updates, through triggers on `daily_updates`. It adds no table and changes no existing data. Rollback notes are at the top of the file. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
 
+## Students on hold and dropped out
+
+`20270105120000_student_hold_and_dropout.sql` adds `study_status`, `away_since` and `expected_return_on` to `students` and a `student_breaks` table for each time away. Every existing student starts as active; no other data changes.
+
+- `student_breaks` can be read by anyone who can read the student. Nobody signed in writes to it or to the new columns directly: `hold_student`, `change_student_hold` and `return_student` are for the student's team, `drop_student` (and returning a dropped student) needs a manager. It has the `require_mfa` policy and the audit and `updated_at` triggers.
+- Triggers refuse Present, Absent or Late for a day the student was away, and a certificate while they are away.
+- Automatic batch end dates give back the class days missed, also when the calendar, the course length or the class days change later.
+- `get_dashboard_summary` and `get_dashboard_summary_for_period` count only active students as owing and return `onHoldPaise`.
+- Rollback notes are at the top of the file. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
+
 ## Before a remote push
 
 1. Confirm the CLI is linked to the intended staging Supabase project and inspect `pnpm exec supabase migration list --linked`.

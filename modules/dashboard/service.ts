@@ -32,6 +32,7 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     revenuePaise: safeInteger(summary.revenuePaise),
     gstCollectedPaise: summary.gstCollectedPaise === undefined ? undefined : safeInteger(summary.gstCollectedPaise),
     outstandingPaise: safeInteger(summary.outstandingPaise),
+    onHoldPaise: safeInteger(summary.onHoldPaise ?? 0),
     eligibleCount: safeInteger(summary.eligibleCount),
     monthlyRevenuePaise: safeInteger(summary.monthlyRevenuePaise),
     courseMix,
@@ -59,6 +60,7 @@ export async function getDashboardSummaryForPeriod(startDate: string, endDate: s
     revenuePaise: safeInteger(summary.revenuePaise),
     gstCollectedPaise: summary.gstCollectedPaise === undefined ? undefined : safeInteger(summary.gstCollectedPaise),
     outstandingPaise: safeInteger(summary.outstandingPaise),
+    onHoldPaise: safeInteger(summary.onHoldPaise ?? 0),
     eligibleCount: safeInteger(summary.eligibleCount),
     monthlyRevenuePaise: safeInteger(summary.monthlyRevenuePaise),
     courseMix,
@@ -139,7 +141,14 @@ export async function getStaffDashboardData(onlyCourses?: { id: string; name: st
   const supabase = await createClient()
   const today = indiaToday()
 
-  type StudentRow = { id: string; register_id: number; name: string; course: string; phone: string | null }
+  type StudentRow = {
+    id: string
+    register_id: number
+    name: string
+    course: string
+    phone: string | null
+    study_status: string
+  }
   type SummaryRow = {
     student_id: string | null
     course_name: string | null
@@ -167,7 +176,12 @@ export async function getStaffDashboardData(onlyCourses?: { id: string; name: st
   const [allStudents, summaryRows, todayResult, assessmentResult, materialsResult, categoriesResult, coursesResult] =
     await Promise.all([
       fetchAllRows<StudentRow>((from, to) =>
-        supabase.from('students').select('id, register_id, name, course, phone').order('register_id').range(from, to),
+        supabase
+          .from('students')
+          .select('id, register_id, name, course, phone, study_status')
+          .neq('study_status', 'dropped')
+          .order('register_id')
+          .range(from, to),
       ),
       fetchAllRows<SummaryRow>((from, to) =>
         supabase
@@ -219,7 +233,9 @@ export async function getStaffDashboardData(onlyCourses?: { id: string; name: st
     studentAttendanceMap.set(sId, current)
   }
 
+  // A student on hold is not missing classes, so there is nobody to call.
   const lowAttendanceStudents = students
+    .filter((s) => s.study_status !== 'on_hold')
     .map((s) => {
       const stats = studentAttendanceMap.get(String(s.id))
       const rate = attendancePercent({ counted: stats?.total ?? 0, attended: stats?.present ?? 0 })
@@ -265,7 +281,7 @@ export async function getStaffDashboardData(onlyCourses?: { id: string; name: st
 
   return {
     totalStudents: studentCount,
-    activeStudents: students.length,
+    activeStudents: students.filter((s) => s.study_status !== 'on_hold').length,
     todayAttendance: {
       totalMarked: todayTotal,
       present: todayPresent,

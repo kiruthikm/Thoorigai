@@ -19,6 +19,7 @@ function clientWith(results: Record<string, QueryResult[]>) {
       for (const method of [
         'select',
         'eq',
+        'neq',
         'gt',
         'gte',
         'lt',
@@ -191,7 +192,10 @@ describe('server data mapping and pagination', () => {
     expect(result).toMatchObject({ totalCount: 1, endedHidden: 12 })
     const [list, ended] = fixture.queries
     // Not ended: no end date, or one on or after today minus the 7 day grace period.
-    expect(list.or).toHaveBeenCalledWith('batch_end_date.is.null,batch_end_date.gte.2026-12-02')
+    expect(list.or).toHaveBeenCalledWith('batch_end_date.is.null,batch_end_date.gte.2026-12-02,study_status.eq.on_hold')
+    // Students who dropped out are not in the list, and are not counted as ended.
+    expect(list.neq).toHaveBeenCalledWith('study_status', 'dropped')
+    expect(ended.eq).toHaveBeenCalledWith('study_status', 'active')
     expect(list.lt).not.toHaveBeenCalled()
     expect(ended.lt).toHaveBeenCalledWith('batch_end_date', '2026-12-02')
   })
@@ -206,6 +210,29 @@ describe('server data mapping and pagination', () => {
     expect(list.eq).toHaveBeenCalledWith('status', 'Fully Paid')
     expect(list.lt).toHaveBeenCalledWith('batch_end_date', '2026-12-16')
     expect(list.not).toHaveBeenCalledWith('id', 'in', '(held-1)')
+    expect(list.eq).toHaveBeenCalledWith('study_status', 'active')
+  })
+
+  it('lists students on hold or dropped out when asked, whatever their dates', async () => {
+    for (const batchStatus of ['on_hold', 'dropped'] as const) {
+      const fixture = clientWith({ students: [{ data: [], count: 2 }] })
+      const result = await listStudents(fixture.client, { batchStatus, today: '2026-12-09' })
+      expect(fixture.queries).toHaveLength(1)
+      expect(fixture.queries[0].eq).toHaveBeenCalledWith('study_status', batchStatus)
+      expect(fixture.queries[0].or).not.toHaveBeenCalled()
+      expect(result.endedHidden).toBe(0)
+    }
+  })
+
+  it('asks only students who are attending for a balance, unless the ones away are listed', async () => {
+    const everyone = clientWith({ manager_students: [{ data: [], count: 0 }] })
+    await listStudents(everyone.client, { payment: 'due', withFees: true })
+    expect(everyone.queries[0].eq).toHaveBeenCalledWith('study_status', 'active')
+
+    const held = clientWith({ manager_students: [{ data: [], count: 0 }] })
+    await listStudents(held.client, { payment: 'due', batchStatus: 'on_hold', withFees: true })
+    expect(held.queries[0].eq).toHaveBeenCalledWith('status', 'Pending')
+    expect(held.queries[0].eq).not.toHaveBeenCalledWith('study_status', 'active')
   })
 
   it('lists only running, upcoming or ended batches when asked', async () => {
@@ -252,6 +279,19 @@ describe('server data mapping and pagination', () => {
     expect(fixture.queries[0].lt).not.toHaveBeenCalled()
     expect(fixture.queries[0].or).not.toHaveBeenCalled()
     expect(result).toMatchObject({ totalCount: 5, endedHidden: 0 })
+  })
+
+  it('maps whether the student is attending, and treats anything unknown as attending', () => {
+    const row = { register_id: 9, name: 'Ravi', course: 'AI', batch: 'B' }
+    expect(
+      studentFromRow({
+        ...row,
+        study_status: 'on_hold',
+        away_since: '2026-12-01',
+        expected_return_on: '2027-01-05',
+      }),
+    ).toMatchObject({ studyStatus: 'on_hold', awaySince: '2026-12-01', expectedReturnOn: '2027-01-05' })
+    expect(studentFromRow(row)).toMatchObject({ studyStatus: 'active' })
   })
 
   it('maps the batch end date', () => {

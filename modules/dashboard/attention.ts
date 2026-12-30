@@ -1,5 +1,6 @@
 import type { Student } from '@/lib/types'
 import type { UpdatePrompt } from '@/modules/daily-updates/days'
+import { isOnHold, isStudying } from '@/lib/study-status'
 
 /** A student named in a "Needs attention" item, linked to their page. */
 export type AttentionStudent = {
@@ -8,6 +9,8 @@ export type AttentionStudent = {
   course: string
   /** Rupees still owed; only for the fees item. */
   balance?: number
+  /** The day they said they would be back, YYYY-MM-DD; only for the returns item. */
+  dueBack?: string
 }
 
 export type AttentionItem =
@@ -15,13 +18,16 @@ export type AttentionItem =
   | { kind: 'myUpdate'; prompt: UpdatePrompt }
   | { kind: 'certificates'; count: number; students: AttentionStudent[] }
   | { kind: 'fees'; count: number; totalBalance: number; students: AttentionStudent[] }
+  /** Students on hold whose expected return date has come. They stay on hold until someone resumes them. */
+  | { kind: 'returns'; count: number; students: AttentionStudent[] }
   | { kind: 'attendance'; lastMarkedDate: string | null; daysSinceLastMarked: number | null }
   | { kind: 'updates'; date: string; missing: string[]; unseen: number }
 
 /**
  * Work the dashboard should put in front of the admin, most useful first:
  * students who have finished and paid in full but hold no certificate, students who still owe fees,
- * a day with no attendance marked yet, and the team's daily updates. Items with nothing to do are left out.
+ * students on hold who were due back, a day with no attendance marked yet, and the team's daily updates. Items with
+ * nothing to do are left out. Students who are on hold or have dropped out are not chased for fees or certificates.
  */
 export function buildAttentionItems(input: {
   students: Student[]
@@ -47,7 +53,8 @@ export function buildAttentionItems(input: {
   // Newest students first: the people most likely still waiting for their certificate.
   // Only finished courses: the batch end date has passed (none recorded means not known to have finished).
   // A zero fee means the fee is hidden from this role, so "paid in full" cannot be judged.
-  const uncertified = input.students
+  const studying = input.students.filter(isStudying)
+  const uncertified = studying
     .filter(
       (s) =>
         s.batchEndDate !== undefined &&
@@ -66,7 +73,7 @@ export function buildAttentionItems(input: {
   }
 
   // Largest balance first.
-  const owing = input.students
+  const owing = studying
     .map((s) => ({ s, balance: Math.max(0, s.total - s.paid) }))
     .filter(({ balance }) => balance > 0)
     .sort((a, b) => b.balance - a.balance || a.s.registerId - b.s.registerId)
@@ -79,7 +86,19 @@ export function buildAttentionItems(input: {
     })
   }
 
-  if (input.markedToday === 0 && input.students.length > 0) {
+  // Longest overdue first.
+  const dueBack = input.students
+    .filter((s) => isOnHold(s) && s.expectedReturnOn !== undefined && s.expectedReturnOn <= input.today)
+    .sort((a, b) => (a.expectedReturnOn! < b.expectedReturnOn! ? -1 : 1))
+  if (dueBack.length > 0) {
+    items.push({
+      kind: 'returns',
+      count: dueBack.length,
+      students: dueBack.map((s) => ({ ...toEntry(s), dueBack: s.expectedReturnOn })),
+    })
+  }
+
+  if (input.markedToday === 0 && studying.length > 0) {
     items.push({
       kind: 'attendance',
       lastMarkedDate: input.lastMarkedDate,

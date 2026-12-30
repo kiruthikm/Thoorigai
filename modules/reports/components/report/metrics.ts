@@ -4,6 +4,7 @@ import { paiseToRupees, rupeesToPaise } from '@/lib/money'
 import { isoDateInIndia } from '@/lib/dates'
 import { ALL_PAYMENT_METHODS, PAYMENT_METHODS, normalizePaymentMethod } from '@/lib/payment-methods'
 import { paymentParts } from '@/lib/payment-parts'
+import { countedFee, isOnHold, isStudying } from '@/lib/study-status'
 
 const MONTHS: Record<string, number> = {
   jan: 0,
@@ -91,7 +92,10 @@ export function computeReportMetrics({
     return !p.cancelledAt && day >= startDate && day <= endDate
   })
   // The cohort is everyone enrolled on or before the end date; balances are as of that date.
-  const students = allStudents.filter((s) => !s.createdAt || isoDateInIndia(new Date(s.createdAt)) <= endDate)
+  // Someone who went on hold or dropped out after that date was still attending on it.
+  const students = allStudents
+    .filter((s) => !s.createdAt || isoDateInIndia(new Date(s.createdAt)) <= endDate)
+    .map((s): Student => (s.awaySince && s.awaySince > endDate ? { ...s, studyStatus: 'active' } : s))
   const paidPerStudent = payments
     .filter((p) => !p.cancelledAt && paymentDay(p) <= endDate)
     .reduce<Record<number, number>>((map, p) => {
@@ -101,6 +105,11 @@ export function computeReportMetrics({
   // A student with no payment by the end date had paid nothing then (not today's amount).
   const paidAsOfEnd = (s: Student) => paidPerStudent[s.registerId] ?? 0
   const fullyPaidAsOfEnd = (s: Student) => s.total > 0 && paidAsOfEnd(s) >= s.total
+  const balanceAsOfEnd = (s: Student) => Math.max(0, s.total - paidAsOfEnd(s))
+  // Only students who are attending are being asked for their balance. What students on hold owe is shown on its own,
+  // and a student who dropped out counts for what they paid.
+  const pendingAsOfEnd = (s: Student) => (isStudying(s) ? balanceAsOfEnd(s) : 0)
+  const feeAsOfEnd = (s: Student) => countedFee({ ...s, paid: paidAsOfEnd(s) })
 
   const courseCategory = new Map<string, { id: string; name: string }>()
   courses.forEach((c) => {
@@ -110,14 +119,14 @@ export function computeReportMetrics({
   })
   const categoryStats = categories.map((category) => {
     const members = students.filter((s) => courseCategory.get(s.course.trim().toLowerCase())?.id === category.id)
-    const totalFees = members.reduce((sum, s) => sum + s.total, 0)
+    const totalFees = members.reduce((sum, s) => sum + feeAsOfEnd(s), 0)
     const collected = members.reduce((sum, s) => sum + paidAsOfEnd(s), 0)
     return {
       ...category,
       studentCount: members.length,
       totalFees,
       collected,
-      outstanding: Math.max(0, totalFees - collected),
+      outstanding: members.reduce((sum, s) => sum + pendingAsOfEnd(s), 0),
       collectionRate: percent(collected, totalFees),
       enrollmentShare: percent(members.length, students.length),
     }
@@ -128,9 +137,10 @@ export function computeReportMetrics({
   const gstCollected = paiseToRupees(
     periodPayments.reduce((sum, p) => sum + rupeesToPaise(p.cgst ?? 0) + rupeesToPaise(p.sgst ?? 0), 0),
   )
-  const totalFees = students.reduce((sum, s) => sum + s.total, 0)
+  const totalFees = students.reduce((sum, s) => sum + feeAsOfEnd(s), 0)
   const totalPaid = students.reduce((sum, s) => sum + paidAsOfEnd(s), 0)
-  const outstanding = students.reduce((sum, s) => sum + Math.max(0, s.total - paidAsOfEnd(s)), 0)
+  const outstanding = students.reduce((sum, s) => sum + pendingAsOfEnd(s), 0)
+  const onHold = students.filter(isOnHold).reduce((sum, s) => sum + balanceAsOfEnd(s), 0)
 
   // Every method is listed (₹0 when unused in the period) so the chart always shows all the ways
   // a fee can be paid; legacy spellings such as "Online Transfer" fold into their method.
@@ -199,16 +209,17 @@ export function computeReportMetrics({
     totalFees,
     totalPaid,
     outstanding,
+    onHold,
     collectionRate: percent(totalPaid, totalFees),
     averageFee: students.length > 0 ? Math.round(totalFees / students.length) : 0,
-    fullyPaid: students.filter(fullyPaidAsOfEnd).length,
-    pending: students.filter((s) => !fullyPaidAsOfEnd(s)).length,
+    fullyPaid: students.filter((s) => isStudying(s) && fullyPaidAsOfEnd(s)).length,
+    pending: students.filter((s) => isStudying(s) && !fullyPaidAsOfEnd(s)).length,
     studentCount: students.length,
     /** Each student in the cohort with what they had paid by the end date. */
     cohort: students.map((student) => ({
       student,
       paid: paidAsOfEnd(student),
-      balance: Math.max(0, student.total - paidAsOfEnd(student)),
+      balance: balanceAsOfEnd(student),
       fullyPaid: fullyPaidAsOfEnd(student),
     })),
     courseCounts: countBy(students, (s) => s.course),

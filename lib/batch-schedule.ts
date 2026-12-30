@@ -106,6 +106,38 @@ export function lastClassDayOnOrBefore(
   return day
 }
 
+/**
+ * An end date moved by the student's finished breaks since the batch started: the class days they had left when they
+ * stopped are counted again from the day they were back. The database does the same (batch_end_after_breaks).
+ */
+export function batchEndAfterBreaks(
+  endDate: string | null,
+  startDate: string | null | undefined,
+  breaks: readonly { startedOn: string; endedOn?: string }[],
+  classDays?: readonly number[] | null,
+  closedDays?: ClosedDays | null,
+): string | null {
+  if (!endDate || !startDate) return endDate
+  const meets = (day: string) => isClassDay(day, classDays) && !closedDays?.has(day)
+  let end = endDate
+  for (const { startedOn, endedOn } of [...breaks].sort((a, b) => (a.startedOn < b.startedOn ? -1 : 1))) {
+    const awayFrom = startedOn > startDate ? startedOn : startDate
+    if (!endedOn || endedOn <= awayFrom || end < awayFrom) continue
+    let left = 0
+    for (let day = awayFrom; day <= end; day = addDaysIso(day, 1)) if (meets(day)) left += 1
+    if (left === 0) continue
+    const lastTry = addDaysIso(endedOn, 2 * daysBetween(awayFrom, end) + MOST_STEPS_BACK)
+    for (let day = endedOn; day <= lastTry; day = addDaysIso(day, 1)) {
+      if (meets(day)) left -= 1
+      if (left === 0) {
+        end = day
+        break
+      }
+    }
+  }
+  return end
+}
+
 /** Days after its end date that a batch still counts as current (late joiners, last-week catch-ups, certificate work). */
 export const BATCH_GRACE_DAYS = 7
 

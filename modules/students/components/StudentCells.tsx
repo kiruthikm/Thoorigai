@@ -2,6 +2,7 @@ import { formatIndiaDate } from '@/lib/dates'
 import { batchSchedule } from '@/lib/batch-schedule'
 import type { Student } from '@/lib/types'
 import { courseLabel } from '@/modules/students/course-label'
+import { hasDropped, isStudying } from '@/lib/study-status'
 
 /** The course a student is on: the full course name first, then the plan and its length. */
 export function CourseCell({
@@ -32,10 +33,30 @@ export function BatchStartCell({
   durationByCourse,
   today,
 }: {
-  student: Pick<Student, 'course' | 'batchStartDate' | 'batchEndDate' | 'classDays'>
+  student: Pick<
+    Student,
+    'course' | 'batchStartDate' | 'batchEndDate' | 'classDays' | 'studyStatus' | 'awaySince' | 'expectedReturnOn'
+  >
   durationByCourse: ReadonlyMap<string, string | undefined>
   today: string
 }) {
+  // Time away replaces the progress: the course is not moving on for them.
+  if (!isStudying(student) && student.awaySince) {
+    const dropped = hasDropped(student)
+    const due = student.expectedReturnOn
+    return (
+      <div className="flex min-w-[8.5rem] flex-col gap-1">
+        <span className="text-sm text-slate-800 tabular-nums">
+          {student.batchStartDate ? formatIndiaDate(student.batchStartDate) : '—'}
+        </span>
+        <span className={`text-[11px] font-semibold ${dropped ? 'text-slate-500' : 'text-amber-800'}`}>
+          {dropped ? 'Dropped out' : 'On hold'} {student.awaySince > today ? 'from ' : dropped ? '' : 'since '}
+          {formatIndiaDate(student.awaySince)}
+          {due && ` · ${due <= today ? 'was due back' : 'back'} ${formatIndiaDate(due)}`}
+        </span>
+      </div>
+    )
+  }
   if (!student.batchStartDate) return <span className="text-xs text-slate-400">—</span>
   const schedule = batchSchedule(
     student.batchStartDate,
