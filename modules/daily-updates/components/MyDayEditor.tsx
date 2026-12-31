@@ -11,6 +11,7 @@ import { PlanChips, QuickFill } from './QuickFill'
 import { postJson } from './UpdateCard'
 import { CARD } from './styles'
 import { GlideHighlight } from '@/components/shared/GlideHighlight'
+import type { GithubDays } from '@/modules/github/lines'
 
 type Day = { date: string; label: string; update: DailyUpdate | null; activity: DailyActivity }
 
@@ -33,12 +34,15 @@ export function MyDayEditor({
   yesterday,
   history = [],
   courses = [],
+  github,
 }: {
   today: Day
   yesterday: Day
   /** Your earlier updates, for "same as last time" and your usual lines. */
   history?: DailyUpdate[]
   courses?: string[]
+  /** The person's commits as lines, by day. */
+  github?: GithubDays
 }) {
   const router = useRouter()
   // Today first; yesterday (still editable) is one tap away.
@@ -154,6 +158,7 @@ export function MyDayEditor({
             done={form.done}
             history={history}
             courses={courses}
+            github={github}
             onChange={(done) => setForm((f) => ({ ...f, done }))}
           />
 

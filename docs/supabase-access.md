@@ -7,6 +7,8 @@ keeps Row Level Security in force. Use `lib/supabase/admin.ts` only for these es
   metadata queries use the cookie-bound client so storage and table policies still apply.
 - `app/api/ready/route.ts`: server-only readiness checks using the service role, without returning
   dependency details to the caller.
+- `modules/github/server-writes.ts`: two fixed RPCs, called only after GitHub confirmed whose account it is
+  or its signature on a push was checked.
 - Public verification uses a fixed-shape RPC through the publishable client; operational exceptions
   are captured by Sentry and are not written to an error table.
 

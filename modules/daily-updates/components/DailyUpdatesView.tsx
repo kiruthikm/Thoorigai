@@ -8,6 +8,7 @@ import { MyWeek } from './MyWeek'
 import { TeamDayView } from './TeamDayView'
 import { TeamWeekView } from './TeamWeekView'
 import { GlideHighlight } from '@/components/shared/GlideHighlight'
+import type { GithubDays } from '@/modules/github/lines'
 
 export type DailyUpdatesViewProps = {
   view: 'mine' | 'team'
@@ -20,6 +21,8 @@ export type DailyUpdatesViewProps = {
   activityYesterday: DailyActivity
   /** Course names offered when filling in a class. */
   courses?: string[]
+  /** The signed-in person's own commits as lines, by day. */
+  github?: GithubDays
   teamDate: string
   teamMode: 'day' | 'week'
   team: TeamMemberDay[] | null
@@ -95,6 +98,7 @@ export function DailyUpdatesView(props: DailyUpdatesViewProps) {
             <MyDayEditor
               history={mine}
               courses={props.courses}
+              github={props.github}
               today={{ date: today, label: 'Today', update: postedToday, activity: props.activityToday }}
               yesterday={{
                 date: yesterday,

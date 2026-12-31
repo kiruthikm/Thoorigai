@@ -63,6 +63,8 @@ const serviceRoleAllowed = [
   'app/api/auth/signup/route.ts',
   'app/api/auth/verify-invite/route.ts',
   'app/api/auth/redeem-invite/route.ts',
+  // Links the GitHub account GitHub confirmed, and records pushes after checking GitHub's signature (no signed-in person).
+  'modules/github/server-writes.ts',
   // Cached reads inside unstable_cache (no request cookies); callers check permissions first.
   'modules/courses/service.ts',
   'modules/gst/service.ts',

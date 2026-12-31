@@ -1,0 +1,55 @@
+# GitHub App for Daily updates
+
+The dashboard offers people their own commits as ready-made lines in Daily updates ([how it works](../features/github.md)). GitHub sends the commits to a GitHub App that is registered once. Until its four values are set in Vercel, nothing about GitHub is shown in the dashboard.
+
+## Register the app (once)
+
+An owner of the organisation does this in GitHub: **organisation → Settings → Developer settings → GitHub Apps → New GitHub App**. Replace `https://your-app.example.com` with the address of the dashboard.
+
+| Field                                                  | Value                                                                                         |
+| ------------------------------------------------------ | --------------------------------------------------------------------------------------------- |
+| GitHub App name                                        | Any free name, for example `Academy daily updates`. People see it when they connect.          |
+| Homepage URL                                           | `https://your-app.example.com`                                                                |
+| Callback URL                                           | `https://your-app.example.com/api/github/callback`                                            |
+| Expire user authorization tokens                       | On                                                                                            |
+| Request user authorization (OAuth) during installation | Off: connecting starts in the dashboard, and an answer that did not start there is refused    |
+| Setup URL                                              | `https://your-app.example.com/settings/user?github=connected`, with **Redirect on update** on |
+| Webhook                                                | Active, `https://your-app.example.com/api/github/webhook`, SSL verification on                |
+| Webhook secret                                         | A long random value, for example from `openssl rand -hex 32`                                  |
+| Repository permissions                                 | **Contents: Read-only**. GitHub adds Metadata: Read-only by itself. Nothing else.             |
+| Subscribe to events                                    | **Push**                                                                                      |
+| Where can this GitHub App be installed?                | **Any account**, so people can also choose repositories in their own accounts                 |
+
+Then choose **Generate a new client secret** on the app's page.
+
+## Set the values
+
+In Vercel, add these for Production and redeploy. It stays off until all four are set.
+
+| Variable                | Where it comes from                                                      |
+| ----------------------- | ------------------------------------------------------------------------ |
+| `GH_APP_SLUG`           | The last part of the app's public link, `https://github.com/apps/<slug>` |
+| `GH_APP_CLIENT_ID`      | **Client ID** on the app's page (not the App ID)                         |
+| `GH_APP_CLIENT_SECRET`  | The client secret. Secret.                                               |
+| `GH_APP_WEBHOOK_SECRET` | The webhook secret. Secret.                                              |
+
+## Allow the organisations' repositories (once for each organisation)
+
+An owner opens `https://github.com/apps/<slug>/installations/new`, picks the organisation and chooses all or some repositories. Members who try it themselves send the owner a request instead.
+
+## Check that it works
+
+1. Connect in **User settings → GitHub**.
+2. Push a commit to a chosen repository and open Daily updates.
+3. If the line is missing, open the app's **Advanced → Recent Deliveries** in GitHub.
+
+| What the delivery shows  | Meaning                                                                                                                                                          |
+| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No delivery              | The repository is not chosen, or the app is not subscribed to Push                                                                                               |
+| `401`                    | The webhook secret in GitHub and in Vercel differ                                                                                                                |
+| `404`                    | The four values are not set in that deployment                                                                                                                   |
+| `200` and `"recorded":0` | The person who pushed has not connected, the commit's email is not on their GitHub account, it is a merge, it was recorded before, or it is more than 7 days old |
+
+## Turn it off
+
+Remove the four values in Vercel and redeploy: the settings section and the lines disappear, and deliveries are answered `404`. To take away access completely, delete the app in GitHub.

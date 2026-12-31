@@ -157,6 +157,14 @@ The repository includes `supabase/config.toml`; `pnpm test:ci` uses only this lo
 
 `20270109120000_one_active_certificate.sql` replaces `issue_certificate`. It looked for an earlier certificate by course name, so renaming a course allowed a second one; it now looks for any active certificate of the student. It changes no data. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
 
+## Commits in Daily updates
+
+`20270110120000_github_daily_updates.sql` adds `github_connections` (whose GitHub account is whose) and `github_commits` (the last 7 days, removed by the daily cron job `github-commit-cleanup`). It changes no existing data.
+
+- Each person reads only their own rows, admins included, and there is no audit trigger, so the audit log does not show who connected.
+- `link_github_account` and `record_github_push` are for the service role only; `disconnect_github` is for the signed-in person.
+- Rollback notes are at the top of the file. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
+
 ## Before a remote push
 
 1. Confirm the CLI is linked to the intended staging Supabase project and inspect `pnpm exec supabase migration list --linked`.

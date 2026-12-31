@@ -8,6 +8,7 @@ import { getWorkingCalendar } from '@/modules/calendar/service'
 import { NO_WORKING_CALENDAR } from '@/modules/calendar/working'
 import { getCachedCourseOptions } from '@/modules/courses/service'
 import { getMyCourses } from '@/modules/courses/my-courses'
+import { getMyGithubDays } from '@/modules/github/service'
 import { DailyUpdatesView } from '@/modules/daily-updates/components/DailyUpdatesView'
 
 export const dynamic = 'force-dynamic'
@@ -32,17 +33,20 @@ export default async function DailyUpdatesPage({
   // The week on screen: the team's when reading the team, otherwise your own.
   const shownWeek = view === 'team' ? weekDays : workingWeek(today)
 
-  const [mine, activityToday, activityYesterday, team, teamWeek, myCourses, allCourses, working] = await Promise.all([
-    listMyDailyUpdates(),
-    getMyActivity(today),
-    getMyActivity(yesterday),
-    view === 'team' && teamMode === 'day' ? getTeamDay(teamDate) : Promise.resolve(null),
-    view === 'team' && teamMode === 'week' ? getTeamWeek(weekDays) : Promise.resolve(null),
-    getMyCourses(),
-    getCachedCourseOptions(),
-    // Holidays and leave are a helper: if the calendar cannot be read, only Sunday is a day off.
-    getWorkingCalendar(shownWeek[0], shownWeek[shownWeek.length - 1]).catch(() => NO_WORKING_CALENDAR),
-  ])
+  const [mine, activityToday, activityYesterday, team, teamWeek, myCourses, allCourses, working, github] =
+    await Promise.all([
+      listMyDailyUpdates(),
+      getMyActivity(today),
+      getMyActivity(yesterday),
+      view === 'team' && teamMode === 'day' ? getTeamDay(teamDate) : Promise.resolve(null),
+      view === 'team' && teamMode === 'week' ? getTeamWeek(weekDays) : Promise.resolve(null),
+      getMyCourses(),
+      getCachedCourseOptions(),
+      // Holidays and leave are a helper: if the calendar cannot be read, only Sunday is a day off.
+      getWorkingCalendar(shownWeek[0], shownWeek[shownWeek.length - 1]).catch(() => NO_WORKING_CALENDAR),
+      // Commits are a helper too: without them the form still works.
+      view === 'mine' ? getMyGithubDays().catch(() => ({})) : Promise.resolve({}),
+    ])
   // Your own courses first choice; everyone else is offered the courses they can see.
   const courses = (myCourses?.length ? myCourses : allCourses).map((course) => course.name)
 
@@ -63,6 +67,7 @@ export default async function DailyUpdatesPage({
       teamWeek={teamWeek}
       working={working}
       courses={courses}
+      github={github}
     />
   )
 }
