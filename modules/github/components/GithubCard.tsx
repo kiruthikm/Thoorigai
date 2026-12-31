@@ -1,39 +1,56 @@
 'use client'
 
 import { useState } from 'react'
-import { ExternalLink } from 'lucide-react'
+import { AlertCircle, CheckCircle2, ExternalLink } from 'lucide-react'
 import { Card } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { apiErrorMessage, errorMessage } from '@/lib/api/error-message'
 import type { GithubResult, GithubSettings } from '../types'
 
-const RESULT_TEXT: Record<GithubResult, string> = {
+const NOTICE: Partial<Record<GithubResult, string>> = {
   // Also where GitHub sends people after they chose repositories.
   connected:
-    'GitHub is connected. What you push from now on shows up in Daily updates. For what you pushed earlier today, choose “Get today’s commits”.',
-  today: 'GitHub is connected. What you pushed today is in Daily updates, and new commits follow when you push.',
-  partly:
-    'GitHub is connected, but some of today’s commits could not be loaded. Choose “Get today’s commits” to try again.',
+    'GitHub is connected. What you push from now on shows up in Daily updates. For what you pushed earlier today, choose “Sync today’s commits”.',
   cancelled: 'GitHub was not connected.',
+}
+const PROBLEM: Partial<Record<GithubResult, string>> = {
+  partly: 'Some of today’s commits could not be synced. Choose “Sync today’s commits” to try again.',
   taken: 'That GitHub account is already connected to someone else here.',
   other: 'You used a different GitHub account. To connect that one, disconnect this one first.',
   failed: 'Could not connect GitHub. Please try again.',
 }
 
+function syncedMessage(commits: number | null): string {
+  if (commits === null) return 'Synced. Today’s commits are in Daily updates.'
+  if (commits === 0) return 'Synced. There are no commits from today yet.'
+  return `Synced. ${commits} ${commits === 1 ? 'commit from today is' : 'commits from today are'} in Daily updates.`
+}
+
 /** Connect your own GitHub account, choose what it may read, or disconnect it (User settings). */
-export function GithubCard({ github, result }: { github: GithubSettings; result?: GithubResult }) {
+export function GithubCard({
+  github,
+  result,
+  commitsToday = null,
+}: {
+  github: GithubSettings
+  result?: GithubResult
+  /** How many commits of today are kept, after a sync; null when they could not be counted. */
+  commitsToday?: number | null
+}) {
   const [login, setLogin] = useState(github.login)
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
   // Coming back from choosing repositories also says "connected", which is only true once an account is.
-  const [notice, setNotice] = useState(result && (result !== 'connected' || github.login) ? RESULT_TEXT[result] : '')
-  const [error, setError] = useState('')
+  const [notice, setNotice] = useState((result && (result !== 'connected' || github.login) && NOTICE[result]) || '')
+  const [synced, setSynced] = useState(result === 'today' ? syncedMessage(commitsToday) : '')
+  const [error, setError] = useState((result && PROBLEM[result]) || '')
 
   const disconnect = async () => {
     setConfirming(false)
     setBusy(true)
     setError('')
     setNotice('')
+    setSynced('')
     try {
       const response = await fetch('/api/github', {
         method: 'DELETE',
@@ -63,10 +80,17 @@ export function GithubCard({ github, result }: { github: GithubSettings; result?
             : 'You choose which repositories to include. Only commit messages are kept, for 7 days, never your code.'}
         </p>
         <div aria-live="polite">
+          {synced && (
+            <p className="mt-2 flex items-center gap-2 text-xs font-semibold text-[var(--g1b)]">
+              <CheckCircle2 size={15} className="shrink-0" aria-hidden="true" />
+              {synced}
+            </p>
+          )}
           {notice && <p className="mt-2 text-xs font-semibold text-[var(--ink)]">{notice}</p>}
         </div>
         {error && (
-          <p role="alert" className="mt-2 text-xs font-semibold text-[var(--danger)]">
+          <p role="alert" className="mt-2 flex items-center gap-2 text-xs font-semibold text-[var(--danger)]">
+            <AlertCircle size={15} className="shrink-0" aria-hidden="true" />
             {error}
           </p>
         )}
@@ -75,7 +99,7 @@ export function GithubCard({ github, result }: { github: GithubSettings; result?
         <div className="flex flex-wrap items-center gap-2">
           {/* The same visit to GitHub as connecting: it gives access for that moment only. */}
           <a href="/api/github/connect" className="btn-secondary min-h-11">
-            Get today’s commits
+            Sync today’s commits
           </a>
           <a href={github.reposUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary min-h-11">
             Choose repositories <ExternalLink size={14} aria-hidden="true" />

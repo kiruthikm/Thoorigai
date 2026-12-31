@@ -4,7 +4,7 @@ Optional for each person. Someone who connects GitHub gets their own commits as 
 
 1. In **User settings → GitHub**, choose **Connect GitHub** and say yes on GitHub's page.
 2. Choose which repositories to include, on GitHub. An organisation's repositories need its owner to allow them once.
-3. Choose **Get today's commits** if you had already pushed work that day. Someone who connects with repositories already chosen gets it by itself.
+3. Choose **Sync today's commits** if you had already pushed work that day. Someone who connects with repositories already chosen gets it by itself.
 4. Push as usual. In Daily updates, **From GitHub** shows one line per repository for the chosen day. Tap a line to add it to "What I did", and edit it like any other text. Nothing is added or posted by itself.
 
 **Disconnect** in the same place deletes the connection and the commits kept for it. Updates already posted stay.
@@ -16,7 +16,7 @@ Optional for each person. Someone who connects GitHub gets their own commits as 
 - Merges are left out. A day with only messages such as "wip" says "Worked on" and the repository's name.
 - When more commits arrive later in the day, picking the new line replaces the older one, unless it was edited.
 
-GitHub sends the app only what is pushed after a repository was chosen. For the day itself, connecting and **Get today's commits** also bring what the person pushed earlier that day, to any branch. Earlier days are not loaded. A commit is matched by GitHub, through its email: work done under someone else's Git name and email, for example on a shared computer, goes to that person or to nobody.
+GitHub sends the app only what is pushed after a repository was chosen. For the day itself, connecting and **Sync today's commits** also bring what the person pushed earlier that day, to any branch. Earlier days are not loaded. A commit is matched by GitHub, through its email: work done under someone else's Git name and email, for example on a shared computer, goes to that person or to nobody.
 
 ## Privacy and security
 

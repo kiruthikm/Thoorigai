@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { clientEnv } from '@/lib/env'
 import { getServerEnv } from '@/lib/env.server'
 import { getCurrentProfile } from '@/lib/auth/current-profile'
+import { indiaToday } from '@/lib/dates'
 import { InternalError } from '@/lib/http/errors'
 import { createClient } from '@/lib/supabase/server'
 import { asPerson, readGithub } from './api'
@@ -97,6 +98,17 @@ export async function getGithubSettings(): Promise<GithubSettings | null> {
     .maybeSingle()
   if (error) throw new InternalError('Could not load your GitHub connection.')
   return { login: data?.login ?? null, reposUrl: reposUrl(app) }
+}
+
+/** How many commits of today are kept for the signed-in person; null when that cannot be read. */
+export async function countMyCommitsToday(): Promise<number | null> {
+  const [profile, supabase] = await Promise.all([getCurrentProfile(), createClient()])
+  const { count, error } = await supabase
+    .from('github_commits')
+    .select('sha', { count: 'exact', head: true })
+    .eq('user_id', profile.id)
+    .eq('work_date', indiaToday())
+  return error ? null : count
 }
 
 /** The signed-in person's commits of the last days, as lines for their daily update. */

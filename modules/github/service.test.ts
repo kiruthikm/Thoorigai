@@ -11,7 +11,11 @@ vi.hoisted(() => {
 vi.mock('@/lib/auth/current-profile', () => ({ getCurrentProfile: async () => ({ id: 'u1', role: 'staff' }) }))
 const db = vi.hoisted(() => ({
   reads: [] as { table: string; filters: unknown[] }[],
-  answer: { data: null as unknown, error: null as { message: string } | null },
+  answer: { data: null as unknown, error: null as { message: string } | null } as {
+    data: unknown
+    error: { message: string } | null
+    count?: number
+  },
 }))
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
@@ -25,6 +29,8 @@ vi.mock('@/lib/supabase/server', () => ({
         },
         maybeSingle: async () => db.answer,
         limit: async () => db.answer,
+        // A count is awaited straight after its filters.
+        then: (done: (answer: unknown) => unknown) => Promise.resolve(db.answer).then(done),
       }
       query.select = () => query
       query.order = () => query
@@ -35,6 +41,7 @@ vi.mock('@/lib/supabase/server', () => ({
 
 import {
   connectedGithubId,
+  countMyCommitsToday,
   disconnectGithub,
   getGithubSettings,
   getMyGithubDays,
@@ -90,6 +97,17 @@ describe('the person’s commits', () => {
       '2026-12-31': [{ text: 'site: fix logo, add menu', earlier: ['site: fix logo'] }],
     })
     expect(db.reads).toEqual([{ table: 'github_commits', filters: [['user_id', 'u1']] }])
+  })
+
+  it('of today are counted, and a failure is not taken for none', async () => {
+    db.answer = { data: null, error: null, count: 4 }
+    expect(await countMyCommitsToday()).toBe(4)
+    expect(db.reads[0].filters).toEqual([
+      ['user_id', 'u1'],
+      ['work_date', expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)],
+    ])
+    db.answer = { data: null, error: { message: 'relation exploded' } }
+    expect(await countMyCommitsToday()).toBeNull()
   })
 
   it('are empty when there are none, and an error when they cannot be read', async () => {

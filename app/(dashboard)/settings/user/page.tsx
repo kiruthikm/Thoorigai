@@ -3,7 +3,7 @@ import { getCurrentProfile } from '@/lib/auth/current-profile'
 import { createClient } from '@/lib/supabase/server'
 import { jsonObject } from '@/lib/supabase/relations'
 import { UserSettingsView } from '@/modules/settings/components/UserSettingsView'
-import { getGithubSettings } from '@/modules/github/service'
+import { countMyCommitsToday, getGithubSettings } from '@/modules/github/service'
 import { GITHUB_RESULTS } from '@/modules/github/types'
 import type { Role, UserContactDetails, UserMetadata } from '@/lib/types'
 
@@ -17,10 +17,11 @@ export default async function UserSettingsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const params = await searchParams
+  const githubResult = GITHUB_RESULTS.find((result) => result === params.github)
   const current = await getCurrentProfile()
   const supabase = await createClient()
 
-  const [{ data: profile }, { data: auth }, github] = await Promise.all([
+  const [{ data: profile }, { data: auth }, github, commitsToday] = await Promise.all([
     supabase
       .from('profiles')
       .select('id, full_name, role, created_at, contact_details, metadata')
@@ -29,6 +30,7 @@ export default async function UserSettingsPage({
     supabase.auth.getUser(),
     // An extra: the rest of the settings must open even if this cannot be read.
     getGithubSettings().catch(() => null),
+    githubResult === 'today' ? countMyCommitsToday().catch(() => null) : null,
   ])
 
   return (
@@ -49,7 +51,8 @@ export default async function UserSettingsPage({
           metadata: jsonObject(profile?.metadata) as UserMetadata,
         }}
         github={github}
-        githubResult={GITHUB_RESULTS.find((result) => result === params.github)}
+        githubResult={githubResult}
+        commitsToday={commitsToday}
       />
     </div>
   )

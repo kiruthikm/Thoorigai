@@ -128,8 +128,27 @@ describe('GitHub in user settings', () => {
 
   it('gets what was pushed earlier today, and points there after choosing repositories', () => {
     render(<UserSettingsView initialProfile={profile} github={{ login: 'priya', reposUrl }} githubResult="connected" />)
-    expect(screen.getByRole('link', { name: 'Get today’s commits' })).toHaveAttribute('href', '/api/github/connect')
-    expect(screen.getByText(/choose “Get today’s commits”/)).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Sync today’s commits' })).toHaveAttribute('href', '/api/github/connect')
+    expect(screen.getByText(/choose “Sync today’s commits”/)).toBeVisible()
+  })
+
+  it.each([
+    [4, 'Synced. 4 commits from today are in Daily updates.'],
+    [1, 'Synced. 1 commit from today is in Daily updates.'],
+    [0, 'Synced. There are no commits from today yet.'],
+    [null, 'Synced. Today’s commits are in Daily updates.'],
+  ])('says that a sync worked, with %s commits', (commitsToday, message) => {
+    const github = { login: 'priya', reposUrl }
+    render(
+      <UserSettingsView initialProfile={profile} github={github} githubResult="today" commitsToday={commitsToday} />,
+    )
+    expect(screen.getByText(message)).toBeVisible()
+  })
+
+  it('does not call it synced when some commits are missing', () => {
+    render(<UserSettingsView initialProfile={profile} github={{ login: 'priya', reposUrl }} githubResult="partly" />)
+    expect(screen.getByRole('alert')).toHaveTextContent(/could not be synced/)
+    expect(screen.queryByText(/^Synced/)).not.toBeInTheDocument()
   })
 
   it('disconnects after asking', async () => {

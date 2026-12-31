@@ -66,6 +66,8 @@ type UserSettingsViewProps = {
   github?: GithubSettings | null
   /** How connecting went, when the person has just come back from GitHub. */
   githubResult?: GithubResult
+  /** Commits of today, counted after a sync; null when they could not be. */
+  commitsToday?: number | null
 }
 
 const inputBase =
@@ -261,7 +263,7 @@ function SectionHeader({ icon, title, description }: { icon: React.ReactNode; ti
   )
 }
 
-export function UserSettingsView({ initialProfile, github, githubResult }: UserSettingsViewProps) {
+export function UserSettingsView({ initialProfile, github, githubResult, commitsToday }: UserSettingsViewProps) {
   const router = useRouter()
   const [saved, setSaved] = useState<SettingsForm>(() => formFromProfile(initialProfile))
   const [form, setForm] = useState<SettingsForm>(saved)
@@ -761,7 +763,7 @@ export function UserSettingsView({ initialProfile, github, githubResult }: UserS
                 post.
               </p>
             </div>
-            <GithubCard github={github} result={githubResult} />
+            <GithubCard github={github} result={githubResult} commitsToday={commitsToday} />
           </section>
         )}
 
