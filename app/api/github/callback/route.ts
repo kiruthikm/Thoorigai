@@ -6,7 +6,7 @@ import { rolesFor } from '@/lib/auth/permissions'
 import { clientEnv } from '@/lib/env'
 import { logger } from '@/lib/logger'
 import { linkGithubAccount } from '@/modules/github/server-writes'
-import { githubApp, identifyGithubUser, reposUrl } from '@/modules/github/service'
+import { GithubAnswerError, githubApp, identifyGithubUser, reposUrl } from '@/modules/github/service'
 import { STATE_COOKIE } from '@/modules/github/state'
 import type { GithubResult } from '@/modules/github/types'
 
@@ -39,7 +39,12 @@ export const GET = withApi({ roles: rolesFor('updates', 'create') }, async ({ re
   } catch (error) {
     if (error instanceof ConflictError) return settings('taken')
     logger.warn(
-      { requestId, route: '/api/github/callback', errorType: error instanceof Error ? error.name : typeof error },
+      {
+        requestId,
+        route: '/api/github/callback',
+        errorType: error instanceof Error ? error.name : typeof error,
+        reason: error instanceof GithubAnswerError ? error.reason : undefined,
+      },
       'Connecting GitHub failed',
     )
     return settings('failed')

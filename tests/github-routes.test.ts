@@ -134,6 +134,25 @@ describe('coming back from GitHub', () => {
     rpc.mockResolvedValue({ data: null, error: { code: '23505', message: 'GITHUB_ACCOUNT_TAKEN: x' } })
     expect(await back('state=state-1&code=abc')).toBe(settings('taken'))
   })
+
+  it.each([
+    [
+      'its short code',
+      () => Response.json({ error: 'incorrect_client_credentials', error_description: 'Long words' }),
+      '/login/oauth/access_token 200 incorrect_client_credentials',
+    ],
+    [
+      'nothing else it said',
+      () => Response.json({ error: 'token-123 was refused', access_token: 5 }, { status: 400 }),
+      '/login/oauth/access_token 400 no reason given',
+    ],
+    ['that it gave none', () => new Response('down', { status: 502 }), '/login/oauth/access_token 502 no reason given'],
+  ])('logs why GitHub refused: %s', async (_, answer, reason) => {
+    answers({ 'https://github.com/login/oauth/access_token': answer })
+    expect(await back('state=state-1&code=secret-code')).toBe(settings('failed'))
+    expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ reason }), 'Connecting GitHub failed')
+    expect(JSON.stringify(log.warn.mock.calls)).not.toMatch(/token-123|secret-code|client-secret|Long words/)
+  })
 })
 
 describe('disconnecting', () => {

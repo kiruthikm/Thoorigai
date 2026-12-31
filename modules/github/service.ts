@@ -43,11 +43,27 @@ const tokenSchema = z.object({ access_token: z.string().min(1) })
 const userSchema = z.object({ id: z.number().int().positive(), login: z.string().min(1) })
 const installationsSchema = z.object({ total_count: z.number() })
 
+/** GitHub said no; `reason` is for our log, so a wrong setup can be told apart from a bad moment. */
+export class GithubAnswerError extends InternalError {
+  constructor(readonly reason: string) {
+    super('GitHub did not answer as expected.')
+  }
+}
+
+// Only GitHub's short code (such as incorrect_client_credentials) is kept: the rest of an answer may hold a token.
+function refusal(url: string, status: number, body: unknown) {
+  const code = z.object({ error: z.string().regex(/^[a-z_]{1,60}$/) }).safeParse(body)
+  return new GithubAnswerError(
+    `${new URL(url).pathname} ${status} ${code.success ? code.data.error : 'no reason given'}`,
+  )
+}
+
 async function readGithub<T>(schema: z.ZodType<T>, url: string, init: RequestInit): Promise<T> {
   const response = await fetch(url, { ...init, cache: 'no-store', signal: AbortSignal.timeout(8000) })
   // GitHub answers 200 with an error body for a used or wrong code; the schema refuses that too.
-  const parsed = schema.safeParse(await response.json().catch(() => null))
-  if (!response.ok || !parsed.success) throw new InternalError('GitHub did not answer as expected.')
+  const body: unknown = await response.json().catch(() => null)
+  const parsed = schema.safeParse(body)
+  if (!response.ok || !parsed.success) throw refusal(url, response.status, body)
   return parsed.data
 }
 

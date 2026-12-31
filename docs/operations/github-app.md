@@ -50,6 +50,18 @@ An owner opens `https://github.com/apps/<slug>/installations/new`, picks the org
 | `404`                    | The four values are not set in that deployment                                                                                                                   |
 | `200` and `"recorded":0` | The person who pushed has not connected, the commit's email is not on their GitHub account, it is a merge, it was recorded before, or it is more than 7 days old |
 
+### "Could not connect GitHub"
+
+The production log line `Connecting GitHub failed` holds GitHub's own reason.
+
+| `reason` ends with             | What to do                                                                                             |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------ |
+| `incorrect_client_credentials` | Generate a new client secret, save it as `GH_APP_CLIENT_SECRET` and redeploy                           |
+| `redirect_uri_mismatch`        | Add `<NEXT_PUBLIC_APP_URL>/api/github/callback` to the app's callback URLs                             |
+| `unverified_user_email`        | The person verifies their main email address on GitHub                                                 |
+| `bad_verification_code`        | The answer was used already or is too old: connect again                                               |
+| No `reason`                    | GitHub said yes or was not reached: look at `errorType` and the database log for `link_github_account` |
+
 ## Turn it off
 
 Remove the four values in Vercel and redeploy: the settings section and the lines disappear, and deliveries are answered `404`. To take away access completely, delete the app in GitHub.
