@@ -35,11 +35,14 @@ type Route = ((context: Record<string, unknown>) => Promise<Response>) & { optio
 const route = (handler: unknown) => handler as Route
 
 const github = vi.fn()
+const connection = vi.fn()
+const own = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: connection }) }) }) }
 const answers = (over: Record<string, () => Response> = {}) => {
   const all: Record<string, () => Response> = {
     'https://github.com/login/oauth/access_token': () => Response.json({ access_token: 'token-123' }),
     'https://api.github.com/user': () => Response.json({ id: 7, login: 'priya' }),
     'https://api.github.com/user/installations?per_page=1': () => Response.json({ total_count: 1 }),
+    'https://api.github.com/user/installations?per_page=100': () => Response.json({ installations: [] }),
     ...over,
   }
   github.mockImplementation(async (url: string) => all[url]())
@@ -54,6 +57,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', github)
   answers()
   rpc.mockReset().mockResolvedValue({ data: null, error: null })
+  connection.mockReset().mockResolvedValue({ data: null, error: null })
   jar.state = 'state-1'
 })
 afterEach(() => {
@@ -97,6 +101,7 @@ describe('coming back from GitHub', () => {
       request: new Request(`https://app.example.test/api/github/callback?${query}`),
       requestId: 'r1',
       user: { id: 'u1' },
+      supabase: own,
     })
     // The state is for one use.
     expect(response.headers.get('set-cookie')).toMatch(/github_connect_state=;.*Max-Age=0/i)
@@ -105,7 +110,7 @@ describe('coming back from GitHub', () => {
   const settings = (result: string) => `https://app.example.test/settings/user?github=${result}`
 
   it('links the account GitHub names, not one from the address', async () => {
-    expect(await back('state=state-1&code=abc&login=someone-else')).toBe(settings('connected'))
+    expect(await back('state=state-1&code=abc&login=someone-else')).toBe(settings('today'))
     expect(rpc).toHaveBeenCalledWith('link_github_account', { p_user_id: 'u1', p_github_id: 7, p_login: 'priya' })
     expect(JSON.stringify(rpc.mock.calls)).not.toContain('token-123')
   })
@@ -113,6 +118,23 @@ describe('coming back from GitHub', () => {
   it('goes on to choosing repositories when there are none yet', async () => {
     answers({ 'https://api.github.com/user/installations?per_page=1': () => Response.json({ total_count: 0 }) })
     expect(await back('state=state-1&code=abc')).toBe('https://github.com/apps/academy-updates/installations/new')
+  })
+
+  it('says so when some of today’s commits are missing: the person is connected all the same', async () => {
+    answers({ 'https://api.github.com/user/installations?per_page=100': () => new Response('down', { status: 502 }) })
+    expect(await back('state=state-1&code=abc')).toBe(settings('partly'))
+    expect(rpc).toHaveBeenCalledOnce()
+  })
+
+  it('never swaps the connected account for another one', async () => {
+    connection.mockResolvedValue({ data: { github_id: 7 }, error: null })
+    expect(await back('state=state-1&code=abc')).toBe(settings('today'))
+    rpc.mockClear()
+    connection.mockResolvedValue({ data: { github_id: 8 }, error: null })
+    expect(await back('state=state-1&code=abc')).toBe(settings('other'))
+    connection.mockResolvedValue({ data: null, error: { message: 'down' } })
+    expect(await back('state=state-1&code=abc')).toBe(settings('failed'))
+    expect(rpc).not.toHaveBeenCalled()
   })
 
   it('refuses an answer that was not started here', async () => {
@@ -133,6 +155,25 @@ describe('coming back from GitHub', () => {
     answers()
     rpc.mockResolvedValue({ data: null, error: { code: '23505', message: 'GITHUB_ACCOUNT_TAKEN: x' } })
     expect(await back('state=state-1&code=abc')).toBe(settings('taken'))
+  })
+
+  it.each([
+    [
+      'its short code',
+      () => Response.json({ error: 'incorrect_client_credentials', error_description: 'Long words' }),
+      '/login/oauth/access_token 200 incorrect_client_credentials',
+    ],
+    [
+      'nothing else it said',
+      () => Response.json({ error: 'token-123 was refused', access_token: 5 }, { status: 400 }),
+      '/login/oauth/access_token 400 no reason given',
+    ],
+    ['that it gave none', () => new Response('down', { status: 502 }), '/login/oauth/access_token 502 no reason given'],
+  ])('logs why GitHub refused: %s', async (_, answer, reason) => {
+    answers({ 'https://github.com/login/oauth/access_token': answer })
+    expect(await back('state=state-1&code=secret-code')).toBe(settings('failed'))
+    expect(log.warn).toHaveBeenCalledWith(expect.objectContaining({ reason }), 'Connecting GitHub failed')
+    expect(JSON.stringify(log.warn.mock.calls)).not.toMatch(/token-123|secret-code|client-secret|Long words/)
   })
 })
 

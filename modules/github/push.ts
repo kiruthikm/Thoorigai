@@ -32,22 +32,31 @@ export function isSignedByGithub(body: string, signature: string | null, secret:
   return expected.length === received.length && timingSafeEqual(expected, received)
 }
 
+/** A commit as it is kept: the first line of its message. Null for a merge, or when it names no GitHub user. */
+export function keptCommit(commit: {
+  sha: string
+  message: string
+  at: string
+  author: string | null | undefined
+}): PushedCommit | null {
+  const message = (commit.message.trim().split(/\r?\n/, 1)[0] ?? '').trim()
+  if (!commit.author || MERGE.test(message)) return null
+  return {
+    sha: commit.sha,
+    author: commit.author,
+    message: [...message].slice(0, 200).join(''),
+    at: new Date(commit.at).toISOString(),
+  }
+}
+
 /** The commits in a push to a branch that name a GitHub user, without merges. Null when there is nothing to keep. */
 export function readPush(payload: unknown): Push | null {
   const parsed = pushSchema.safeParse(payload)
   if (!parsed.success || !parsed.data.ref.startsWith('refs/heads/')) return null
   const { repository, sender } = parsed.data
-  const commits = parsed.data.commits.flatMap((commit) => {
-    const message = (commit.message.trim().split(/\r?\n/, 1)[0] ?? '').trim()
-    if (!commit.author.username || MERGE.test(message)) return []
-    return [
-      {
-        sha: commit.id,
-        author: commit.author.username,
-        message: [...message].slice(0, 200).join(''),
-        at: new Date(commit.timestamp).toISOString(),
-      },
-    ]
+  const commits = parsed.data.commits.flatMap(({ id, message, timestamp, author }) => {
+    const kept = keptCommit({ sha: id, message, at: timestamp, author: author.username })
+    return kept ? [kept] : []
   })
   if (commits.length === 0) return null
   return { senderId: sender.id, senderLogin: sender.login, repo: repository.full_name, commits }

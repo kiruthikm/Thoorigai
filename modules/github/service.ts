@@ -6,6 +6,7 @@ import { getServerEnv } from '@/lib/env.server'
 import { getCurrentProfile } from '@/lib/auth/current-profile'
 import { InternalError } from '@/lib/http/errors'
 import { createClient } from '@/lib/supabase/server'
+import { asPerson, readGithub } from './api'
 import { githubDays, type GithubDays } from './lines'
 import type { GithubSettings } from './types'
 
@@ -43,17 +44,9 @@ const tokenSchema = z.object({ access_token: z.string().min(1) })
 const userSchema = z.object({ id: z.number().int().positive(), login: z.string().min(1) })
 const installationsSchema = z.object({ total_count: z.number() })
 
-async function readGithub<T>(schema: z.ZodType<T>, url: string, init: RequestInit): Promise<T> {
-  const response = await fetch(url, { ...init, cache: 'no-store', signal: AbortSignal.timeout(8000) })
-  // GitHub answers 200 with an error body for a used or wrong code; the schema refuses that too.
-  const parsed = schema.safeParse(await response.json().catch(() => null))
-  if (!response.ok || !parsed.success) throw new InternalError('GitHub did not answer as expected.')
-  return parsed.data
-}
-
 /**
- * Asks GitHub whose account the code belongs to. The access token is used here and not kept: commits arrive by
- * themselves, so nothing in the database can open anyone's GitHub.
+ * Asks GitHub whose account the code belongs to. The access token is for this one visit and must not be kept: later
+ * commits arrive by themselves, so nothing in the database can open anyone's GitHub.
  */
 export async function identifyGithubUser(app: GithubApp, code: string) {
   const { access_token: token } = await readGithub(tokenSchema, 'https://github.com/login/oauth/access_token', {
@@ -66,18 +59,25 @@ export async function identifyGithubUser(app: GithubApp, code: string) {
       redirect_uri: callbackUrl(),
     }),
   })
-  const headers = {
-    Accept: 'application/vnd.github+json',
-    Authorization: `Bearer ${token}`,
-    'User-Agent': 'daily-updates-app',
-    'X-GitHub-Api-Version': '2022-11-28',
-  }
+  const headers = asPerson(token)
   const user = await readGithub(userSchema, 'https://api.github.com/user', { headers })
   // Only decides which page comes next, so a failure here is not worth stopping for.
   const installations = await readGithub(installationsSchema, 'https://api.github.com/user/installations?per_page=1', {
     headers,
   }).catch(() => null)
-  return { id: user.id, login: user.login, hasRepos: installations === null || installations.total_count > 0 }
+  const hasRepos = installations === null || installations.total_count > 0
+  return { token, account: { id: user.id, login: user.login }, hasRepos }
+}
+
+/** GitHub's number for the account the person connected before, or null. */
+export async function connectedGithubId(supabase: SupabaseClient, userId: string): Promise<number | null> {
+  const { data, error } = await supabase
+    .from('github_connections')
+    .select('github_id')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) throw new InternalError('Could not load your GitHub connection.')
+  return data?.github_id ?? null
 }
 
 export async function disconnectGithub(supabase: SupabaseClient): Promise<void> {

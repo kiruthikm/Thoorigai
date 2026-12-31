@@ -8,9 +8,15 @@ import { apiErrorMessage, errorMessage } from '@/lib/api/error-message'
 import type { GithubResult, GithubSettings } from '../types'
 
 const RESULT_TEXT: Record<GithubResult, string> = {
-  connected: 'GitHub is connected. What you push from now on shows up in Daily updates.',
+  // Also where GitHub sends people after they chose repositories.
+  connected:
+    'GitHub is connected. What you push from now on shows up in Daily updates. For what you pushed earlier today, choose “Get today’s commits”.',
+  today: 'GitHub is connected. What you pushed today is in Daily updates, and new commits follow when you push.',
+  partly:
+    'GitHub is connected, but some of today’s commits could not be loaded. Choose “Get today’s commits” to try again.',
   cancelled: 'GitHub was not connected.',
   taken: 'That GitHub account is already connected to someone else here.',
+  other: 'You used a different GitHub account. To connect that one, disconnect this one first.',
   failed: 'Could not connect GitHub. Please try again.',
 }
 
@@ -67,6 +73,10 @@ export function GithubCard({ github, result }: { github: GithubSettings; result?
       </div>
       {login ? (
         <div className="flex flex-wrap items-center gap-2">
+          {/* The same visit to GitHub as connecting: it gives access for that moment only. */}
+          <a href="/api/github/connect" className="btn-secondary min-h-11">
+            Get today’s commits
+          </a>
           <a href={github.reposUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary min-h-11">
             Choose repositories <ExternalLink size={14} aria-hidden="true" />
             <span className="sr-only">(opens GitHub in a new tab)</span>

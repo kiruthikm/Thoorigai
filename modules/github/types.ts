@@ -7,5 +7,5 @@ export type GithubSettings = {
 }
 
 /** How coming back from GitHub went, as said in the address of the settings page. */
-export const GITHUB_RESULTS = ['connected', 'cancelled', 'taken', 'failed'] as const
+export const GITHUB_RESULTS = ['connected', 'today', 'partly', 'cancelled', 'taken', 'other', 'failed'] as const
 export type GithubResult = (typeof GITHUB_RESULTS)[number]
