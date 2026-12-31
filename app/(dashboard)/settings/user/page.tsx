@@ -3,23 +3,32 @@ import { getCurrentProfile } from '@/lib/auth/current-profile'
 import { createClient } from '@/lib/supabase/server'
 import { jsonObject } from '@/lib/supabase/relations'
 import { UserSettingsView } from '@/modules/settings/components/UserSettingsView'
+import { getGithubSettings } from '@/modules/github/service'
+import { GITHUB_RESULTS } from '@/modules/github/types'
 import type { Role, UserContactDetails, UserMetadata } from '@/lib/types'
 
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = { title: 'Preferences' }
 
-export default async function UserSettingsPage() {
+export default async function UserSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  const params = await searchParams
   const current = await getCurrentProfile()
   const supabase = await createClient()
 
-  const [{ data: profile }, { data: auth }] = await Promise.all([
+  const [{ data: profile }, { data: auth }, github] = await Promise.all([
     supabase
       .from('profiles')
       .select('id, full_name, role, created_at, contact_details, metadata')
       .eq('id', current.id)
       .maybeSingle(),
     supabase.auth.getUser(),
+    // An extra: the rest of the settings must open even if this cannot be read.
+    getGithubSettings().catch(() => null),
   ])
 
   return (
@@ -39,6 +48,8 @@ export default async function UserSettingsPage() {
           contactDetails: jsonObject(profile?.contact_details) as UserContactDetails,
           metadata: jsonObject(profile?.metadata) as UserMetadata,
         }}
+        github={github}
+        githubResult={GITHUB_RESULTS.find((result) => result === params.github)}
       />
     </div>
   )

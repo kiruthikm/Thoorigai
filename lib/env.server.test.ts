@@ -29,6 +29,15 @@ describe('server env validation (F-41)', () => {
     expect(() => readServerEnv({ ...base, RATE_LIMIT_REQUIRE_REDIS: 'true' })).toThrow('needs the Upstash variables')
   })
 
+  it('reads the GitHub App values, treats blanks as not set, and never stops the app over a missing one', () => {
+    const app = { GH_APP_SLUG: 'a', GH_APP_CLIENT_ID: 'b', GH_APP_CLIENT_SECRET: 'c', GH_APP_WEBHOOK_SECRET: 'd' }
+    expect(readServerEnv({ ...base, ...app })).toMatchObject(app)
+    const partial = readServerEnv({ ...base, ...app, GH_APP_CLIENT_ID: ' ', GH_APP_WEBHOOK_SECRET: '' })
+    expect(partial).toMatchObject({ GH_APP_SLUG: 'a', GH_APP_CLIENT_SECRET: 'c' })
+    expect(partial.GH_APP_CLIENT_ID).toBeUndefined()
+    expect(partial.GH_APP_WEBHOOK_SECRET).toBeUndefined()
+  })
+
   it('rejects malformed ALLOWED_ORIGINS', () => {
     expect(() => readServerEnv({ ...base, ALLOWED_ORIGINS: 'not a url' })).toThrow('ALLOWED_ORIGINS')
   })

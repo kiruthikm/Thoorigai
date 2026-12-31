@@ -812,6 +812,70 @@ export type Database = {
           },
         ]
       }
+      github_commits: {
+        Row: {
+          committed_at: string
+          message: string
+          repo: string
+          sha: string
+          user_id: string
+          work_date: string
+        }
+        Insert: {
+          committed_at: string
+          message: string
+          repo: string
+          sha: string
+          user_id: string
+          work_date: string
+        }
+        Update: {
+          committed_at?: string
+          message?: string
+          repo?: string
+          sha?: string
+          user_id?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "github_commits_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "github_connections"
+            referencedColumns: ["user_id"]
+          },
+        ]
+      }
+      github_connections: {
+        Row: {
+          connected_at: string
+          github_id: number
+          login: string
+          user_id: string
+        }
+        Insert: {
+          connected_at?: string
+          github_id: number
+          login: string
+          user_id: string
+        }
+        Update: {
+          connected_at?: string
+          github_id?: number
+          login?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "github_connections_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gst_settings: {
         Row: {
           enabled: boolean
@@ -1932,6 +1996,7 @@ export type Database = {
         Returns: undefined
       }
       delete_calendar_event: { Args: { p_id: string }; Returns: undefined }
+      disconnect_github: { Args: never; Returns: undefined }
       drop_student: {
         Args: { p_reason: string; p_register_id: number; p_started_on: string }
         Returns: undefined
@@ -1995,6 +2060,10 @@ export type Database = {
           p_verification_code: string
         }
         Returns: Json
+      }
+      link_github_account: {
+        Args: { p_github_id: number; p_login: string; p_user_id: string }
+        Returns: undefined
       }
       manager_courses: {
         Args: never
@@ -2095,6 +2164,15 @@ export type Database = {
       }
       public_verify_invoice: { Args: { p_code: string }; Returns: Json }
       public_verify_refund: { Args: { p_code: string }; Returns: Json }
+      record_github_push: {
+        Args: {
+          p_commits: Json
+          p_repo: string
+          p_sender_id: number
+          p_sender_login: string
+        }
+        Returns: number
+      }
       record_payment: {
         Args: {
           p_amount: number

@@ -29,6 +29,8 @@ import { apiErrorMessage } from '@/lib/api/error-message'
 import { SignOutEverywhere } from '@/components/SignOutEverywhere'
 import { ChangePasswordCard } from './ChangePasswordCard'
 import { SignatureCard } from './SignatureCard'
+import { GithubCard } from '@/modules/github/components/GithubCard'
+import type { GithubResult, GithubSettings } from '@/modules/github/types'
 import {
   COMMON_TIMEZONES,
   type ContactKey,
@@ -60,6 +62,10 @@ type UserSettingsViewProps = {
     /** The address used to sign in; not editable here. */
     signInEmail: string | null
   }
+  /** Left out where the GitHub app is not set up: then the section is not shown. */
+  github?: GithubSettings | null
+  /** How connecting went, when the person has just come back from GitHub. */
+  githubResult?: GithubResult
 }
 
 const inputBase =
@@ -93,6 +99,7 @@ const SECTIONS = [
   { id: 'contact', label: 'Contact' },
   { id: 'work', label: 'Work details' },
   { id: 'signature', label: 'Signature' },
+  { id: 'github', label: 'GitHub' },
   { id: 'security', label: 'Security' },
 ] as const
 
@@ -189,7 +196,15 @@ function useSectionScroll() {
   return { cardRef, active, jumpTo, scrollToElement }
 }
 
-function SectionNav({ active, onJump }: { active: SectionId; onJump: (id: SectionId) => void }) {
+function SectionNav({
+  sections,
+  active,
+  onJump,
+}: {
+  sections: readonly (typeof SECTIONS)[number][]
+  active: SectionId
+  onJump: (id: SectionId) => void
+}) {
   const navRef = useRef<HTMLElement>(null)
 
   // On a phone the links scroll sideways: keep the lit one in sight.
@@ -207,7 +222,7 @@ function SectionNav({ active, onJump }: { active: SectionId; onJump: (id: Sectio
       aria-label="Settings sections"
       className="flex gap-1 overflow-x-auto p-1 -m-1 [scrollbar-width:none]"
     >
-      {SECTIONS.map((section) => {
+      {sections.map((section) => {
         const current = section.id === active
         return (
           <a
@@ -246,7 +261,7 @@ function SectionHeader({ icon, title, description }: { icon: React.ReactNode; ti
   )
 }
 
-export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
+export function UserSettingsView({ initialProfile, github, githubResult }: UserSettingsViewProps) {
   const router = useRouter()
   const [saved, setSaved] = useState<SettingsForm>(() => formFromProfile(initialProfile))
   const [form, setForm] = useState<SettingsForm>(saved)
@@ -256,6 +271,14 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
   const [errorMsg, setErrorMsg] = useState('')
   const { cardRef, active, jumpTo, scrollToElement } = useSectionScroll()
   const fullName = joinName(form)
+  const sections = SECTIONS.filter(({ id }) => id !== 'github' || github)
+
+  // Back from GitHub: show how it went, and take the result out of the address so a reload does not repeat it.
+  useEffect(() => {
+    if (!githubResult) return
+    window.history.replaceState(window.history.state, '', `${window.location.pathname}#github`)
+    jumpTo('github', false)
+  }, [githubResult, jumpTo])
 
   const dirty = useMemo(() => hasChanges(form, saved), [form, saved])
   const errors: FormErrors = useMemo(() => validateForm(form), [form])
@@ -414,7 +437,7 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
                 <span>Member since {formatIndiaDate(initialProfile.createdAt)}</span>
               </div>
             </div>
-            <SectionNav active={active} onJump={jumpTo} />
+            <SectionNav sections={sections} active={active} onJump={jumpTo} />
           </div>
         </div>
       </div>
@@ -726,6 +749,21 @@ export function UserSettingsView({ initialProfile }: UserSettingsViewProps) {
           </div>
           <SignatureCard isAdmin={initialProfile.role === 'admin'} />
         </section>
+
+        {github && (
+          <section id="github" aria-labelledby="github-heading" className="space-y-3">
+            <div>
+              <h2 id="github-heading" className="text-base font-bold text-[var(--ink)]">
+                GitHub
+              </h2>
+              <p className="text-xs text-[var(--mute)]">
+                Optional. Offers your commits as ready-made lines in Daily updates. Nobody else sees them until you
+                post.
+              </p>
+            </div>
+            <GithubCard github={github} result={githubResult} />
+          </section>
+        )}
 
         <section id="security" aria-labelledby="security-heading" className="space-y-3">
           <div>

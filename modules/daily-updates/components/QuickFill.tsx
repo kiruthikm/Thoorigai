@@ -19,6 +19,7 @@ import {
   type Session,
 } from '../quickfill'
 import type { DailyUpdate } from '../types'
+import type { GithubDays, GithubLine } from '@/modules/github/lines'
 import { GlideHighlight } from '@/components/shared/GlideHighlight'
 
 /** How many usual lines and activities show before "More": enough for most days without a wall of buttons. */
@@ -35,12 +36,15 @@ export function QuickFill({
   done,
   history,
   courses,
+  github = {},
   onChange,
 }: {
   date: string
   done: string
   history: DailyUpdate[]
   courses: string[]
+  /** The person's commits as lines, by day; empty when they have not connected GitHub. */
+  github?: GithubDays
   onChange: (done: string) => void
 }) {
   const [session, setSession] = useState<Session>('Morning')
@@ -48,7 +52,9 @@ export function QuickFill({
   const [all, setAll] = useState(false)
   const present = new Set(textItems(done))
   const last = previousUpdate(history, date)
-  const lastItems = last ? ownItems(last) : []
+  // That day's commits are not repeated by "Same as".
+  const lastCommits = new Set((last ? (github[last.workDate] ?? []) : []).flatMap((l) => [l.text, ...l.earlier]))
+  const lastItems = last ? ownItems(last).filter((item) => !lastCommits.has(item)) : []
   const planned = last ? textItems(last.nextPlan) : []
   const usual = usualItems(history)
 
@@ -62,6 +68,10 @@ export function QuickFill({
     onChange(present.has(item) ? removeItems(done, [item]) : addItems(removeItems(done, others), [item]))
   }
 
+  // A line picked earlier in the day makes way for the one with the later commits in it.
+  const toggleCommits = ({ text, earlier }: GithubLine) =>
+    onChange(present.has(text) ? removeItems(done, [text]) : addItems(removeItems(done, earlier), [text]))
+
   const isPicked = (activity: Activity) =>
     activity.options
       ? activityChoices(activity, courses).some((choice) => present.has(line(choice)))
@@ -72,6 +82,16 @@ export function QuickFill({
 
   return (
     <div role="group" aria-label="Quick fill" className="space-y-3">
+      {(github[date] ?? []).length > 0 && (
+        <Row title="From GitHub">
+          {github[date].map((commits) => (
+            <Chip key={commits.text} long pressed={present.has(commits.text)} onClick={() => toggleCommits(commits)}>
+              {commits.text}
+            </Chip>
+          ))}
+        </Row>
+      )}
+
       {planned.length > 0 && (
         <Row title="You planned">
           {planned.map((item) => {
@@ -201,17 +221,32 @@ function MoreButton({ all, onClick }: { all: boolean; onClick: () => void }) {
   )
 }
 
-const chipClass = (pressed: boolean) =>
-  `inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 py-1 text-left text-xs font-semibold transition-colors cursor-pointer ${
+const chipClass = (pressed: boolean, long = false) =>
+  `inline-flex min-h-9 items-center gap-1.5 border text-left text-xs font-semibold transition-colors cursor-pointer ${
+    long
+      ? 'min-w-0 max-w-full rounded-2xl px-3.5 py-2 leading-relaxed [overflow-wrap:anywhere]'
+      : 'rounded-full px-3.5 py-1'
+  } ${
     pressed
       ? 'border-[var(--g1)] bg-[var(--g1)] text-white'
       : 'border-[var(--border)] bg-[var(--card)] text-[var(--text)] hover:border-[var(--g5)]'
   }`
 
-function Chip({ pressed, onClick, children }: { pressed: boolean; onClick: () => void; children: React.ReactNode }) {
+function Chip({
+  pressed,
+  long,
+  onClick,
+  children,
+}: {
+  pressed: boolean
+  /** Holds a sentence that may take more than one row. */
+  long?: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
   return (
-    <button type="button" aria-pressed={pressed} onClick={onClick} className={chipClass(pressed)}>
-      {pressed && <Check size={13} aria-hidden="true" />}
+    <button type="button" aria-pressed={pressed} onClick={onClick} className={chipClass(pressed, long)}>
+      {pressed && <Check size={13} aria-hidden="true" className="shrink-0" />}
       {children}
     </button>
   )

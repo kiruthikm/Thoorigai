@@ -61,6 +61,8 @@ export async function updateSession(request: NextRequest) {
     pathname === '/api/auth/redeem-invite' ||
     pathname === '/api/health' ||
     pathname === '/api/ready' ||
+    // Called by GitHub, not by a person: the route checks GitHub's signature instead of a session.
+    pathname === '/api/github/webhook' ||
     pathname === '/manifest.webmanifest' ||
     pathname === '/robots.txt' ||
     pathname === '/verify' ||

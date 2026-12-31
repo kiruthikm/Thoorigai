@@ -13,6 +13,12 @@ const optionalUrl = z
   .optional()
   .or(z.literal('').transform(() => undefined))
 
+const optionalText = z
+  .string()
+  .trim()
+  .optional()
+  .transform((value) => value || undefined)
+
 export const serverEnvSchema = z
   .object({
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(1, 'is required for privileged Supabase access'),
@@ -35,6 +41,11 @@ export const serverEnvSchema = z
           }),
         'must be a comma-separated list of absolute origins',
       ),
+    // An extra, so a missing one never stops the app: modules/github is off unless all four are set.
+    GH_APP_SLUG: optionalText,
+    GH_APP_CLIENT_ID: optionalText,
+    GH_APP_CLIENT_SECRET: optionalText,
+    GH_APP_WEBHOOK_SECRET: optionalText,
   })
   .refine((env) => Boolean(env.UPSTASH_REDIS_REST_URL) === Boolean(env.UPSTASH_REDIS_REST_TOKEN), {
     message: 'UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN must be set together',
@@ -55,6 +66,10 @@ export function readServerEnv(values: Record<string, string | undefined> = proce
     RATE_LIMIT_REQUIRE_REDIS: values.RATE_LIMIT_REQUIRE_REDIS,
     MFA_REQUIRED: values.MFA_REQUIRED,
     ALLOWED_ORIGINS: values.ALLOWED_ORIGINS,
+    GH_APP_SLUG: values.GH_APP_SLUG,
+    GH_APP_CLIENT_ID: values.GH_APP_CLIENT_ID,
+    GH_APP_CLIENT_SECRET: values.GH_APP_CLIENT_SECRET,
+    GH_APP_WEBHOOK_SECRET: values.GH_APP_WEBHOOK_SECRET,
   })
 }
 

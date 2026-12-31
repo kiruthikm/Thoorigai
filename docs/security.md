@@ -37,6 +37,8 @@ The service-role key is read only in server-only `lib/supabase/admin.ts`. The ES
 7. `modules/notifications/service.ts`: notifications are written only by server code.
 8. `app/api/admin/users/mfa/route.ts` and `lib/auth/mfa-audit.ts`: an admin removes a lost authenticator, and authenticator changes are written to the audit log.
 
+9. `modules/github/server-writes.ts`: links the GitHub account that GitHub itself confirmed for the signed-in person, and records pushes from `/api/github/webhook` after checking GitHub's signature. That webhook is public because GitHub calls it.
+
 The public verification handler calls a fixed-shape RPC with the publishable key and has no service-role fallback.
 
 ## User registration and role lifecycle

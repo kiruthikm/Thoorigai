@@ -31,6 +31,7 @@ Everything about how the system is built, how it behaves and how it is run. New 
 | [Common errors](operations/common-errors.md)              | Looking up an error a user reports            |
 | [Secrets rotation](operations/secrets-rotation.md)        | Rotating a key or token                       |
 | [Multi-factor sign-in](operations/mfa.md)                 | Setting up or resetting an authenticator code |
+| [GitHub App](operations/github-app.md)                    | Setting up commits in Daily updates           |
 | [User offboarding](operations/user-offboarding.md)        | Someone leaves the team                       |
 | [Branch protection](operations/branch-protection.md)      | Configuring repository rules and environments |
 
@@ -49,6 +50,7 @@ Everything about how the system is built, how it behaves and how it is run. New 
 | [Reports](features/reports.md)                                    | Financial and Staff and Academic reports           |
 | [Settings](features/settings.md)                                  | GST, brand, categories, skills and signatures      |
 | [Team calendar](features/calendar.md)                             | Holidays, closures, leave, events and working days |
+| [Commits in Daily updates](features/github.md)                    | Connecting GitHub, and what is kept                |
 | [Users and roles](features/users-and-roles.md)                    | The three roles and the account lifecycle          |
 
 ## User manuals
