@@ -62,6 +62,8 @@ The production log line `Connecting GitHub failed` holds GitHub's own reason.
 | `bad_verification_code`        | The answer was used already or is too old: connect again                                               |
 | No `reason`                    | GitHub said yes or was not reached: look at `errorType` and the database log for `link_github_account` |
 
+If it connects but says some of today's commits could not be loaded, the line is `Loading today’s commits failed`. Its `reason` says what was asked and GitHub's answer, without naming the repository.
+
 ## Turn it off
 
 Remove the four values in Vercel and redeploy: the settings section and the lines disappear, and deliveries are answered `404`. To take away access completely, delete the app in GitHub.

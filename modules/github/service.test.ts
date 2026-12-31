@@ -33,7 +33,15 @@ vi.mock('@/lib/supabase/server', () => ({
   }),
 }))
 
-import { disconnectGithub, getGithubSettings, getMyGithubDays, githubApp, identifyGithubUser } from './service'
+import {
+  connectedGithubId,
+  disconnectGithub,
+  getGithubSettings,
+  getMyGithubDays,
+  githubApp,
+  identifyGithubUser,
+} from './service'
+import { createClient } from '@/lib/supabase/server'
 
 beforeEach(() => {
   vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'test-only')
@@ -108,7 +116,21 @@ it('connecting goes on when GitHub does not say which repositories were chosen',
       return new Response('down', { status: 502 })
     }),
   )
-  expect(await identifyGithubUser(githubApp()!, 'code')).toEqual({ id: 7, login: 'priya', hasRepos: true })
+  expect(await identifyGithubUser(githubApp()!, 'code')).toEqual({
+    token: 'token-123',
+    account: { id: 7, login: 'priya' },
+    hasRepos: true,
+  })
+})
+
+it('the account connected before is the person’s own, and a failure is not taken for none', async () => {
+  const supabase = await createClient()
+  expect(await connectedGithubId(supabase, 'u1')).toBeNull()
+  db.answer = { data: { github_id: 7 }, error: null }
+  expect(await connectedGithubId(supabase, 'u1')).toBe(7)
+  expect(db.reads.at(-1)).toEqual({ table: 'github_connections', filters: [['user_id', 'u1']] })
+  db.answer = { data: null, error: { message: 'relation exploded' } }
+  await expect(connectedGithubId(supabase, 'u1')).rejects.toThrow('Could not load your GitHub connection.')
 })
 
 it('disconnecting reports a failure', async () => {

@@ -5,10 +5,15 @@ import { ConflictError } from '@/lib/http/errors'
 import { rolesFor } from '@/lib/auth/permissions'
 import { clientEnv } from '@/lib/env'
 import { logger } from '@/lib/logger'
+import { GithubAnswerError } from '@/modules/github/api'
 import { linkGithubAccount } from '@/modules/github/server-writes'
-import { GithubAnswerError, githubApp, identifyGithubUser, reposUrl } from '@/modules/github/service'
+import { connectedGithubId, githubApp, identifyGithubUser, reposUrl } from '@/modules/github/service'
 import { STATE_COOKIE } from '@/modules/github/state'
+import { addTodaysCommits } from '@/modules/github/today'
 import type { GithubResult } from '@/modules/github/types'
+
+// Loading today's commits asks GitHub about every repository pushed to today.
+export const maxDuration = 45
 
 function leave(url: string) {
   const response = NextResponse.redirect(url)
@@ -22,7 +27,7 @@ const settings = (result: GithubResult) =>
 
 // Where GitHub sends the person back. This is a page visit, so every outcome ends on a page, not on an error message
 // in JSON.
-export const GET = withApi({ roles: rolesFor('updates', 'create') }, async ({ request, requestId, user }) => {
+export const GET = withApi({ roles: rolesFor('updates', 'create') }, async ({ request, requestId, supabase, user }) => {
   const params = new URL(request.url).searchParams
   const expected = (await cookies()).get(STATE_COOKIE)?.value
   const app = githubApp()
@@ -32,10 +37,14 @@ export const GET = withApi({ roles: rolesFor('updates', 'create') }, async ({ re
   if (!code) return settings('failed')
 
   try {
-    const account = await identifyGithubUser(app, code)
+    const { token, account, hasRepos } = await identifyGithubUser(app, code)
+    // Connecting another account would delete the commits of the first, so that takes a Disconnect.
+    const before = await connectedGithubId(supabase!, user!.id)
+    if (before !== null && before !== account.id) return settings('other')
     await linkGithubAccount(user!.id, account, requestId)
     // Without a repository to read there is nothing to show, so that is the next step.
-    return account.hasRepos ? settings('connected') : leave(reposUrl(app))
+    if (!hasRepos) return leave(reposUrl(app))
+    return settings((await addTodaysCommits(token, account, requestId)) ? 'today' : 'partly')
   } catch (error) {
     if (error instanceof ConflictError) return settings('taken')
     logger.warn(

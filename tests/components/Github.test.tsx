@@ -126,6 +126,12 @@ describe('GitHub in user settings', () => {
     expect(screen.queryByText(/GitHub is connected/)).not.toBeInTheDocument()
   })
 
+  it('gets what was pushed earlier today, and points there after choosing repositories', () => {
+    render(<UserSettingsView initialProfile={profile} github={{ login: 'priya', reposUrl }} githubResult="connected" />)
+    expect(screen.getByRole('link', { name: 'Get today’s commits' })).toHaveAttribute('href', '/api/github/connect')
+    expect(screen.getByText(/choose “Get today’s commits”/)).toBeVisible()
+  })
+
   it('disconnects after asking', async () => {
     const user = userEvent.setup()
     render(<UserSettingsView initialProfile={profile} github={{ login: 'priya', reposUrl }} />)
