@@ -19,15 +19,14 @@ export interface CertificateRowItem {
   verification_code?: string | null
   revoked_at?: string | null
   revoke_reason?: string | null
+  category_name?: string | null
 }
 
 export function CertificateTableRow({
   certificate,
-  categoryName,
   canRevoke = false,
 }: {
   certificate: CertificateRowItem
-  categoryName?: string | null
   canRevoke?: boolean
 }) {
   const router = useRouter()
@@ -92,8 +91,8 @@ Reason:`,
       </td>
       <td className="py-3.5 px-5 text-xs font-medium text-[var(--ink)]">{certificate.course_name}</td>
       <td className="py-3.5 px-5">
-        {categoryName ? (
-          <CategoryBadge categoryName={categoryName} />
+        {certificate.category_name ? (
+          <CategoryBadge categoryName={certificate.category_name} />
         ) : (
           <span className="text-xs text-[var(--mute)]">—</span>
         )}

@@ -79,13 +79,14 @@ describe('Certificates table', () => {
     course_name: 'Internship',
     issue_date: '2026-11-20',
     verification_code: 'ABCD1234',
+    category_name: 'Internship - I',
   }
 
   const renderRow = (canRevoke: boolean) =>
     render(
       <table>
         <tbody>
-          <CertificateTableRow certificate={certificate} categoryName="Internship" canRevoke={canRevoke} />
+          <CertificateTableRow certificate={certificate} canRevoke={canRevoke} />
         </tbody>
       </table>,
     )
@@ -96,5 +97,10 @@ describe('Certificates table', () => {
     cleanup()
     renderRow(true)
     expect(screen.getByRole('button', { name: /revoke/i })).toBeInTheDocument()
+  })
+
+  it('shows the category that came with the certificate', () => {
+    renderRow(false)
+    expect(screen.getByText('Internship - I')).toBeInTheDocument()
   })
 })

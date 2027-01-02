@@ -356,6 +356,68 @@ describe('server data mapping and pagination', () => {
     await expect(listCertificates(failed.client)).rejects.toThrow('certificate query')
     expect(captureError).toHaveBeenCalledOnce()
   })
+
+  describe('the category of a certificate', () => {
+    const courses = [
+      { id: 'web', name: 'Web Development', category_id: 'intern', category: { name: 'Internship' } },
+      { id: 'ds', name: 'Data Science', category_id: 'elite', category: { name: 'Elite' } },
+      { id: 'new', name: 'Generative AI', category_id: 'intern', category: { name: 'Internship' } },
+      { id: 'none', name: 'Workshop', category_id: null, category: null },
+    ]
+    const certificate = (id: string, course_name: string, course_id: string | null) => ({
+      id,
+      course_name,
+      enrolment: course_id ? { course_id } : null,
+    })
+
+    it('is read from the course list as it is now, and survives a course rename', async () => {
+      const rows = [
+        certificate('current', ' web development ', 'web'),
+        // Issued before "Gen-AI" became "Generative AI".
+        certificate('renamed', 'Gen-AI', 'new'),
+        // Revoked, and the student has since moved to another course: the certificate stays with its own.
+        certificate('moved', 'Web Development', 'ds'),
+        certificate('uncategorised', 'Workshop', 'none'),
+        certificate('gone', 'Deleted Course', null),
+      ]
+      const fixture = clientWith({ courses: [{ data: courses }], certificates: [{ data: rows, count: 5 }] })
+      const { data } = await listCertificates(fixture.client)
+      expect(Object.fromEntries(data.map((row) => [row.id, row.category_name]))).toEqual({
+        current: 'Internship',
+        renamed: 'Internship',
+        moved: 'Internship',
+        uncategorised: null,
+        gone: null,
+      })
+      expect(data[0]).not.toHaveProperty('enrolment')
+    })
+
+    it('filters by category, including certificates issued under an older course name', async () => {
+      const issued = [
+        { course_name: 'Gen-AI', enrolment: { course_id: 'new' } },
+        { course_name: 'Web Development', enrolment: { course_id: 'web' } },
+        // Belongs to an Elite course by name, so the student's later move does not bring it in.
+        { course_name: 'Data Science', enrolment: { course_id: 'web' } },
+      ]
+      const fixture = clientWith({
+        courses: [{ data: courses }],
+        certificates: [{ data: [], count: 0 }, { data: issued }],
+      })
+      await listCertificates(fixture.client, { categoryId: 'intern' })
+      const [, list, older] = fixture.queries
+      expect(older.in).toHaveBeenCalledWith('enrolment.course_id', ['web', 'new'])
+      expect(list.in).toHaveBeenCalledWith('course_name', ['Web Development', 'Generative AI', 'Gen-AI'])
+    })
+
+    it('shows nothing for a category without courses, and reports a failed lookup', async () => {
+      const empty = clientWith({ courses: [{ data: courses }] })
+      await listCertificates(empty.client, { categoryId: 'unused' })
+      expect(empty.queries[1].eq).toHaveBeenCalledWith('course_name', '__no_matching_course__')
+
+      const failed = clientWith({ courses: [{ error: new Error('course query') }] })
+      await expect(listCertificates(failed.client)).rejects.toThrow('course query')
+    })
+  })
 })
 
 describe('likePattern (F-36)', () => {

@@ -458,6 +458,36 @@ export type CertificateRow = {
   verification_code?: string
   revoked_at?: string | null
   revoke_reason?: string | null
+  /** The category of the certificate's course; null when the course has none. */
+  category_name?: string | null
+}
+
+const courseKey = (name: unknown) =>
+  String(name ?? '')
+    .trim()
+    .toLowerCase()
+
+/**
+ * Finds the course a certificate belongs to. By name first; a certificate keeps the course name it was issued with,
+ * so after the course is renamed it is found through the student's enrolment instead.
+ */
+async function certificateCourses(supabaseClient: SupabaseClient) {
+  const { data, error } = await supabaseClient
+    .from('courses')
+    .select('id, name, category_id, category:course_categories(name)')
+  if (error) throw error
+  const courses = (data ?? []) as unknown as Array<{
+    id: string
+    name: string
+    category_id: string | null
+    category: { name: string } | null
+  }>
+  const byName = new Map(courses.map((course) => [courseKey(course.name), course]))
+  const byId = new Map(courses.map((course) => [String(course.id), course]))
+  const courseOf = (certificate: { course_name: unknown; enrolment?: unknown }) =>
+    byName.get(courseKey(certificate.course_name)) ??
+    byId.get(String((certificate.enrolment as { course_id?: string } | null | undefined)?.course_id))
+  return { courses, courseOf }
 }
 
 export async function listCertificates(
@@ -475,7 +505,8 @@ export async function listCertificates(
   const page = options.page ?? 1
   const pageSize = options.pageSize ?? 25
   const pagination = pagePagination(page, pageSize)
-  let query = supabaseClient.from('certificates').select('*', { count: 'exact' })
+  const { courses, courseOf } = await certificateCourses(supabaseClient)
+  let query = supabaseClient.from('certificates').select('*, enrolment:enrolments(course_id)', { count: 'exact' })
   if (options.search) {
     const safeSearch = options.search
       .trim()
@@ -489,13 +520,23 @@ export async function listCertificates(
   if (options.course && options.course.trim()) {
     query = query.eq('course_name', options.course.trim())
   } else if (options.categoryId && options.categoryId.trim()) {
-    const { data: coursesInCategory } = await supabaseClient
-      .from('courses')
-      .select('name')
-      .eq('category_id', options.categoryId.trim())
-    const names = (coursesInCategory ?? []).map((c) => c.name)
-    if (names.length > 0) {
-      query = query.in('course_name', names)
+    const categoryId = options.categoryId.trim()
+    const inCategory = courses.filter((course) => course.category_id === categoryId)
+    const names = new Set(inCategory.map((course) => course.name))
+    if (names.size > 0) {
+      // The names these courses had when older certificates were issued.
+      const { data: issued, error: issuedError } = await supabaseClient
+        .from('certificates')
+        .select('course_name, enrolment:enrolments!inner(course_id)')
+        .in(
+          'enrolment.course_id',
+          inCategory.map((course) => course.id),
+        )
+      if (issuedError) throw issuedError
+      for (const certificate of issued ?? []) {
+        if (courseOf(certificate)?.category_id === categoryId) names.add(String(certificate.course_name))
+      }
+      query = query.in('course_name', [...names])
     } else {
       query = query.eq('course_name', '__no_matching_course__')
     }
@@ -524,9 +565,10 @@ export async function listCertificates(
     (documents ?? []).map((document) => [document.reference_id, document.verification_code]),
   )
 
-  const mappedData = (data ?? []).map((row) => ({
+  const mappedData = (data ?? []).map(({ enrolment, ...row }) => ({
     ...row,
     verification_code: verificationCodes.get(String(row.id)),
+    category_name: courseOf({ course_name: row.course_name, enrolment })?.category?.name ?? null,
   }))
 
   return {
