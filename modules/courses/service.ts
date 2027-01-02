@@ -11,6 +11,12 @@ import type { Course, CourseCategory } from '@/lib/types'
 import { courseStudioFields } from '@/lib/studios'
 import type { TablesUpdate } from '@/lib/supabase/database.types'
 
+/**
+ * How long the shared course list may be reused. Saving a course or category in the app clears it straight away; this
+ * limit only bounds changes made outside the app, such as a course added in the SQL editor.
+ */
+const COURSE_OPTIONS_CACHE_SECONDS = 300
+
 const readCachedCourseOptions = unstable_cache(
   async () => {
     const supabase = getSupabaseAdminClient()
@@ -32,7 +38,7 @@ const readCachedCourseOptions = unstable_cache(
     }))
   },
   ['course-options-v2'],
-  { revalidate: 3600, tags: ['course-options'] },
+  { revalidate: COURSE_OPTIONS_CACHE_SECONDS, tags: ['course-options'] },
 )
 
 export async function listCourseCategories(): Promise<CourseCategory[]> {

@@ -26,7 +26,6 @@ interface CertificatesManagerClientProps {
   direction: 'asc' | 'desc'
   categoryId?: string
   course?: string
-  courseCategoryMap: Record<string, string>
   categories: CourseCategory[]
   /** Revoking is for admins only; moderators issue but do not revoke. */
   canRevoke?: boolean
@@ -42,7 +41,6 @@ export function CertificatesManagerClient({
   direction,
   categoryId,
   course,
-  courseCategoryMap,
   categories,
   canRevoke = false,
 }: CertificatesManagerClientProps) {
@@ -136,7 +134,8 @@ export function CertificatesManagerClient({
                 style={pillFill(!categoryId, pill, 'solid').style}
               >
                 <span>All programs</span>
-                <span className="text-[11px] font-bold opacity-80">{totalCount}</span>
+                {/* With a program chosen, the total is that program's. */}
+                {!categoryId && <span className="text-[11px] font-bold opacity-80">{totalCount}</span>}
               </button>
 
               {categories.map((cat) => {
@@ -231,7 +230,6 @@ export function CertificatesManagerClient({
         /* Diploma Showcase Card Grid View */
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {certificates.map((cert) => {
-            const catName = courseCategoryMap[cert.course_name.trim().toLowerCase()]
             const certUrl = `/certificates/${encodeURIComponent(cert.certificate_id || cert.id)}`
 
             return (
@@ -252,7 +250,7 @@ export function CertificatesManagerClient({
                       {cert.certificate_id}
                     </span>
                   </div>
-                  {catName && <CategoryBadge categoryName={catName} />}
+                  <CategoryBadge categoryName={cert.category_name} />
                 </div>
 
                 {/* Diploma Card Body */}
@@ -340,17 +338,9 @@ export function CertificatesManagerClient({
                 </tr>
               </thead>
               <tbody>
-                {certificates.map((certificate) => {
-                  const catName = courseCategoryMap[certificate.course_name.trim().toLowerCase()]
-                  return (
-                    <CertificateTableRow
-                      key={certificate.id}
-                      certificate={certificate}
-                      categoryName={catName}
-                      canRevoke={canRevoke}
-                    />
-                  )
-                })}
+                {certificates.map((certificate) => (
+                  <CertificateTableRow key={certificate.id} certificate={certificate} canRevoke={canRevoke} />
+                ))}
               </tbody>
             </table>
           </div>
