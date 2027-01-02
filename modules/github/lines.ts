@@ -32,7 +32,7 @@ export type GithubWork = {
   name: string
   /** The different messages that say something, as they were written. */
   messages: string[]
-  /** The messages joined together, after each commit; the last one has them all. */
+  /** The messages by area, as one line, after each commit; the last one has them all. */
   plain: string[]
 }
 
@@ -40,7 +40,21 @@ export type GithubWork = {
 const LINE_MAX = 1500
 /** For the lines of all repositories together. */
 const DAY_MAX = 3200
-const PREFIX = /^(feat|fix|chore|docs|refactor|test|style|perf|build|ci|revert)(\([^)]*\))?!?:\s*/i
+const PREFIX = /^(feat|fix|chore|docs|refactor|test|style|perf|build|ci|revert)(?:\(([^)]*)\))?!?:\s*/i
+/** What developers call an area, in words a manager knows. */
+const AREAS = new Map([
+  ['a11y', 'accessibility'],
+  ['auth', 'sign-in'],
+  ['ci', 'automatic checks'],
+  ['db', 'database'],
+  ['deps', 'libraries'],
+  ['deps dev', 'libraries'],
+  ['docs', 'documentation'],
+  ['e2e', 'tests'],
+  ['github', 'GitHub'],
+  ['test', 'tests'],
+  ['ui', 'design'],
+])
 /** Messages that say nothing about the work. */
 const VAGUE =
   /^(wip|fix(es|ed)?|bug ?fix(es)?|updates?|updated|changes?|changed|test(s|ing)?|minor( changes?)?|commit|initial commit|first commit|save|done)$/i
@@ -62,15 +76,38 @@ export function readableMessage(message: string): string {
   return text.replace(/^\p{Lu}\p{Ll}+(?=\s|$)/u, (word) => word.toLowerCase())
 }
 
-function repoLine(repo: string, messages: string[], max: number): string {
-  if (messages.length === 0) return `Worked on ${repo}`
-  let line = `${repo}: ${messages[0]}`
-  for (let i = 1; i < messages.length; i++) {
-    const next = `${line}, ${messages[i]}`
-    if (next.length > max) return `${line} and ${messages.length - i} more`
-    line = next
+/** The part of the app a message names, as in "fix(daily-updates): ..." or "docs: ...", or an empty text. */
+export function messageArea(message: string): string {
+  const [, type = '', named = ''] = PREFIX.exec(message.trim()) ?? []
+  const scope = named.trim() || (/^(ci|docs|test)$/i.test(type) ? type : '')
+  const areas = scope.split(/[,/]/).map((part) => part.replace(/[-_\s]+/g, ' ').trim())
+  return [...new Set(areas.filter(Boolean).map((area) => AREAS.get(area.toLowerCase()) ?? area))].join(' and ')
+}
+
+type Work = { area: string; text: string }
+
+/** "certificates (one thing, another thing), sign-in (a thing)", and then what names no area. */
+function byArea(work: Work[]): string {
+  const areas = new Map<string, { name: string; texts: string[] }>()
+  for (const { area, text } of work) {
+    // "invoice" and "invoices" are the same area.
+    const key = area.toLowerCase().replace(/s$/, '')
+    const group = areas.get(key) ?? { name: area, texts: [] }
+    group.texts.push(text)
+    areas.set(key, group)
   }
-  return line
+  const unnamed = areas.get('')?.texts ?? []
+  areas.delete('')
+  return [...[...areas.values()].map(({ name, texts }) => `${name} (${texts.join(', ')})`), ...unnamed].join(', ')
+}
+
+function repoLine(repo: string, work: Work[], max: number): string {
+  if (work.length === 0) return `Worked on ${repo}`
+  const lineOf = (count: number) => `${repo}: ${byArea(work.slice(0, count))}`
+  for (let count = 2; count <= work.length; count++) {
+    if (lineOf(count).length > max) return `${lineOf(count - 1)} and ${work.length - count + 1} more`
+  }
+  return lineOf(work.length)
 }
 
 /** One day's commits by repository, in the order the repositories were first worked on. */
@@ -86,7 +123,7 @@ function workOfDay(workDate: string, commits: GithubCommit[]): GithubWork[] {
     const short = shortName(repo)
     // Two repositories with the same name are told apart by their owner.
     const name = shortNames.filter((other) => other === short).length > 1 ? repo : short
-    const readable: string[] = []
+    const readable: Work[] = []
     const messages: string[] = []
     const said = new Set<string>()
     const plain = new Set<string>()
@@ -94,7 +131,7 @@ function workOfDay(workDate: string, commits: GithubCommit[]): GithubWork[] {
       const message = readableMessage(commit.message)
       if (message && !said.has(message.toLowerCase())) {
         said.add(message.toLowerCase())
-        readable.push(message)
+        readable.push({ area: messageArea(commit.message), text: message })
         messages.push(commit.message)
       }
       for (const max of room) plain.add(repoLine(name, readable, max))
@@ -118,7 +155,7 @@ const summaryOf = (work: GithubWork, summaries: GithubSummary[]) =>
 export const needsSummary = (work: GithubWork, summaries: GithubSummary[]) =>
   work.messages.length > 0 && summaryOf(work, summaries)?.messages !== work.messages.length
 
-/** One line per repository and day: the written summary where it covers all of the work, otherwise the messages. */
+/** One line per repository and day: the written summary where it covers all of the work, otherwise the messages by area. */
 export function githubDays(commits: GithubCommit[], summaries: GithubSummary[] = []): GithubDays {
   const days: GithubDays = {}
   for (const work of githubWork(commits)) {

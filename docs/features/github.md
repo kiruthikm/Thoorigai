@@ -12,7 +12,8 @@ Optional for each person. Someone who connects GitHub finds their own commits fi
 ## What becomes a line
 
 - Commits pushed to any branch of a chosen repository, on the day they were made in India.
-- The first line of each message, without prefixes such as `fix(scope):` and pull request numbers. Repeated messages are said once.
+- The first line of each message, without pull request numbers. Repeated messages are said once.
+- Messages are grouped by the area they name: `fix(certificates): show the category` becomes "certificates (show the category)". Short names are written out, such as "sign-in" for `auth`. Messages that name no area follow after the groups. No AI is used for this.
 - Every commit of the day is in the line, whichever branch it is on. Only when an update would run out of room (4,000 characters) are the rest counted ("and 4 more"): past about 1,500 characters for one repository, and 3,200 for all of them together.
 - Merges are left out. A day with only messages such as "wip" says "Worked on" and the repository's name.
 - When more commits arrive later in the day, the new line takes the place of the older one, unless it was edited. A line that was deleted is not put back while the page is open.
@@ -31,7 +32,7 @@ With summaries on, each line is one sentence about the day's work in that reposi
 
 - **Yes or no:** someone who connects starts with summaries on, and the page says so before they connect. People who connected before summaries existed are asked once in Daily updates, and nothing is sent until they say yes. Both can change it in **User settings → GitHub**; turning summaries off deletes the ones kept.
 - **When:** opening Daily updates has the missing ones written for today and yesterday, for every repository. More commits that day mean a new summary.
-- **Without an answer** from the AI service, the line with the commit messages stays.
+- **Without an answer** from the AI service, the line with the commit messages by area stays.
 - A summary never changes a posted update, a line the person edited, or a text they are typing. After posting and while typing, it is offered under **From GitHub**.
 - **What is sent:** the first line of every commit message of the day, for each repository. The person's name, the repository's name and the code are not sent, but a commit message can mention them. Every request asks for a provider that does not train on it.
 
