@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound, redirect } from 'next/navigation'
 import { requirePermission } from '@/lib/auth/current-profile'
+import { can } from '@/lib/auth/permissions'
 import { getCertificateDetail } from '@/modules/certificates/service'
 import { getStudentDetail } from '@/modules/students/service'
 import { CertificatePrintDynamic } from '@/modules/certificates/components/CertificatePrintDynamic'
@@ -8,7 +9,7 @@ import { CertificatePrintDynamic } from '@/modules/certificates/components/Certi
 export const metadata: Metadata = { title: 'Certificate' }
 
 export default async function CertificateDetailPage({ params }: { params: Promise<{ certificateId: string }> }) {
-  await requirePermission('certificates', 'read')
+  const { role } = await requirePermission('certificates', 'read')
   const { certificateId } = await params
   const decodedId = decodeURIComponent(certificateId)
     .trim()
@@ -16,7 +17,13 @@ export default async function CertificateDetailPage({ params }: { params: Promis
   const result = await getCertificateDetail(decodedId)
 
   if (result?.certificate && result?.student) {
-    return <CertificatePrintDynamic student={result.student} certificateRecord={result.certificate} />
+    return (
+      <CertificatePrintDynamic
+        student={result.student}
+        certificateRecord={result.certificate}
+        canEditIssued={can(role, 'certificates', 'update')}
+      />
+    )
   }
 
   // Fallback: If decodedId corresponds to a student register id (e.g. 1049 or TAI-1049), redirect to issue/view page

@@ -295,8 +295,8 @@ export function EditStudentModal({
                 data-testid="certificate-name-warning"
                 className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800"
               >
-                This student&apos;s certificate still shows &ldquo;{student.name}&rdquo;. After saving, an admin needs
-                to revoke it and issue a new one.
+                This student&apos;s certificate still shows &ldquo;{student.name}&rdquo;. After saving, an admin can
+                correct the name on the certificate page.
               </p>
             )}
           </section>

@@ -174,6 +174,10 @@ The repository includes `supabase/config.toml`; `pnpm test:ci` uses only this lo
 - The daily cron job `github-commit-cleanup` is replaced by one that also deletes summaries older than 7 days.
 - Rollback notes are at the top of the file. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
 
+## Correcting an issued certificate
+
+`20270112120000_certificate_edits.sql` adds `update_certificate`, the only way a signed-in user changes an issued certificate (active admins only), and an audit trigger for every update to `certificates`, which also records revocations. It changes no existing data. Rollback notes are at the top of the file. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
+
 ## Before a remote push
 
 1. Confirm the CLI is linked to the intended staging Supabase project and inspect `pnpm exec supabase migration list --linked`.

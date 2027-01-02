@@ -89,6 +89,7 @@ export async function getCertificateDetail(certificateIdentifier: string) {
     directorName: cert.director_name ? String(cert.director_name) : undefined,
     trainerName: cert.trainer_name ? String(cert.trainer_name) : undefined,
     verificationCode: doc?.verification_code,
+    revokedAt: cert.revoked_at ? String(cert.revoked_at) : undefined,
     ...certificateStudioFields(cert),
   }
 

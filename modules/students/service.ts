@@ -366,12 +366,14 @@ export async function getStudentDetail(registerId: number) {
     .is('revoked_at', null)
   if (heldError) throw heldError
   const certificates = Array.isArray(held) ? held : []
-  // One active certificate per course (the rule issue_certificate enforces): the page opens it, not a new one.
+  // A student holds one active certificate (the rule issue_certificate enforces): the page opens it, not a new one.
+  // It may carry an older course name, when the course was renamed after it was issued.
   const sameCourse = (name: unknown) =>
     String(name ?? '')
       .trim()
       .toLowerCase()
-  const courseCertificate = certificates.find((item) => sameCourse(item.course_name) === sameCourse(row.course))
+  const courseCertificate =
+    certificates.find((item) => sameCourse(item.course_name) === sameCourse(row.course)) ?? certificates[0]
   const student = studentFromRow(row)
   return {
     student: can(role, 'payments', 'read') ? student : withoutMoney(student),

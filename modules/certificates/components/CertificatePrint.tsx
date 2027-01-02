@@ -3,8 +3,9 @@
 import { ArrowLeft, CheckCircle2, Printer, RefreshCw, Save as SaveIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import type { CertificateRecord, Student } from '@/lib/types'
-import { useEffect, useRef, useState, cloneElement } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { useRouter } from 'next/navigation'
 import { brand } from '@/lib/brand'
 import { apiErrorMessage } from '@/lib/api/error-message'
 import { EARLIEST_CERTIFICATE_DATE } from '@/lib/validation'
@@ -60,6 +61,56 @@ type CertFormState = {
   trainer: string
 }
 
+/** What an issued certificate prints, exactly as it is on record (and as its public page shows it). */
+function formFromRecord(record: CertificateRecord): CertFormState {
+  return {
+    studentName: record.studentName,
+    courseName: record.courseTitle ?? record.courseName,
+    duration: record.duration ?? '',
+    startDate: record.startDate ?? '',
+    endDate: record.endDate ?? '',
+    issueDate: record.issueDate,
+    certId: record.certificateId,
+    skills: (record.skills ?? []).join('\n'),
+    director: record.directorName ?? '',
+    trainer: record.trainerName ?? '',
+  }
+}
+
+/** A certificate not issued yet: the student's details and what their course puts on a certificate. */
+function draftForm(student: Student, course: CertificateCourse | undefined): CertFormState {
+  return {
+    studentName: student.name,
+    courseName: course?.title ?? student.course,
+    duration: course?.duration ?? '',
+    startDate: student.batchStartDate ?? parseBatchToISO(student.batch),
+    endDate: student.batchEndDate ?? todayISO(),
+    issueDate: todayISO(),
+    certId: genCertId(course?.studio ?? 'learning'),
+    skills: DEFAULT_SKILLS.join('\n'),
+    director: '',
+    trainer: '',
+  }
+}
+
+const skillLines = (skills: string) =>
+  skills
+    .split('\n')
+    .map((skill) => skill.trim())
+    .filter(Boolean)
+
+const sameDetails = (a: CertFormState, b: CertFormState) =>
+  (Object.keys(a) as Array<keyof CertFormState>).every((key) =>
+    key === 'skills' ? skillLines(a.skills).join('\n') === skillLines(b.skills).join('\n') : a[key] === b[key],
+  )
+
+/** What to tell someone when a save is refused: the first field that is wrong, or the reason given. */
+function saveErrorMessage(body: unknown, status: number): string {
+  const details = (body as { error?: { details?: Array<{ message?: string }> } } | null)?.error?.details
+  const field = Array.isArray(details) ? details.find((issue) => issue?.message)?.message : undefined
+  return field ?? apiErrorMessage(body, `Request failed (${status})`)
+}
+
 /** Director or Trainer: picked from the signatories, or typed while there are none to pick from. */
 function SignatoryField({
   label,
@@ -105,6 +156,7 @@ export function CertificatePrint({
   className,
   certificateRecord,
   course,
+  canEditIssued = false,
 }: {
   student: Student
   onBack: () => void
@@ -112,59 +164,36 @@ export function CertificatePrint({
   certificateRecord?: CertificateRecord
   /** The student's course, for a certificate not issued yet. */
   course?: CertificateCourse
+  /** Admins may correct a certificate after it is issued; everyone else can only look at it and print it. */
+  canEditIssued?: boolean
 }) {
-  // An issued certificate keeps what it was issued with; one issued before studios has none.
-  const studio = certificateRecord ? (certificateRecord.studio ?? null) : (course?.studio ?? 'learning')
-  const programType = certificateRecord ? (certificateRecord.programType ?? null) : (course?.programType ?? 'course')
+  const router = useRouter()
+  // The certificate on record: passed in, or returned when this page issues it.
+  const [issued, setIssued] = useState<CertificateRecord | null>(certificateRecord ?? null)
+  const revoked = Boolean(issued?.revokedAt)
+  const editable = !issued || (canEditIssued && !revoked)
+  // An issued certificate keeps its studio and type; one issued before studios has none.
+  const studio = issued ? (issued.studio ?? null) : (course?.studio ?? 'learning')
+  const programType = issued ? (issued.programType ?? null) : (course?.programType ?? 'course')
   const signatoryRole = studio && programType === 'internship' ? 'Mentor' : 'Trainer'
 
-  const [form, setForm] = useState<CertFormState>(() => {
-    // If we have certificate record data (for viewing existing certificates), use it
-    if (certificateRecord) {
-      return {
-        studentName: certificateRecord.studentName,
-        courseName: certificateRecord.courseTitle ?? certificateRecord.courseName,
-        duration: certificateRecord.duration ?? '',
-        startDate: certificateRecord.startDate ?? student.batchStartDate ?? parseBatchToISO(student.batch),
-        endDate: certificateRecord.endDate ?? student.batchEndDate ?? todayISO(),
-        issueDate: certificateRecord.issueDate ?? todayISO(),
-        certId: certificateRecord.certificateId,
-        skills: certificateRecord.skills ? certificateRecord.skills.join('\n') : DEFAULT_SKILLS.join('\n'),
-        director: certificateRecord.directorName ?? '',
-        trainer: certificateRecord.trainerName ?? '',
-      }
-    }
-
-    // Otherwise, use student data for preview mode
-    return {
-      studentName: student.name,
-      courseName: course?.title ?? student.course,
-      duration: course?.duration ?? '',
-      startDate: student.batchStartDate ?? parseBatchToISO(student.batch),
-      endDate: student.batchEndDate ?? todayISO(),
-      issueDate: todayISO(),
-      certId: genCertId(studio),
-      skills: DEFAULT_SKILLS.join('\n'),
-      director: '',
-      trainer: '',
-    }
-  })
+  // What the form goes back to on reset; for an issued certificate, what is on record.
+  const [baseline, setBaseline] = useState<CertFormState>(() =>
+    certificateRecord ? formFromRecord(certificateRecord) : draftForm(student, course),
+  )
+  const [form, setForm] = useState<CertFormState>(baseline)
 
   const signatories = useSignatories('certificate')
   const signatoryNames = signatories.map((s) => s.name)
-
-  const skillsArray = form.skills
-    .split('\n')
-    .map((s) => s.trim())
-    .filter(Boolean)
 
   const containerRef = useRef<HTMLElement>(null)
   const [scale, setScale] = useState(1)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const [saveError, setSaveError] = useState<string | null>(null)
+  const [savedMessage, setSavedMessage] = useState('')
   const [qrCode, setQrCode] = useState<string | null>(null)
-  // Set when the certificate is issued (passed in, or returned by Save). Only issued certificates get a QR.
-  const [verificationCode, setVerificationCode] = useState<string | null>(certificateRecord?.verificationCode ?? null)
+  // Only issued certificates get a QR.
+  const verificationCode = issued?.verificationCode ?? null
   const [printAfterSave, setPrintAfterSave] = useState(false)
 
   useEffect(() => {
@@ -203,69 +232,75 @@ export function CertificatePrint({
     generateQRCode()
   }, [verificationCode])
 
-  // Print once the QR of a certificate that was just issued is on the page.
+  // Print once what was just saved is on the page, with the QR of a certificate that was just issued.
   useEffect(() => {
-    if (!printAfterSave || !qrCode) return
+    if (!printAfterSave || (verificationCode && !qrCode)) return
     setPrintAfterSave(false)
     window.print()
-  }, [printAfterSave, qrCode])
+  }, [printAfterSave, verificationCode, qrCode])
+
+  // Typed changes to an issued certificate are not on record until they are saved.
+  const unsaved = Boolean(issued) && editable && !sameDetails(form, baseline)
+  useEffect(() => {
+    if (!unsaved) return
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [unsaved])
+  const leave = () => {
+    if (!unsaved || window.confirm('Leave without saving your changes?')) onBack()
+  }
 
   const set = <K extends keyof CertFormState>(key: K, value: CertFormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }))
 
-  const regenId = () => set('certId', genCertId(studio))
-
   const resetForm = () => {
-    setForm({
-      studentName: '',
-      courseName: '',
-      duration: '',
-      startDate: '',
-      endDate: '',
-      issueDate: todayISO(),
-      certId: genCertId(studio),
-      skills: '',
-      director: '',
-      trainer: '',
-    })
+    setForm(baseline)
     setSaveStatus('idle')
     setSaveError(null)
   }
 
-  const persistCertificate = async (): Promise<boolean> => {
-    if (verificationCode) return true
+  /** Issues the certificate, or saves the changes to one already issued. */
+  const saveCertificate = async (): Promise<boolean> => {
+    if (issued && !unsaved) return true
     try {
       setSaveStatus('saving')
       setSaveError(null)
-      const res = await fetch('/api/certificates', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          certificateId: form.certId,
-          studentRowId: student.id ?? null,
-          studentRegisterId: student.registerId,
-          courseName: form.courseName,
-          duration: form.duration,
-          studentName: form.studentName,
-          startDate: form.startDate || null,
-          endDate: form.endDate || null,
-          issueDate: form.issueDate,
-          skills: skillsArray,
-          directorName: form.director || null,
-          trainerName: form.trainer || null,
-        }),
-      })
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({ error: 'Failed to save certificate' }))
-        throw new Error(apiErrorMessage(body, `Request failed (${res.status})`))
+      const details = {
+        studentName: form.studentName,
+        courseName: form.courseName,
+        duration: form.duration,
+        startDate: form.startDate || null,
+        endDate: form.endDate || null,
+        issueDate: form.issueDate,
+        skills: skillLines(form.skills),
+        directorName: form.director || null,
+        trainerName: form.trainer || null,
       }
-      const saved = (await res.json().catch(() => null)) as { data?: CertificateRecord } | null
-      setVerificationCode(saved?.data?.verificationCode ?? null)
-      // The database numbers certificates; show the issued number instead of the draft one.
-      const issuedId = saved?.data?.certificateId
-      if (issuedId) setForm((current) => ({ ...current, certId: issuedId }))
+      const res = await fetch('/api/certificates', {
+        method: issued ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          issued
+            ? { id: issued.id, ...details }
+            : { studentRowId: student.id ?? null, studentRegisterId: student.registerId, ...details },
+        ),
+      })
+      const body = (await res.json().catch(() => null)) as { data?: CertificateRecord } | null
+      if (!res.ok) throw new Error(saveErrorMessage(body, res.status))
+      if (!body?.data) throw new Error('The server did not confirm the save. Reload the page to check it.')
+      // Show what is on record: the number and the tidied name come from the database, and an edit keeps its QR code.
+      const saved = { ...body.data, verificationCode: body.data.verificationCode ?? issued?.verificationCode }
+      const savedForm = formFromRecord(saved)
+      setIssued(saved)
+      setBaseline(savedForm)
+      setForm(savedForm)
+      setSavedMessage(issued ? 'Changes saved.' : 'Certificate saved to records.')
       setSaveStatus('saved')
-      setTimeout(() => setSaveStatus('idle'), 4000)
+      setTimeout(() => setSaveStatus((status) => (status === 'saved' ? 'idle' : status)), 4000)
+      // Pages already visited would show the old details on the way back. The issue page is left alone: reloading it
+      // now would leave it for the certificate's own page, in the middle of printing.
+      if (certificateRecord) router.refresh()
       return true
     } catch (err) {
       setSaveStatus('error')
@@ -274,40 +309,49 @@ export function CertificatePrint({
     }
   }
 
-  // A printed certificate must be verifiable, so printing issues it first (once).
+  // A printed certificate must match the record and be verifiable, so printing saves first.
   const printCertificate = async () => {
-    if (verificationCode) {
+    if (issued && !unsaved) {
       window.print()
       return
     }
-    if (await persistCertificate()) setPrintAfterSave(true)
+    if (await saveCertificate()) setPrintAfterSave(true)
   }
 
-  const certificate = (
+  const artwork = (details: CertFormState) => (
     <CertificateArtwork
-      studentName={form.studentName}
-      courseName={form.courseName}
-      startDate={form.startDate}
-      endDate={form.endDate}
-      issueDate={form.issueDate}
-      certificateId={form.certId || genCertId(studio)}
+      studentName={details.studentName}
+      courseName={details.courseName}
+      startDate={details.startDate}
+      endDate={details.endDate}
+      issueDate={details.issueDate}
+      certificateId={details.certId}
       studio={studio}
       programType={programType}
-      duration={form.duration}
-      skills={skillsArray}
-      directorName={form.director}
-      trainerName={form.trainer}
-      directorSignature={signatureFor(signatories, form.director)}
-      trainerSignature={signatureFor(signatories, form.trainer)}
+      duration={details.duration}
+      skills={skillLines(details.skills)}
+      directorName={details.director}
+      trainerName={details.trainer}
+      directorSignature={signatureFor(signatories, details.director)}
+      trainerSignature={signatureFor(signatories, details.trainer)}
       qrCode={verificationCode ? qrCode : undefined}
     />
   )
+
+  const saving = saveStatus === 'saving'
+  const note = !issued
+    ? 'Fill in the fields below. The certificate updates as you type.'
+    : revoked
+      ? 'This certificate was revoked and can no longer be changed.'
+      : editable
+        ? 'Saved changes also show on the public page. The number and QR code stay the same.'
+        : 'This certificate is issued. Only an admin can change it.'
 
   return (
     <>
       <div className={className ? `preview-page ${className}` : 'preview-page'}>
         <div className="back-row">
-          <Button variant="secondary" onClick={onBack}>
+          <Button variant="secondary" onClick={leave}>
             <ArrowLeft size={16} className="mr-2" />
             Back
           </Button>
@@ -316,10 +360,10 @@ export function CertificatePrint({
           <aside className="edit-sidebar edit-sidebar-light">
             <div className="edit-sidebar-header edit-sidebar-header-light">
               <h1 className="edit-form-heading">Certificate Details</h1>
-              <p className="edit-form-sub">Fill in the fields below. The certificate updates as you type.</p>
+              <p className="edit-form-sub">{note}</p>
             </div>
 
-            <div className="edit-sidebar-body">
+            <fieldset className="edit-sidebar-body edit-fieldset" disabled={!editable || saving}>
               <div className="edit-section">
                 <div className="edit-section-title">Recipient</div>
                 <label className="edit-label">
@@ -330,9 +374,12 @@ export function CertificatePrint({
                     placeholder="e.g., Priya Ramesh"
                     value={form.studentName}
                     onChange={(e) => set('studentName', e.target.value)}
+                    // A new certificate takes the name on the student record.
+                    readOnly={!issued}
                     className="edit-input edit-input-light"
                   />
                 </label>
+                {!issued && <p className="edit-form-sub mt-1">From the student record.</p>}
               </div>
 
               <div className="edit-section">
@@ -398,19 +445,9 @@ export function CertificatePrint({
                 </label>
                 <label className="edit-label">
                   Certificate ID
-                  <div className="edit-id-field">
-                    <input
-                      type="text"
-                      value={form.certId}
-                      onChange={(e) => set('certId', e.target.value)}
-                      className="edit-input edit-input-light"
-                      style={{ paddingRight: 40 }}
-                    />
-                    <button type="button" onClick={regenId} className="edit-id-regen" title="Regenerate ID">
-                      ↻
-                    </button>
-                  </div>
+                  <input type="text" value={form.certId} readOnly className="edit-input edit-input-light" />
                 </label>
+                {!issued && <p className="edit-form-sub mt-1">Numbered when you save.</p>}
               </div>
 
               <div className="edit-section">
@@ -444,48 +481,51 @@ export function CertificatePrint({
                   />
                 </div>
               </div>
-            </div>
+            </fieldset>
 
             <div className="edit-sidebar-actions">
               {saveStatus === 'saved' && (
-                <div className="edit-status edit-status-success">
-                  <CheckCircle2 size={14} className="mr-2" /> Certificate saved to records.
+                <div className="edit-status edit-status-success" aria-live="polite">
+                  <CheckCircle2 size={14} className="mr-2" /> {savedMessage}
                 </div>
               )}
               {saveStatus === 'error' && saveError && (
-                <div className="edit-status edit-status-error">Save failed: {saveError}</div>
+                <div className="edit-status edit-status-error" role="alert">
+                  Save failed: {saveError}
+                </div>
               )}
               <div className="edit-actions-row">
-                <Button
-                  variant="default"
-                  className="edit-btn edit-btn-cert-primary"
-                  onClick={() => void persistCertificate()}
-                  disabled={saveStatus === 'saving' || Boolean(verificationCode)}
-                >
-                  <SaveIcon size={16} className="mr-2" />
-                  {saveStatus === 'saving' ? 'Saving…' : verificationCode ? 'Saved' : 'Save Certificate'}
-                </Button>
+                {editable && (
+                  <Button
+                    variant="default"
+                    className="edit-btn edit-btn-cert-primary"
+                    onClick={() => void saveCertificate()}
+                    disabled={saving || (Boolean(issued) && !unsaved)}
+                  >
+                    <SaveIcon size={16} className="mr-2" />
+                    {saving ? 'Saving…' : issued ? 'Save changes' : 'Save Certificate'}
+                  </Button>
+                )}
                 <Button
                   variant="default"
                   className="edit-btn"
                   onClick={() => void printCertificate()}
-                  disabled={saveStatus === 'saving'}
-                  title={
-                    verificationCode
-                      ? undefined
-                      : 'Saves the certificate first, so the print carries its verification QR'
-                  }
+                  disabled={saving}
+                  style={editable ? undefined : { gridColumn: '1 / -1' }}
+                  title={issued ? undefined : 'Saves the certificate first, so the print carries its verification QR'}
                 >
-                  <Printer size={16} className="mr-2" /> {verificationCode ? 'Print' : 'Save & Print'}
+                  <Printer size={16} className="mr-2" /> {issued && !unsaved ? 'Print' : 'Save & Print'}
                 </Button>
-                <Button
-                  variant="ghost"
-                  className="edit-btn edit-btn-cert-reset"
-                  onClick={resetForm}
-                  disabled={saveStatus === 'saving'}
-                >
-                  <RefreshCw size={16} className="mr-2" /> Reset Form
-                </Button>
+                {editable && (
+                  <Button
+                    variant="ghost"
+                    className="edit-btn edit-btn-cert-reset"
+                    onClick={resetForm}
+                    disabled={saving || (Boolean(issued) && !unsaved)}
+                  >
+                    <RefreshCw size={16} className="mr-2" /> {issued ? 'Undo changes' : 'Reset Form'}
+                  </Button>
+                )}
               </div>
             </div>
           </aside>
@@ -496,13 +536,14 @@ export function CertificatePrint({
             style={{ '--scale': scale } as React.CSSProperties}
           >
             <div className="preview-scaler-wrapper ttk-cert-scale">
-              <div className="preview-scaler-content ttk-cert-scale">{cloneElement(certificate)}</div>
+              <div className="preview-scaler-content ttk-cert-scale">{artwork(form)}</div>
             </div>
           </main>
         </div>
       </div>
       {typeof document !== 'undefined' &&
-        createPortal(<div className="cert-print-root">{cloneElement(certificate)}</div>, document.body)}
+        // The paper copy of an issued certificate is always what is on record, even with unsaved changes on screen.
+        createPortal(<div className="cert-print-root">{artwork(issued ? baseline : form)}</div>, document.body)}
     </>
   )
 }

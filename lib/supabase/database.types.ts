@@ -2335,6 +2335,21 @@ export type Database = {
           role: string
         }[]
       }
+      update_certificate: {
+        Args: {
+          p_certificate_uuid: string
+          p_course_title: string
+          p_director_name: string
+          p_duration: string
+          p_end_date: string
+          p_issue_date: string
+          p_skills: string[]
+          p_start_date: string
+          p_student_name: string
+          p_trainer_name: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

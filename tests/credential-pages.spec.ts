@@ -245,6 +245,37 @@ test.describe('public credential pages', () => {
     expect(await seriousViolations(page)).toEqual([])
   })
 
+  test('a corrected certificate shows its new details at once, under the same number and code', async ({
+    page,
+    baseURL,
+  }) => {
+    await page.goto(`/verify/${issued.certificate.verificationCode}`)
+    await expect(page.getByText('Verified certificate', { exact: true })).toBeVisible()
+
+    const corrected = await admin.put('/api/certificates', {
+      headers: { origin: baseURL!, 'content-type': 'application/json' },
+      data: {
+        id: issued.certificate.id,
+        studentName: issued.name,
+        courseName: 'Corrected Course',
+        duration: '',
+        startDate: '2026-06-01',
+        endDate: '2026-09-27',
+        issueDate: '2026-09-29',
+        skills: ['Corrected Skill'],
+        directorName: 'E2E Director',
+        trainerName: 'E2E Trainer',
+      },
+    })
+    expect(corrected.status()).toBe(200)
+
+    await page.reload()
+    const artwork = page.getByRole('img', { name: /^Certificate of completion for Corrected Course/ })
+    await expect(artwork).toBeVisible()
+    await expect(artwork.getByText('Corrected Skill')).toBeVisible()
+    await expect(artwork.getByText(issued.certificate.certificateId)).toBeVisible()
+  })
+
   test('a revoked certificate stops verifying at once', async ({ page, baseURL }) => {
     await page.goto(`/verify/${issued.certificate.verificationCode}`)
     await expect(page.getByText('Verified certificate', { exact: true })).toBeVisible()
