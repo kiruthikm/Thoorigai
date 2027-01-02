@@ -2867,6 +2867,46 @@ td strong {
   margin: 0;
 }
 
+/* Under a certificate's Duration: why it differs from the course, or that the dates contradict it. */
+.edit-length-note {
+  margin-top: 4px;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.edit-length-note:empty {
+  display: none;
+}
+
+.edit-length-wrong {
+  font-weight: 600;
+  color: #b45309;
+}
+
+.edit-length-fixes {
+  display: flex;
+  gap: 16px;
+}
+
+.edit-length-fixes button {
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.edit-length-fixes button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
 .edit-sidebar-body {
   flex: 1 1 auto;
   overflow-y: auto;
@@ -3236,6 +3276,9 @@ td strong {
   }
   [data-theme='dark'] .edit-sidebar-light .edit-btn-cert-reset:hover {
     background: var(--hover-bg);
+  }
+  [data-theme='dark'] .edit-length-wrong {
+    color: #fbbf24;
   }
   [data-theme='dark'] .edit-status-success {
     background: rgba(16, 185, 129, 0.12);

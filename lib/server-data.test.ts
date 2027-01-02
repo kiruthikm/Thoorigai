@@ -24,6 +24,7 @@ function clientWith(results: Record<string, QueryResult[]>) {
         'gte',
         'lt',
         'lte',
+        'ilike',
         'not',
         'is',
         'or',
@@ -355,6 +356,25 @@ describe('server data mapping and pagination', () => {
     const failed = clientWith({ certificates: [{ error: new Error('certificate query') }] })
     await expect(listCertificates(failed.client)).rejects.toThrow('certificate query')
     expect(captureError).toHaveBeenCalledOnce()
+  })
+
+  it('lists, sorts and finds certificates by the name on the student record', async () => {
+    const rows = [
+      { id: 'c1', certificate_id: 'CERT-1', student_name: 'Printed Name', student: { name: 'Real Name' } },
+      // A student this person may not see: the certificate still has a name.
+      { id: 'c2', certificate_id: 'CERT-2', student_name: 'Printed Only', student: null },
+    ]
+    const fixture = clientWith({ certificates: [{ data: rows, count: 2 }] })
+    const { data } = await listCertificates(fixture.client, { search: 'Real', sort: 'student_name', direction: 'asc' })
+    expect(data).toMatchObject([
+      { record_name: 'Real Name', student_name: 'Printed Name' },
+      { record_name: 'Printed Only', student_name: 'Printed Only' },
+    ])
+    const list = fixture.queries[1]
+    expect(list.order).toHaveBeenNthCalledWith(1, 'student(name)', { ascending: true })
+    expect(list.ilike).toHaveBeenCalledWith('found.name', '%Real%')
+    // The printed name is still found too.
+    expect(list.or.mock.calls[0][0]).toContain('student_name.ilike.%Real%,found.not.is.null')
   })
 
   describe('the category of a certificate', () => {

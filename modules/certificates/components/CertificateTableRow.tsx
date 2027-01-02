@@ -13,7 +13,8 @@ export interface CertificateRowItem {
   id: string
   certificate_id: string
   student_register_id: number
-  student_name: string
+  /** The student's name on their own record, whatever the certificate prints. */
+  record_name: string
   course_name: string
   issue_date: string
   verification_code?: string | null
@@ -86,7 +87,7 @@ Reason:`,
           className="inline-flex items-center min-h-[28px] text-xs font-semibold text-[var(--ink)] hover:text-[var(--g1)] transition-colors"
           onClick={(e) => e.stopPropagation()}
         >
-          {certificate.student_name}
+          {certificate.record_name}
         </Link>
       </td>
       <td className="py-3.5 px-5 text-xs font-medium text-[var(--ink)]">{certificate.course_name}</td>

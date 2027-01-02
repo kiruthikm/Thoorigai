@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 import { CertificatePrint } from '@/modules/certificates/components/CertificatePrint'
@@ -220,6 +220,84 @@ describe('changing an issued certificate', () => {
     edit({ certificateRecord: { ...record, startDate: undefined, endDate: '2026-12-20' } })
     expect(screen.getByLabelText('Start Date')).toHaveValue('')
     expect(paper()).toHaveTextContent('on 20 Dec 2026')
+  })
+})
+
+describe('the length on a certificate', () => {
+  const length = () => screen.getByLabelText('Duration')
+  const warning = () => screen.queryByText(/^The dates cover about/)
+  const course = { studio: 'product', programType: 'internship', title: 'Web', duration: '4-week' } as const
+  const draft = (changes: Partial<Student> = {}) =>
+    edit({ certificateRecord: undefined, course, student: { ...student, ...changes } })
+  const setEnd = (value: string) => fireEvent.change(screen.getByLabelText(/^End Date/), { target: { value } })
+
+  it('warns when the dates of an issued certificate contradict it, and puts it right', async () => {
+    const { user } = edit()
+    expect(warning()).toHaveTextContent('The dates cover about 2 weeks, but this says 4-week.')
+    await user.click(button('Use 2-week'))
+    expect(length()).toHaveValue('2-week')
+    expect(warning()).not.toBeInTheDocument()
+    await user.click(button('Save changes'))
+    await screen.findByText('Changes saved.')
+    expect(saves()[0].body.duration).toBe('2-week')
+  })
+
+  it('can leave the length out', async () => {
+    const { user } = edit()
+    await user.click(button('Leave it out'))
+    expect(length()).toHaveValue('')
+    expect(warning()).not.toBeInTheDocument()
+  })
+
+  it('never changes the length of an issued certificate by itself', () => {
+    edit({ certificateRecord: { ...record, duration: '2-week' } })
+    expect(warning()).not.toBeInTheDocument()
+    setEnd('2026-12-29')
+    expect(length()).toHaveValue('2-week')
+    expect(warning()).toHaveTextContent('The dates cover about 4 weeks, but this says 2-week.')
+  })
+
+  it('is quiet when it cannot be changed or is not printed', () => {
+    edit({ canEditIssued: false })
+    expect(warning()).not.toBeInTheDocument()
+    cleanup()
+    edit({ certificateRecord: { ...record, revokedAt: '2026-12-20T00:00:00Z' } })
+    expect(warning()).not.toBeInTheDocument()
+    cleanup()
+    // Issued before studios: no length on the paper, and no field for it.
+    edit({ certificateRecord: { ...record, studio: undefined, programType: undefined } })
+    expect(warning()).not.toBeInTheDocument()
+  })
+
+  it('starts a new certificate with the length of the course', () => {
+    draft({ batchEndDate: '2026-12-29' })
+    expect(length()).toHaveValue('4-week')
+    expect(length()).toHaveAccessibleDescription('')
+  })
+
+  it('starts a short internship with its real length, and follows the dates until a length is typed', async () => {
+    const { user } = draft({ batchEndManual: true })
+    expect(length()).toHaveValue('2-week')
+    expect(length()).toHaveAccessibleDescription('From the dates. The course is 4 weeks.')
+    setEnd('2026-12-22')
+    expect(length()).toHaveValue('3-week')
+    setEnd('2026-12-29')
+    expect(length()).toHaveValue('4-week')
+
+    await user.clear(length())
+    await user.type(length(), '4-week')
+    setEnd('2026-12-15')
+    expect(length()).toHaveValue('4-week')
+    expect(warning()).toBeInTheDocument()
+
+    await user.click(button('Reset Form'))
+    expect(length()).toHaveValue('2-week')
+  })
+
+  it('leaves the length out when a break made the course run longer', () => {
+    draft({ batchEndDate: '2027-01-15' })
+    expect(length()).toHaveValue('')
+    expect(length()).toHaveAccessibleDescription('Left out: the dates run longer than the 4-week course.')
   })
 })
 
