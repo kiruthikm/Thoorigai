@@ -99,4 +99,9 @@ describe('writing a list by hand', () => {
     expect(trimBullets('- ')).toBe('')
     expect(trimBullets('- One\n•')).toBe('- One')
   })
+
+  it('is quick on a text with many blank lines in the middle', () => {
+    const text = `- One${'\n'.repeat(3000)}- Two`
+    expect(trimBullets(`${text}\n- `)).toBe(text)
+  })
 })

@@ -81,4 +81,9 @@ export function nextBullet(text: string): string | null {
 }
 
 /** The text without the empty lines and empty bullets left at its end. */
-export const trimBullets = (text: string): string => text.replace(/(^|\n)(\s*[-•]?\s*(\n|$))+$/, '')
+export function trimBullets(text: string): string {
+  // Line by line: one pattern for all of them took seconds on a text with many blank lines in the middle.
+  const lines = text.split('\n')
+  while (lines.length > 0 && !bare(lines[lines.length - 1])) lines.pop()
+  return lines.join('\n')
+}
