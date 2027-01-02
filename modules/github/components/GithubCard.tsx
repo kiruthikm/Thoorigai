@@ -105,7 +105,7 @@ export function GithubCard({
             ? 'You choose which repositories to include. Only commit messages are kept, for 7 days, never your code. Google’s Gemini reads the messages to write your summary, which you can turn off.'
             : summaries
               ? 'Google’s Gemini reads your commit messages and writes the summary in Daily updates.'
-              : 'Your commit messages are listed in Daily updates, without a summary.'}
+              : 'Your commit messages are listed by area in Daily updates, without a summary.'}
         </p>
         <div aria-live="polite">
           {loading && <p className="mt-2 text-xs font-semibold text-[var(--ink)]">Loading today’s commits…</p>}

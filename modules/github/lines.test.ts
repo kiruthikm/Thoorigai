@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { githubDays, githubWork, needsSummary, readableMessage, type GithubCommit, type GithubSummary } from './lines'
+import {
+  githubDays,
+  githubWork,
+  messageArea,
+  needsSummary,
+  readableMessage,
+  type GithubCommit,
+  type GithubSummary,
+} from './lines'
 
 const commit = (
   message: string,
@@ -31,6 +39,71 @@ describe('readableMessage', () => {
 
   it('keeps messages in other scripts', () => {
     expect(readableMessage('உள்நுழைவு பக்கம் சரி செய்யப்பட்டது')).toBe('உள்நுழைவு பக்கம் சரி செய்யப்பட்டது')
+  })
+})
+
+describe('messageArea', () => {
+  it.each([
+    ['fix(certificates): show the category', 'certificates'],
+    ['feat(daily-updates)!: add bullets', 'daily updates'],
+    ['chore(deps-dev): bump jsdom', 'libraries'],
+    ['FIX(Auth): ask for the code', 'sign-in'],
+    ['fix(auth,ui): one button', 'sign-in and design'],
+    ['fix(test,e2e): wait for focus', 'tests'],
+    ['fix(constructor): order of steps', 'constructor'],
+    ['ci: remove the labels', 'automatic checks'],
+    ['docs: shorten the front page', 'documentation'],
+    ['test(invoices): right total', 'invoices'],
+    ['feat(): add menu', ''],
+    ['feat: add menu', ''],
+    ['Dashboard: steady live wall', ''],
+    ['Tidy names (again): all', ''],
+  ])('of %j is %j', (message, area) => expect(messageArea(message)).toBe(area))
+})
+
+describe('the areas in a line', () => {
+  const say = (...messages: string[]) => githubDays(messages.map((m, i) => commit(m, `1${i}:00`)))['2026-12-31'][0].text
+
+  it('hold their messages together, in the order the areas came up', () => {
+    expect(
+      say(
+        'feat(daily-updates): show real bullet points',
+        'feat(github): a written summary',
+        'fix(daily-updates): no freeze on blank lines',
+        'feat(certificates): save changes',
+      ),
+    ).toBe(
+      'admin-dashboard: daily updates (show real bullet points, no freeze on blank lines), GitHub (a written summary), certificates (save changes)',
+    )
+  })
+
+  it('are followed by the messages that name none', () => {
+    expect(say('Tidy names', 'fix(invoice): print the page', 'Add form', 'fix(invoices): right total')).toBe(
+      'admin-dashboard: invoice (print the page, right total), tidy names, add form',
+    )
+  })
+
+  it('say a message once, also when two areas have it', () => {
+    expect(say('fix(invoices): print', 'fix(receipts): print')).toBe('admin-dashboard: invoices (print)')
+  })
+
+  it('let a later line take the place of an earlier one', () => {
+    const messages = ['fix(invoices): print', 'feat(courses): add fee', 'fix(invoices): right total']
+    const [line] = githubDays(messages.map((m, i) => commit(m, `1${i}:00`)))['2026-12-31']
+    expect(line.text).toBe('admin-dashboard: invoices (print, right total), courses (add fee)')
+    expect(line.earlier).toEqual([
+      'admin-dashboard: invoices (print)',
+      'admin-dashboard: invoices (print), courses (add fee)',
+    ])
+  })
+
+  it('count what has no room', () => {
+    const many = Array.from({ length: 90 }, (_, i) => `fix(area-${i % 3}): change number ${i} of the page`)
+    const text = githubDays(many.map((m, i) => commit(m, `1${Math.floor(i / 60)}:${String(i % 60).padStart(2, '0')}`)))[
+      '2026-12-31'
+    ][0].text
+    expect(text.length).toBeLessThan(1520)
+    expect(text).toMatch(new RegExp(`\\) and ${90 - text.match(/change number/g)!.length} more$`))
   })
 })
 

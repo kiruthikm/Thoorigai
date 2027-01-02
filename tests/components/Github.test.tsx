@@ -313,7 +313,7 @@ describe('GitHub in user settings', () => {
     render(<UserSettingsView initialProfile={profile} github={priya} />)
     await user.click(screen.getByRole('button', { name: 'Turn off summaries' }))
     expect(screen.getByText(/the ones kept here are deleted/)).toBeVisible()
-    expect(screen.getByText(/listed in Daily updates, without a summary/)).toBeVisible()
+    expect(screen.getByText(/listed by area in Daily updates, without a summary/)).toBeVisible()
     await user.click(screen.getByRole('button', { name: 'Turn on summaries' }))
     expect(screen.getByText('Summaries are on.')).toBeVisible()
     expect(calls('/api/github').map(([, init]) => [init?.method, init?.body])).toEqual([
