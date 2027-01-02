@@ -20,7 +20,8 @@ function addMonthsIso(isoDate: string, months: number): string {
   return target.toISOString().slice(0, 10)
 }
 
-function daysBetween(fromIso: string, toIso: string): number {
+/** Whole days from one YYYY-MM-DD date to another. */
+export function daysBetween(fromIso: string, toIso: string): number {
   return Math.round((Date.parse(`${toIso}T00:00:00Z`) - Date.parse(`${fromIso}T00:00:00Z`)) / 86_400_000)
 }
 

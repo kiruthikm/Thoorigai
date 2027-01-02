@@ -75,7 +75,7 @@ describe('Certificates table', () => {
     id: '44444444-4444-4444-8444-444444444444',
     certificate_id: 'TAI-2026-1043',
     student_register_id: 1043,
-    student_name: 'Aashni L',
+    record_name: 'Aashni L',
     course_name: 'Internship',
     issue_date: '2026-11-20',
     verification_code: 'ABCD1234',

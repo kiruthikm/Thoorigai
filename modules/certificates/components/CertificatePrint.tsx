@@ -10,6 +10,7 @@ import { brand } from '@/lib/brand'
 import { apiErrorMessage } from '@/lib/api/error-message'
 import { EARLIEST_CERTIFICATE_DATE } from '@/lib/validation'
 import { signatureFor } from '@/lib/signatories'
+import { certificateLength, lengthFitsDates, lengthInWords, lengthOfDates } from '@/lib/certificate-length'
 import { STUDIOS, type CertificateCourse, type Studio } from '@/lib/studios'
 import { useSignatories } from '@/lib/hooks/useSignatories'
 import { CertificateArtwork, DEFAULT_CERTIFICATE_SKILLS } from './CertificateArtwork'
@@ -79,12 +80,19 @@ function formFromRecord(record: CertificateRecord): CertFormState {
 
 /** A certificate not issued yet: the student's details and what their course puts on a certificate. */
 function draftForm(student: Student, course: CertificateCourse | undefined): CertFormState {
+  const startDate = student.batchStartDate ?? parseBatchToISO(student.batch)
+  const endDate = student.batchEndDate ?? todayISO()
   return {
     studentName: student.name,
     courseName: course?.title ?? student.course,
-    duration: course?.duration ?? '',
-    startDate: student.batchStartDate ?? parseBatchToISO(student.batch),
-    endDate: student.batchEndDate ?? todayISO(),
+    duration: certificateLength({
+      courseLength: course?.duration ?? '',
+      startDate,
+      endDate,
+      endSetByHand: Boolean(student.batchEndManual),
+    }),
+    startDate,
+    endDate,
     issueDate: todayISO(),
     certId: genCertId(course?.studio ?? 'learning'),
     skills: DEFAULT_SKILLS.join('\n'),
@@ -183,6 +191,10 @@ export function CertificatePrint({
   )
   const [form, setForm] = useState<CertFormState>(baseline)
 
+  // Until someone types a length, a new certificate's follows its dates. An issued one only changes by hand.
+  const [lengthTyped, setLengthTyped] = useState(false)
+  const courseLength = course?.duration ?? ''
+
   const signatories = useSignatories('certificate')
   const signatoryNames = signatories.map((s) => s.name)
 
@@ -254,8 +266,33 @@ export function CertificatePrint({
   const set = <K extends keyof CertFormState>(key: K, value: CertFormState[K]) =>
     setForm((prev) => ({ ...prev, [key]: value }))
 
+  const setLength = (duration: string) => {
+    setLengthTyped(true)
+    set('duration', duration)
+  }
+
+  const setDate = (key: 'startDate' | 'endDate', value: string) =>
+    setForm((prev) => {
+      const next = { ...prev, [key]: value }
+      if (issued || lengthTyped) return next
+      const moved = next.startDate !== baseline.startDate || next.endDate !== baseline.endDate
+      const endSetByHand = moved || Boolean(student.batchEndManual)
+      return { ...next, duration: certificateLength({ courseLength, ...next, endSetByHand }) }
+    })
+
+  const lengthWrong = Boolean(studio) && editable && !lengthFitsDates(form.duration, form.startDate, form.endDate)
+  const datesLength = lengthWrong ? lengthOfDates(form.startDate, form.endDate, form.duration) : ''
+  // Why a new certificate does not start with the length of its course.
+  const lengthNote =
+    issued || lengthTyped || form.duration === courseLength
+      ? ''
+      : form.duration
+        ? `From the dates. The course is ${lengthInWords(courseLength)}.`
+        : `Left out: the dates run longer than the ${courseLength} course.`
+
   const resetForm = () => {
     setForm(baseline)
+    setLengthTyped(false)
     setSaveStatus('idle')
     setSaveError(null)
   }
@@ -396,17 +433,39 @@ export function CertificatePrint({
                   />
                 </label>
                 {studio && (
-                  <label className="edit-label">
-                    Duration
-                    <input
-                      type="text"
-                      maxLength={30}
-                      placeholder="e.g., 3-month"
-                      value={form.duration}
-                      onChange={(e) => set('duration', e.target.value)}
-                      className="edit-input edit-input-light"
-                    />
-                  </label>
+                  <>
+                    <label className="edit-label">
+                      Duration
+                      <input
+                        type="text"
+                        maxLength={30}
+                        placeholder="e.g., 3-month"
+                        value={form.duration}
+                        onChange={(e) => setLength(e.target.value)}
+                        aria-describedby="certificate-length-note"
+                        className="edit-input edit-input-light"
+                      />
+                    </label>
+                    <div id="certificate-length-note" className="edit-length-note" aria-live="polite">
+                      {lengthWrong ? (
+                        <span className="edit-length-wrong">
+                          The dates cover about {lengthInWords(datesLength)}, but this says {form.duration.trim()}.
+                        </span>
+                      ) : (
+                        lengthNote
+                      )}
+                    </div>
+                    {lengthWrong && (
+                      <div className="edit-length-fixes">
+                        <button type="button" onClick={() => setLength(datesLength)}>
+                          Use {datesLength}
+                        </button>
+                        <button type="button" onClick={() => setLength('')}>
+                          Leave it out
+                        </button>
+                      </div>
+                    )}
+                  </>
                 )}
                 <div className="edit-row2">
                   <label className="edit-label">
@@ -414,7 +473,7 @@ export function CertificatePrint({
                     <input
                       type="date"
                       value={form.startDate}
-                      onChange={(e) => set('startDate', e.target.value)}
+                      onChange={(e) => setDate('startDate', e.target.value)}
                       className="edit-input edit-input-light"
                     />
                   </label>
@@ -424,7 +483,7 @@ export function CertificatePrint({
                     <input
                       type="date"
                       value={form.endDate}
-                      onChange={(e) => set('endDate', e.target.value)}
+                      onChange={(e) => setDate('endDate', e.target.value)}
                       className="edit-input edit-input-light"
                     />
                   </label>

@@ -21,6 +21,7 @@ export function studentFromRow(row: Record<string, unknown>): Student {
     batch: String(row.batch),
     batchStartDate: row.batch_start_date ? String(row.batch_start_date).slice(0, 10) : undefined,
     batchEndDate: row.batch_end_date ? String(row.batch_end_date).slice(0, 10) : undefined,
+    batchEndManual: row.batch_end_manual === true ? true : undefined,
     classDays: Array.isArray(row.class_days) ? row.class_days.map(Number) : undefined,
     total,
     paid,
@@ -446,7 +447,10 @@ export type CertificateRow = {
   student_id: string
   student_register_id: number
   course_name: string
+  /** The name the certificate prints. A correction made on the certificate stays there. */
   student_name: string
+  /** The student's name on their own record, which lists show. */
+  record_name: string
   start_date?: string
   end_date?: string
   issue_date: string
@@ -506,15 +510,24 @@ export async function listCertificates(
   const pageSize = options.pageSize ?? 25
   const pagination = pagePagination(page, pageSize)
   const { courses, courseOf } = await certificateCourses(supabaseClient)
-  let query = supabaseClient.from('certificates').select('*, enrolment:enrolments(course_id)', { count: 'exact' })
+  const byStudent = 'students!certificates_student_register_id_fkey'
+  // `found` adds no column: it is there so a search can also match the name on the student's record.
+  let query = supabaseClient
+    .from('certificates')
+    .select(
+      `*, enrolment:enrolments(course_id), student:${byStudent}(name)${options.search ? `, found:${byStudent}()` : ''}`,
+      { count: 'exact' },
+    )
   if (options.search) {
     const safeSearch = options.search
       .trim()
       .slice(0, 100)
       .replace(/[\\%_,()]/g, ' ')
-    query = query.or(
-      `certificate_id.ilike.%${safeSearch}%,student_name.ilike.%${safeSearch}%,course_name.ilike.%${safeSearch}%,student_register_id.eq.${asRegisterNumber(safeSearch) ?? -1}`,
-    )
+    query = query
+      .ilike('found.name', `%${safeSearch}%`)
+      .or(
+        `certificate_id.ilike.%${safeSearch}%,student_name.ilike.%${safeSearch}%,found.not.is.null,course_name.ilike.%${safeSearch}%,student_register_id.eq.${asRegisterNumber(safeSearch) ?? -1}`,
+      )
   }
 
   if (options.course && options.course.trim()) {
@@ -543,7 +556,9 @@ export async function listCertificates(
   }
 
   const { data, error, count } = await query
-    .order(options.sort ?? 'issue_date', { ascending: options.direction === 'asc' })
+    .order(options.sort === 'student_name' ? 'student(name)' : (options.sort ?? 'issue_date'), {
+      ascending: options.direction === 'asc',
+    })
     .order('id', { ascending: options.direction === 'asc' })
     .range(pagination.offset, pagination.offset + pagination.limit - 1)
 
@@ -552,7 +567,10 @@ export async function listCertificates(
     throw error
   }
 
-  const certificateIds = (data ?? []).map((row) => String(row.id))
+  const rows = (data ?? []) as unknown as Array<
+    Record<string, unknown> & { enrolment?: unknown; student?: { name?: string } | null }
+  >
+  const certificateIds = rows.map((row) => String(row.id))
   const { data: documents, error: documentError } = certificateIds.length
     ? await supabaseClient
         .from('verifiable_documents')
@@ -565,14 +583,15 @@ export async function listCertificates(
     (documents ?? []).map((document) => [document.reference_id, document.verification_code]),
   )
 
-  const mappedData = (data ?? []).map(({ enrolment, ...row }) => ({
+  const mappedData = rows.map(({ enrolment, student, ...row }) => ({
     ...row,
+    record_name: student?.name ?? String(row.student_name ?? ''),
     verification_code: verificationCodes.get(String(row.id)),
     category_name: courseOf({ course_name: row.course_name, enrolment })?.category?.name ?? null,
   }))
 
   return {
-    data: mappedData as CertificateRow[],
+    data: mappedData as unknown as CertificateRow[],
     count: mappedData.length,
     page,
     pageSize,

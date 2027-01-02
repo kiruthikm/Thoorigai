@@ -260,7 +260,7 @@ export function CertificatesManagerClient({
                       Student
                     </span>
                     <h3 className="text-base font-bold text-[var(--ink)] group-hover:text-[var(--g1)] transition-colors mt-0.5 leading-snug">
-                      {cert.student_name}
+                      {cert.record_name}
                     </h3>
                     <div className="text-xs text-[var(--mute)] mt-1 font-mono">TAI-{cert.student_register_id}</div>
 

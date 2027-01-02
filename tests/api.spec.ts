@@ -165,7 +165,11 @@ test('staff enrols a student and admin pays in instalments, issues a certificate
     expect(duplicate.status()).toBe(409)
     const certificates = await admin.get('/api/certificates?page=1&pageSize=100')
     expect(certificates.status()).toBe(200)
-    const records = (await certificates.json()).data as Array<{ certificateId: string; verificationCode?: string }>
+    const records = (await certificates.json()).data as Array<{
+      id: string
+      certificateId: string
+      verificationCode?: string
+    }>
     const certificate = records.find((record) => record.certificateId === certificateId)
     expect(certificate?.verificationCode).toBeTruthy()
 
@@ -183,6 +187,33 @@ test('staff enrols a student and admin pays in instalments, issues a certificate
       expect(verificationBody.data.student_name).toBe(name)
     } finally {
       await publicContext.close()
+    }
+
+    // A name corrected on the certificate stays on the certificate: the list still names the student.
+    const printed = `Printed ${suffix}`
+    const corrected = await admin.put('/api/certificates', {
+      headers,
+      data: {
+        id: certificate!.id,
+        studentName: printed,
+        courseName: 'Professional Course',
+        issueDate: '2026-09-29',
+        skills: ['Web Dev'],
+      },
+    })
+    expect(corrected.status()).toBe(200)
+    expect((await corrected.json()).data.studentName).toBe(printed)
+    const adminContext = await browser.newContext({ baseURL, storageState: 'tests/.auth/admin.json' })
+    try {
+      const list = await adminContext.newPage()
+      // Found by either name.
+      for (const search of [name, printed]) {
+        await list.goto(`/certificates?search=${encodeURIComponent(search)}&sort=student_name`)
+        await expect(list.getByText(name, { exact: true }).first()).toBeVisible()
+        await expect(list.getByText(printed, { exact: true })).toHaveCount(0)
+      }
+    } finally {
+      await adminContext.close()
     }
   } finally {
     await admin.dispose()
