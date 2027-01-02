@@ -244,7 +244,7 @@ function Chip({
   children,
 }: {
   pressed: boolean
-  /** Holds a sentence that may take more than one row. */
+  /** Holds a sentence that may take more than one row; after four rows the rest shows once it is added. */
   long?: boolean
   onClick: () => void
   children: React.ReactNode
@@ -252,7 +252,7 @@ function Chip({
   return (
     <button type="button" aria-pressed={pressed} onClick={onClick} className={chipClass(pressed, long)}>
       {pressed && <Check size={13} aria-hidden="true" className="shrink-0" />}
-      {children}
+      {long ? <span className="line-clamp-4">{children}</span> : children}
     </button>
   )
 }

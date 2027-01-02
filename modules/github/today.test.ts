@@ -16,7 +16,7 @@ const commit = (letter: string, message: string, over: Record<string, unknown> =
   author: { login: 'priya' },
   ...over,
 })
-const push = (ref: string, after: string, over: Record<string, string> = {}) => ({
+const push = (ref: string, after: string, over: Record<string, unknown> = {}) => ({
   ref: `refs/heads/${ref}`,
   after: sha(after),
   timestamp: '2026-12-31T05:00:00Z',
@@ -30,8 +30,9 @@ const INSTALLATIONS = '/user/installations?per_page=100'
 const repos = (installation: number, page = 1) =>
   `/user/installations/${installation}/repositories?per_page=100&page=${page}`
 const activity = (repo: string) => `/repos/${repo}/activity?actor=priya&time_period=day&per_page=100`
-const commits = (repo: string, head: string) =>
-  `/repos/${repo}/commits?sha=${sha(head)}&author=priya&since=${SINCE}&per_page=100`
+const everyone = (repo: string) => `/repos/${repo}/activity?time_period=day&per_page=100`
+const commits = (repo: string, head: string, page = 1) =>
+  `/repos/${repo}/commits?sha=${head.length === 40 ? head : sha(head)}&since=${SINCE}&per_page=100&page=${page}`
 
 let github: Record<string, unknown>
 const asked = vi.fn()
@@ -91,6 +92,91 @@ describe('what was pushed earlier today', () => {
     github[commits('priya/site', 'b')] = [commit('b', 'Fix logo'), commit('a', 'Add menu')]
     expect(await addTodaysCommits('t', priya)).toBe(true)
     expect(kept()).toEqual([['priya/site', ['Fix logo', 'Add menu']]])
+  })
+
+  it('comes from every repository', async () => {
+    const names = Array.from({ length: 45 }, (_, i) => `org/repo-${i}`)
+    github[repos(1)] = { repositories: names.map((name) => ({ full_name: name, pushed_at: '2026-12-31T05:00:00Z' })) }
+    for (const name of names) {
+      github[activity(name)] = [push('main', 'a')]
+      github[commits(name, 'a')] = [commit('a', `Work in ${name}`)]
+    }
+    expect(await addTodaysCommits('t', priya)).toBe(true)
+    expect(kept().map(([repo]) => repo)).toEqual(names)
+  })
+
+  describe('with commits whose email names nobody', () => {
+    const noreply = {
+      commit: {
+        message: 'Measure logs',
+        author: { email: 'noreply@users.noreply.github.com' },
+        committer: { date: '2026-12-31T04:30:00Z' },
+      },
+      author: { login: 'noreply' },
+    }
+    const by = (login: string, timestamp = '2026-12-31T05:00:00Z') => push('main', 'a', { timestamp, actor: { login } })
+    beforeEach(() => {
+      github[commits('priya/site', 'a')] = [
+        commit('b', '', noreply),
+        commit('c', 'No account', { author: null }),
+        commit('d', 'By someone else', { author: { login: 'ravi' } }),
+        commit('a', 'Add menu'),
+      ]
+    })
+
+    it('has them when nobody else pushed there today', async () => {
+      github[everyone('priya/site')] = [by('Priya'), by('dependabot[bot]'), by('ravi', '2026-12-30T18:29:59Z')]
+      expect(await addTodaysCommits('t', priya)).toBe(true)
+      expect(kept()).toEqual([['priya/site', ['Measure logs', 'No account', 'Add menu']]])
+      expect(new Set(recordPush.mock.calls[0][0].commits.map((c: { author: string }) => c.author))).toEqual(
+        new Set(['priya']),
+      )
+    })
+
+    it('leaves them out when they could be someone else’s', async () => {
+      github[everyone('priya/site')] = [by('priya'), by('ravi')]
+      expect(await addTodaysCommits('t', priya)).toBe(true)
+      expect(kept()).toEqual([['priya/site', ['Add menu']]])
+    })
+
+    it('keeps the others and says something is missing when GitHub does not say who pushed', async () => {
+      expect(await addTodaysCommits('t', priya)).toBe(false)
+      expect(kept()).toEqual([['priya/site', ['Add menu']]])
+    })
+  })
+
+  it('comes from all of many branches', async () => {
+    const heads = Array.from({ length: 25 }, (_, i) => String(i).padStart(40, '0'))
+    github[activity('priya/site')] = heads.map((head, i) => push(`branch-${i}`, 'a', { after: head }))
+    for (const [i, head] of heads.entries()) {
+      github[commits('priya/site', head)] = [commit('a', `Work ${i}`, { sha: head })]
+    }
+    expect(await addTodaysCommits('t', priya)).toBe(true)
+    expect(kept()).toEqual([['priya/site', heads.map((_, i) => `Work ${i}`)]])
+  })
+
+  it('comes from all pages of a branch with many commits', async () => {
+    const page = Array.from({ length: 100 }, (_, i) => commit('a', `Work ${i}`, { sha: String(i).padStart(40, '0') }))
+    github[commits('priya/site', 'a')] = page
+    github[commits('priya/site', 'a', 2)] = [commit('b', 'Work 100')]
+    expect(await addTodaysCommits('t', priya)).toBe(true)
+    expect(kept()[0][1]).toHaveLength(101)
+  })
+
+  it('still brings the other branches when one does not answer, and says something is missing', async () => {
+    github[activity('priya/site')] = [push('gone', 'f'), push('main', 'a')]
+    expect(await addTodaysCommits('t', priya)).toBe(false)
+    expect(kept()).toEqual([['priya/site', ['Add menu']]])
+  })
+
+  it('says something is missing when there were more pushes today than GitHub lists at once', async () => {
+    const pushes = Array.from({ length: 100 }, () => push('main', 'a'))
+    github[activity('priya/site')] = pushes
+    expect(await addTodaysCommits('t', priya)).toBe(false)
+    expect(kept()).toEqual([['priya/site', ['Add menu']]])
+    // A full list that reaches back to yesterday has all of today.
+    github[activity('priya/site')] = [...pushes.slice(1), push('main', 'e', { timestamp: '2026-12-30T18:29:59Z' })]
+    expect(await addTodaysCommits('t', priya)).toBe(true)
   })
 
   it('leaves out repositories without a push today and organisations that suspended the app', async () => {

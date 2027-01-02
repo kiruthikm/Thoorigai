@@ -38,6 +38,36 @@ describe('readPush', () => {
     expect(readPush(push({ commits }))?.commits.map((c) => c.message)).toEqual(['Merge the two student lists'])
   })
 
+  describe('a commit whose email names nobody', () => {
+    const noreply = { name: 'Priya', email: 'noreply@users.noreply.github.com', username: 'noreply' }
+    const nobody = { name: 'Priya', email: 'priya@laptop.local' }
+    const authors = (commits: unknown[]) => readPush(push({ commits }))?.commits.map((c) => c.author)
+
+    it('belongs to the person who pushes it first', () => {
+      const first = { ...commit(1, 'Add page'), distinct: true }
+      expect(authors([{ ...first, author: noreply }])).toEqual(['priya'])
+      expect(authors([{ ...first, author: nobody }])).toEqual(['priya'])
+    })
+
+    it('belongs to nobody when it was pushed before, or someone merged it on the website', () => {
+      const again = { ...commit(1, 'Add page'), distinct: false, author: noreply }
+      expect(authors([again])).toBeUndefined()
+      const merge = { ...commit(2, 'Merge pull request #4 from ravi/x'), distinct: true }
+      const committer = { username: 'web-flow' }
+      expect(
+        authors([
+          { ...again, distinct: true },
+          { ...merge, committer },
+        ]),
+      ).toBeUndefined()
+    })
+
+    it('does not take a commit from someone else, nor from a private GitHub address', () => {
+      const ravi = { email: '12+ravi@users.noreply.github.com', username: 'ravi' }
+      expect(authors([{ ...commit(1, 'Add page'), distinct: true, author: ravi }])).toEqual(['ravi'])
+    })
+  })
+
   it('shortens a very long first line without breaking a character', () => {
     const message = readPush(push({ commits: [commit(1, '🎓'.repeat(300))] }))!.commits[0].message
     expect(message).toBe('🎓'.repeat(200))

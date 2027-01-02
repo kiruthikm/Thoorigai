@@ -43,12 +43,12 @@ An owner opens `https://github.com/apps/<slug>/installations/new`, picks the org
 2. Push a commit to a chosen repository and open Daily updates.
 3. If the line is missing, open the app's **Advanced → Recent Deliveries** in GitHub.
 
-| What the delivery shows  | Meaning                                                                                                                                                          |
-| ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| No delivery              | The repository is not chosen, or the app is not subscribed to Push                                                                                               |
-| `401`                    | The webhook secret in GitHub and in Vercel differ                                                                                                                |
-| `404`                    | The four values are not set in that deployment                                                                                                                   |
-| `200` and `"recorded":0` | The person who pushed has not connected, the commit's email is not on their GitHub account, it is a merge, it was recorded before, or it is more than 7 days old |
+| What the delivery shows  | Meaning                                                                                                                                                                                      |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| No delivery              | The repository is not chosen, or the app is not subscribed to Push                                                                                                                           |
+| `401`                    | The webhook secret in GitHub and in Vercel differ                                                                                                                                            |
+| `404`                    | The four values are not set in that deployment                                                                                                                                               |
+| `200` and `"recorded":0` | The person who pushed has not connected, the commit is someone else's, its email names nobody and it was pushed before, it is a merge, it was recorded before, or it is more than 7 days old |
 
 ### "Could not connect GitHub"
 
@@ -74,6 +74,7 @@ When no summary appears, the line with the commit messages stays and the product
 
 | `reason`                                        | What to do                                                                                                        |
 | ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `403 customer_verification_required`            | The Vercel team has no payment method. Add one. The free credit still applies as long as nobody buys credits      |
 | `no Vercel OIDC token`                          | Turn on the setting above and redeploy. On a developer's computer this is normal.                                 |
 | Starts with a number, such as `402` or `429`    | The gateway refused; the words after it are its own short code. Look at the credit under **AI Gateway** in Vercel |
 | `an answer without text` or `in another format` | The model's answer could not be used. If it keeps happening, choose another model                                 |

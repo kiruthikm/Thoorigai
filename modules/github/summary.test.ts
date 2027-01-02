@@ -29,12 +29,12 @@ describe('asking for summaries', () => {
     expect(providerOptions).toEqual({ gateway: { disallowPromptTraining: true } })
   })
 
-  it('sends the latest 60 messages of a very busy day', async () => {
+  it('sends every message of a very busy day', async () => {
     ai.mockResolvedValue(writes())
     await writeSummaries('oidc-1', [Array.from({ length: 75 }, (_, i) => `change ${i}`)])
     const [{ messages }] = JSON.parse(sent().messages[1].content)
-    expect(messages).toHaveLength(60)
-    expect([messages[0], messages.at(-1)]).toEqual(['change 15', 'change 74'])
+    expect(messages).toHaveLength(75)
+    expect([messages[0], messages.at(-1)]).toEqual(['change 0', 'change 74'])
   })
 })
 

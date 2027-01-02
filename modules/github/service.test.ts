@@ -32,7 +32,10 @@ vi.mock('@/lib/supabase/server', () => ({
           return query
         },
         maybeSingle: async () => answer(),
-        limit: async () => answer(),
+        range: async (from: number, to: number) => {
+          const { data, error } = answer()
+          return { data: Array.isArray(data) ? data.slice(from, to + 1) : data, error }
+        },
         // A count is awaited straight after its filters.
         then: (done: (answer: unknown) => unknown) => Promise.resolve(answer()).then(done),
       }
@@ -135,6 +138,14 @@ describe('the person’s commits', () => {
     )
   })
 
+  it('are all read, however many there are', async () => {
+    const commits = Array.from({ length: 230 }, (_, i) => commit(`a/repo-${i % 23}`, `Change ${i}`, '2026-12-31'))
+    has({ commits })
+    const lines = (await getMyGithub()).days['2026-12-31']
+    expect(lines).toHaveLength(23)
+    expect(db.reads.filter(({ table }) => table === 'github_commits')).toHaveLength(3)
+  })
+
   it('read as their summary where one was written', async () => {
     has({
       allowed: true,
@@ -227,16 +238,15 @@ describe('writing the missing summaries', () => {
     expect(write).not.toHaveBeenCalled()
   })
 
-  it('asks for ten at most, the latest ones', async () => {
-    const commits = Array.from({ length: 12 }, (_, i) =>
+  it('asks for every repository', async () => {
+    const commits = Array.from({ length: 24 }, (_, i) =>
       commit(`a/repo-${i}`, `Change ${i}`, '2026-12-31', String(i).padStart(2, '0')),
     )
     has({ allowed: true, commits })
     write.mockResolvedValue([])
     await run()
     const groups = write.mock.calls[0][1]
-    expect(groups).toHaveLength(10)
-    expect([groups[0], groups.at(-1)]).toEqual([['Change 2'], ['Change 11']])
+    expect(groups).toEqual(commits.map(({ message }) => [message]))
   })
 
   it('keeps the plain line of a repository without a usable sentence', async () => {
