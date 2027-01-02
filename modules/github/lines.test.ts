@@ -67,11 +67,48 @@ describe('githubDays', () => {
     expect(say('wip', 'fix')).toEqual(['Worked on admin-dashboard'])
   })
 
-  it('stays short on a busy day', () => {
-    const many = Array.from({ length: 40 }, (_, i) => commit(`change number ${i} of the page`, `10:${10 + i}`))
-    const [line] = githubDays(many)['2026-12-31']
-    expect(line.text.length).toBeLessThan(240)
-    expect(line.text).toMatch(/ and \d+ more$/)
+  const busy = (count: number) =>
+    githubDays(
+      Array.from({ length: count }, (_, i) =>
+        commit(`change number ${i} of the page`, `1${Math.floor(i / 60)}:${String(i % 60).padStart(2, '0')}`),
+      ),
+    )['2026-12-31'][0].text
+
+  it('names every commit of a busy day', () => {
+    const text = busy(40)
+    for (let i = 0; i < 40; i++) expect(text).toContain(`change number ${i} of the page`)
+    expect(text).not.toMatch(/ more$/)
+  })
+
+  it('leaves room in an update for every repository', () => {
+    const commits = Array.from({ length: 320 }, (_, i) =>
+      commit(
+        `change number ${i} of the page`,
+        `1${Math.floor(i / 60)}:${String(i % 60).padStart(2, '0')}`,
+        `academy/repo-${i % 8}`,
+      ),
+    )
+    const lines = githubDays(commits)['2026-12-31']
+    expect(lines).toHaveLength(8)
+    expect(lines.map((line) => line.text).join('\n- ').length).toBeLessThan(3500)
+  })
+
+  it('replaces a longer line from before another repository joined the day', () => {
+    const first = Array.from({ length: 60 }, (_, i) =>
+      commit(`change number ${i} of the page`, `10:${String(i).padStart(2, '0')}`),
+    )
+    const before = githubDays(first)['2026-12-31'][0].text
+    const more = ['b', 'c'].map((name) => commit('add form', '12:00', `academy/${name}`))
+    const after = githubDays([...first, ...more])['2026-12-31'][0]
+    expect(after.text.length).toBeLessThan(before.length)
+    expect(after.earlier).toContain(before)
+  })
+
+  it('counts the rest when an update would have no room for them', () => {
+    const text = busy(100)
+    expect(text.length).toBeLessThan(1520)
+    const named = text.match(/change number/g)!.length
+    expect(text).toMatch(new RegExp(` and ${100 - named} more$`))
   })
 
   it('names the owner when two repositories share a name', () => {

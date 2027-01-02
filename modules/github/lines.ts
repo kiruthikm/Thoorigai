@@ -36,7 +36,10 @@ export type GithubWork = {
   plain: string[]
 }
 
-const LINE_MAX = 220
+// An update holds 4,000 characters. Every message of a full day has room; past it the rest is counted.
+const LINE_MAX = 1500
+/** For the lines of all repositories together. */
+const DAY_MAX = 3200
 const PREFIX = /^(feat|fix|chore|docs|refactor|test|style|perf|build|ci|revert)(\([^)]*\))?!?:\s*/i
 /** Messages that say nothing about the work. */
 const VAGUE =
@@ -59,12 +62,12 @@ export function readableMessage(message: string): string {
   return text.replace(/^\p{Lu}\p{Ll}+(?=\s|$)/u, (word) => word.toLowerCase())
 }
 
-function repoLine(repo: string, messages: string[]): string {
+function repoLine(repo: string, messages: string[], max: number): string {
   if (messages.length === 0) return `Worked on ${repo}`
   let line = `${repo}: ${messages[0]}`
   for (let i = 1; i < messages.length; i++) {
     const next = `${line}, ${messages[i]}`
-    if (next.length > LINE_MAX) return `${line} and ${messages.length - i} more`
+    if (next.length > max) return `${line} and ${messages.length - i} more`
     line = next
   }
   return line
@@ -76,6 +79,8 @@ function workOfDay(workDate: string, commits: GithubCommit[]): GithubWork[] {
   for (const commit of commits) repos.set(commit.repo, [...(repos.get(commit.repo) ?? []), commit])
   const shortName = (repo: string) => repo.slice(repo.indexOf('/') + 1)
   const shortNames = [...repos.keys()].map(shortName)
+  // Earlier in the day there were fewer repositories, and so more room for each.
+  const room = shortNames.map((_, i) => Math.min(LINE_MAX, Math.floor(DAY_MAX / (i + 1))))
 
   return [...repos].map(([repo, own]) => {
     const short = shortName(repo)
@@ -92,7 +97,7 @@ function workOfDay(workDate: string, commits: GithubCommit[]): GithubWork[] {
         readable.push(message)
         messages.push(commit.message)
       }
-      plain.add(repoLine(name, readable))
+      for (const max of room) plain.add(repoLine(name, readable, max))
     }
     return { repo, workDate, name, messages, plain: [...plain] }
   })

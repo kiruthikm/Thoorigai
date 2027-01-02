@@ -240,7 +240,7 @@ describe('writing summaries', () => {
     }
     const from = (table: string) => {
       const answer = async () => ({ data: rows[table], error: null })
-      const query = { select: () => query, eq: () => query, order: () => query, limit: answer, maybeSingle: answer }
+      const query = { select: () => query, eq: () => query, order: () => query, range: answer, maybeSingle: answer }
       return query
     }
     return route(summarise)({

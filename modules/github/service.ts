@@ -119,32 +119,57 @@ export async function countMyCommitsToday(): Promise<number | null> {
   return error ? null : count
 }
 
+/** The database API may return no more than this at once. */
+const ROWS = 100
+const MAX_ROWS = 2000
+
+/** Every row of a list; null when it cannot be read. */
+async function allRows<T>(
+  page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: unknown }>,
+): Promise<T[] | null> {
+  const rows: T[] = []
+  while (rows.length < MAX_ROWS) {
+    const { data, error } = await page(rows.length, rows.length + ROWS - 1)
+    if (error) return null
+    rows.push(...(data ?? []))
+    if ((data ?? []).length < ROWS) break
+  }
+  return rows
+}
+
 async function readMyGithub(supabase: SupabaseClient) {
   const { id } = await getCurrentProfile()
   const [commits, summaries, connection] = await Promise.all([
-    supabase
-      .from('github_commits')
-      .select('repo, message, committed_at, work_date')
-      .eq('user_id', id)
-      .order('committed_at', { ascending: false })
-      .limit(500),
-    supabase
-      .from('github_summaries')
-      .select('repo, work_date, summary, messages, earlier')
-      .eq('user_id', id)
-      .limit(500),
+    allRows((from, to) =>
+      supabase
+        .from('github_commits')
+        .select('repo, message, committed_at, work_date')
+        .eq('user_id', id)
+        .order('committed_at', { ascending: false })
+        .order('sha')
+        .range(from, to),
+    ),
+    allRows((from, to) =>
+      supabase
+        .from('github_summaries')
+        .select('repo, work_date, summary, messages, earlier')
+        .eq('user_id', id)
+        .order('work_date', { ascending: false })
+        .order('repo')
+        .range(from, to),
+    ),
     supabase.from('github_connections').select('summaries').eq('user_id', id).maybeSingle(),
   ])
-  if (commits.error || summaries.error || connection.error) throw new InternalError('Could not load your commits.')
+  if (!commits || !summaries || connection.error) throw new InternalError('Could not load your commits.')
   return {
     allowed: (connection.data?.summaries ?? null) as boolean | null,
-    commits: (commits.data ?? []).map((row): GithubCommit => ({
+    commits: commits.map((row): GithubCommit => ({
       repo: row.repo,
       message: row.message,
       committedAt: row.committed_at,
       workDate: row.work_date,
     })),
-    summaries: (summaries.data ?? []).map((row): GithubSummary => ({
+    summaries: summaries.map((row): GithubSummary => ({
       repo: row.repo,
       workDate: row.work_date,
       summary: row.summary,
@@ -161,9 +186,6 @@ export async function getMyGithub(): Promise<MyGithub> {
   return { days: githubDays(commits, summaries), summaries: allowed }
 }
 
-/** The most a person works in on two days; the rest keeps its plain line. */
-const MAX_SUMMARIES = 10
-
 /**
  * Writes the summaries that are missing for the two days a person can still fill in, and returns their lines. Nothing
  * is sent for someone who has not agreed. Without an answer the lines stay as they were: they are complete, only plainer.
@@ -177,9 +199,7 @@ export async function summariseMyDays(
   const { allowed, commits, summaries } = await readMyGithub(supabase)
   const today = indiaToday()
   const open = [today, addDaysIso(today, -1)]
-  const work = githubWork(commits)
-    .filter((own) => open.includes(own.workDate) && needsSummary(own, summaries))
-    .slice(-MAX_SUMMARIES)
+  const work = githubWork(commits).filter((own) => open.includes(own.workDate) && needsSummary(own, summaries))
   if (allowed !== true || work.length === 0) return githubDays(commits, summaries)
 
   try {
