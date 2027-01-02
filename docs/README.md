@@ -50,7 +50,7 @@ Everything about how the system is built, how it behaves and how it is run. New 
 | [Reports](features/reports.md)                                    | Financial and Staff and Academic reports           |
 | [Settings](features/settings.md)                                  | GST, brand, categories, skills and signatures      |
 | [Team calendar](features/calendar.md)                             | Holidays, closures, leave, events and working days |
-| [Commits in Daily updates](features/github.md)                    | Connecting GitHub, and what is kept                |
+| [Commits in Daily updates](features/github.md)                    | Connecting GitHub, summaries, and what is kept     |
 | [Users and roles](features/users-and-roles.md)                    | The three roles and the account lifecycle          |
 
 ## User manuals

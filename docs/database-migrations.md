@@ -165,6 +165,15 @@ The repository includes `supabase/config.toml`; `pnpm test:ci` uses only this lo
 - `link_github_account` and `record_github_push` are for the service role only; `disconnect_github` is for the signed-in person.
 - Rollback notes are at the top of the file. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
 
+## Summaries of commits
+
+`20270111120000_github_summaries.sql` adds `github_summaries` (a sentence per person, repository and day) and `github_connections.summaries` (yes, no, or empty until the person is asked). It changes no existing data: people who are already connected start with an empty answer, so nothing is written for them yet.
+
+- Each person reads only their own summaries, admins included, and there is no audit trigger. The table has the `require_mfa` policy.
+- `set_github_summaries` and `save_github_summaries` are for the signed-in person. Saying no deletes their summaries, and a summary is kept only after a yes and only for a repository and day they have commits in.
+- The daily cron job `github-commit-cleanup` is replaced by one that also deletes summaries older than 7 days.
+- Rollback notes are at the top of the file. Apply it and add its row to the migration history before merging the app: the readiness check (`/api/ready`) expects this version.
+
 ## Before a remote push
 
 1. Confirm the CLI is linked to the intended staging Supabase project and inspect `pnpm exec supabase migration list --linked`.

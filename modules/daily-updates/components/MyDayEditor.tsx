@@ -1,26 +1,34 @@
 'use client'
 
-import { useId, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2, Minus, Palmtree, Plus } from 'lucide-react'
 import { formatIndiaDate } from '@/lib/dates'
 import { activityDraft, activityLines, trimBullets } from '../draft'
-import { addItems, textItems } from '../quickfill'
+import { addItems, replaceItems, textItems } from '../quickfill'
 import type { DailyActivity, DailyUpdate, DailyUpdateStatus } from '../types'
 import { PointsBox } from './PointsBox'
 import { PlanChips, QuickFill } from './QuickFill'
 import { postJson } from './UpdateCard'
 import { CARD, FIELD } from './styles'
 import { GlideHighlight } from '@/components/shared/GlideHighlight'
-import type { GithubDays } from '@/modules/github/lines'
+import { saveSummaryChoice } from '@/modules/github/components/saveSummaryChoice'
+import { useGithubLines } from '@/modules/github/components/useGithubLines'
+import type { GithubLine } from '@/modules/github/lines'
+import { NO_GITHUB, type MyGithub } from '@/modules/github/types'
 
 type Day = { date: string; label: string; update: DailyUpdate | null; activity: DailyActivity }
 
-function initialForm(day: Day) {
+function initialForm(day: Day, commits: GithubLine[] = []) {
   return {
     status: (day.update?.status ?? 'posted') as DailyUpdateStatus,
-    // A saved update keeps its words; a new one starts from the day's app activity.
-    done: day.update ? day.update.done : activityDraft(day.activity),
+    // A saved update keeps its words; a new one starts from the day's work in the app and on GitHub.
+    done: day.update
+      ? day.update.done
+      : addItems(
+          activityDraft(day.activity),
+          commits.map((line) => line.text),
+        ),
     nextPlan: day.update?.nextPlan ?? '',
     blockers: day.update?.blockers ?? '',
   }
@@ -32,37 +40,61 @@ export function MyDayEditor({
   yesterday,
   history = [],
   courses = [],
-  github,
+  github = NO_GITHUB,
 }: {
   today: Day
   yesterday: Day
   /** Your earlier updates, for "same as last time" and your usual lines. */
   history?: DailyUpdate[]
   courses?: string[]
-  /** The person's commits as lines, by day. */
-  github?: GithubDays
+  /** The person's commits as lines, by day, and whether these may be summarised. */
+  github?: MyGithub
 }) {
   const router = useRouter()
   // Today first; yesterday (still editable) is one tap away.
   const [which, setWhich] = useState<'today' | 'yesterday'>('today')
   const day = which === 'today' ? today : yesterday
-  const [form, setForm] = useState(() => initialForm(today))
+  const [form, setForm] = useState(() => initialForm(today, github.days[today.date]))
+  // What the text began with: a GitHub line that was in it and is gone or changed is not offered again.
+  const [began, setBegan] = useState(form.done)
+  const doneBox = useRef<HTMLTextAreaElement>(null)
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<{ kind: 'error' | 'saved'; text: string } | null>(null)
   // A day marked as leave shows a short card; "Cancel leave & write update" opens the form again.
   const [writing, setWriting] = useState(false)
   // A new update starts with what the person did in the app; a saved one offers whatever has been added since.
+  const commits = useGithubLines(github, [today.date, yesterday.date], (days) => {
+    // A posted update and a text that is being typed are left alone: there the new line is offered instead.
+    if (day.update || busy || document.activeElement === doneBox.current) return
+    const newer = days[day.date] ?? []
+    setForm((f) => ({ ...f, done: replaceItems(f.done, newer) }))
+    setBegan((text) => replaceItems(text, newer))
+  })
   const written = new Set(textItems(form.done))
+  const known = new Set([...written, ...textItems(began)])
+  const newCommits = (commits.days[day.date] ?? []).filter((line) => !known.has(line.text))
   const missing = day.update ? activityLines(day.activity).filter((line) => !written.has(line)) : []
   const onLeave = form.status === 'leave' && !writing
   const dayWord = which === 'today' ? 'today' : 'that day'
 
   const switchDay = (next: 'today' | 'yesterday') => {
     if (next === which) return
+    const other = next === 'today' ? today : yesterday
+    const start = initialForm(other, commits.days[other.date])
     setWhich(next)
-    setForm(initialForm(next === 'today' ? today : yesterday))
+    setForm(start)
+    setBegan(start.done)
     setMessage(null)
     setWriting(false)
+  }
+
+  const answerSummaries = async (yes: boolean) => {
+    setBusy(true)
+    setMessage(null)
+    const error = await saveSummaryChoice(yes)
+    setBusy(false)
+    if (error) setMessage({ kind: 'error', text: error })
+    else commits.setAllowed(yes)
   }
 
   const save = async (status: DailyUpdateStatus) => {
@@ -156,7 +188,8 @@ export function MyDayEditor({
             done={form.done}
             history={history}
             courses={courses}
-            github={github}
+            github={commits.days}
+            newer={newCommits}
             onChange={(done) => setForm((f) => ({ ...f, done }))}
           />
 
@@ -165,6 +198,9 @@ export function MyDayEditor({
               <label htmlFor="update-done" className="text-sm font-bold text-[var(--text-heading)]">
                 What I did <span aria-hidden="true">*</span>
               </label>
+              {commits.writing && commits.incomplete(day.date) && (
+                <span className="text-xs text-[var(--mute)]">Summarising your commits…</span>
+              )}
               {missing.length > 0 && (
                 <button
                   type="button"
@@ -176,6 +212,7 @@ export function MyDayEditor({
               )}
             </div>
             <PointsBox
+              ref={doneBox}
               id="update-done"
               required
               value={form.done}
@@ -184,6 +221,26 @@ export function MyDayEditor({
               rows={5}
               placeholder="Tap the choices above, or write it here"
             />
+            {commits.allowed === null && commits.incomplete(day.date) && (
+              <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-[var(--mute)]">
+                <p className="min-w-0 flex-1 basis-64">
+                  Turn your commits into a short summary? Google’s Gemini would read your commit messages to write it.
+                </p>
+                <div className="flex gap-4">
+                  {([true, false] as const).map((yes) => (
+                    <button
+                      key={String(yes)}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void answerSummaries(yes)}
+                      className="min-h-9 cursor-pointer font-bold text-[var(--text)] underline underline-offset-4 hover:text-[var(--g1b)]"
+                    >
+                      {yes ? 'Yes, summarise' : 'No thanks'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div key={`more-${day.date}`} className="border-t border-[var(--border)]">

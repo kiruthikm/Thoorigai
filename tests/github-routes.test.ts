@@ -24,19 +24,24 @@ vi.mock('next/headers', () => ({
 const rpc = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/supabase/admin', () => ({ getSupabaseAdminClient: () => ({ rpc }) }))
 vi.mock('@/lib/supabase/server', () => ({ createClient: vi.fn() }))
-vi.mock('@/lib/auth/current-profile', () => ({ getCurrentProfile: vi.fn() }))
+vi.mock('@/lib/auth/current-profile', () => ({ getCurrentProfile: async () => ({ id: 'u1' }) }))
 
 import { GET as connect } from '@/app/api/github/connect/route'
 import { GET as callback } from '@/app/api/github/callback/route'
-import { DELETE as disconnect } from '@/app/api/github/route'
+import { DELETE as disconnect, PATCH as choose } from '@/app/api/github/route'
+import { POST as summarise } from '@/app/api/github/summary/route'
 import { POST as webhook } from '@/app/api/github/webhook/route'
+import { indiaToday } from '@/lib/dates'
 
-type Route = ((context: Record<string, unknown>) => Promise<Response>) & { options: { roles: string[] } }
+type Route = ((context: Record<string, unknown>) => Promise<Response>) & {
+  options: { roles: string[]; body?: { safeParse: (body: unknown) => { success: boolean } }; userRateLimit?: unknown }
+}
 const route = (handler: unknown) => handler as Route
 
 const github = vi.fn()
 const connection = vi.fn()
-const own = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: connection }) }) }) }
+const answerSaved = vi.fn()
+const own = { from: () => ({ select: () => ({ eq: () => ({ maybeSingle: connection }) }) }), rpc: answerSaved }
 const answers = (over: Record<string, () => Response> = {}) => {
   const all: Record<string, () => Response> = {
     'https://github.com/login/oauth/access_token': () => Response.json({ access_token: 'token-123' }),
@@ -58,6 +63,7 @@ beforeEach(() => {
   answers()
   rpc.mockReset().mockResolvedValue({ data: null, error: null })
   connection.mockReset().mockResolvedValue({ data: null, error: null })
+  answerSaved.mockReset().mockResolvedValue({ error: null })
   jar.state = 'state-1'
 })
 afterEach(() => {
@@ -68,7 +74,7 @@ afterEach(() => {
 
 describe('connecting', () => {
   it('is open to the whole team', () => {
-    for (const handler of [connect, callback, disconnect]) {
+    for (const handler of [connect, callback, disconnect, choose, summarise]) {
       expect([...route(handler).options.roles].sort()).toEqual(['admin', 'moderator', 'staff'])
     }
   })
@@ -137,6 +143,20 @@ describe('coming back from GitHub', () => {
     expect(rpc).not.toHaveBeenCalled()
   })
 
+  it('turns summaries on for a new connection only, and connects even if that fails', async () => {
+    expect(await back('state=state-1&code=abc')).toBe(settings('today'))
+    expect(answerSaved).toHaveBeenCalledExactlyOnceWith('set_github_summaries', { p_on: true })
+
+    answerSaved.mockClear()
+    connection.mockResolvedValue({ data: { github_id: 7 }, error: null })
+    expect(await back('state=state-1&code=abc')).toBe(settings('today'))
+    expect(answerSaved).not.toHaveBeenCalled()
+
+    connection.mockResolvedValue({ data: null, error: null })
+    answerSaved.mockResolvedValue({ error: { message: 'down' } })
+    expect(await back('state=state-1&code=abc')).toBe(settings('today'))
+  })
+
   it('refuses an answer that was not started here', async () => {
     expect(await back('state=other&code=abc')).toBe(settings('failed'))
     jar.state = undefined
@@ -182,6 +202,87 @@ describe('disconnecting', () => {
     const own = vi.fn().mockResolvedValue({ error: null })
     await route(disconnect)({ supabase: { rpc: own } })
     expect(own).toHaveBeenCalledWith('disconnect_github')
+  })
+})
+
+describe('the answer about summaries', () => {
+  it('is saved for the caller', async () => {
+    expect(await route(choose)({ supabase: own, body: { summaries: false } })).toEqual({ data: { summaries: false } })
+    expect(answerSaved).toHaveBeenCalledWith('set_github_summaries', { p_on: false })
+  })
+
+  it('is yes or no, and nothing else', () => {
+    const accepts = (body: unknown) => route(choose).options.body!.safeParse(body).success
+    expect([{ summaries: true }, { summaries: false }].map(accepts)).toEqual([true, true])
+    expect([{}, { summaries: 'yes' }, { summaries: null }, { summaries: true, userId: 'u2' }].map(accepts)).toEqual([
+      false,
+      false,
+      false,
+      false,
+    ])
+  })
+})
+
+describe('writing summaries', () => {
+  const today = indiaToday()
+  const ask = (allowed: boolean | null, headers: Record<string, string> = { 'x-vercel-oidc-token': 'oidc-1' }) => {
+    const rows: Record<string, unknown> = {
+      github_commits: [
+        {
+          repo: 'academy/private-repo',
+          message: 'feat: add menu',
+          committed_at: `${today}T05:00:00Z`,
+          work_date: today,
+        },
+      ],
+      github_summaries: [],
+      github_connections: { summaries: allowed },
+    }
+    const from = (table: string) => {
+      const answer = async () => ({ data: rows[table], error: null })
+      const query = { select: () => query, eq: () => query, order: () => query, limit: answer, maybeSingle: answer }
+      return query
+    }
+    return route(summarise)({
+      request: new Request('https://app.example.test/api/github/summary', { method: 'POST', headers }),
+      requestId: 'r1',
+      supabase: { from, rpc: answerSaved },
+    })
+  }
+  const gateway = 'https://ai-gateway.vercel.sh/v1/chat/completions'
+
+  beforeEach(() => {
+    const content = JSON.stringify({ lines: [{ group: 0, sentence: 'Added a menu' }] })
+    answers({ [gateway]: () => Response.json({ choices: [{ message: { content } }] }) })
+  })
+
+  it('sends the messages with the token Vercel put on the request, and not whose they are', async () => {
+    await ask(true)
+    expect(github).toHaveBeenCalledOnce()
+    const [url, init] = github.mock.calls[0]
+    expect(url).toBe(gateway)
+    expect(init.headers.Authorization).toBe('Bearer oidc-1')
+    expect(init.body).toContain('add menu')
+    expect(init.body).not.toMatch(/private-repo|academy|u1|priya/)
+    expect(answerSaved).toHaveBeenCalledWith('save_github_summaries', {
+      p_lines: [{ work_date: today, repo: 'academy/private-repo', summary: 'Added a menu', messages: 1 }],
+    })
+  })
+
+  it.each([
+    ['without the person’s yes', () => ask(null)],
+    ['after their no', () => ask(false)],
+    ['without a token', () => ask(true, {})],
+  ])('sends nothing %s, and answers with the plain lines', async (_, asking) => {
+    expect(await asking()).toEqual({
+      data: { days: { [today]: [{ text: 'private-repo: add menu', earlier: [], unsummarised: true }] } },
+    })
+    expect(github).not.toHaveBeenCalled()
+    expect(answerSaved).not.toHaveBeenCalled()
+  })
+
+  it('is limited for each person, because the page asks by itself', () => {
+    expect(route(summarise).options.userRateLimit).toEqual({ limit: 10, window: '15 m' })
   })
 })
 

@@ -1,24 +1,28 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { AlertCircle, CheckCircle2, ExternalLink } from 'lucide-react'
 import { Card } from '@/components/ui/Card'
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog'
 import { apiErrorMessage, errorMessage } from '@/lib/api/error-message'
 import type { GithubResult, GithubSettings } from '../types'
+import { leaveFor } from './leaveFor'
+import { saveSummaryChoice } from './saveSummaryChoice'
 
 const NOTICE: Partial<Record<GithubResult, string>> = {
-  // Also where GitHub sends people after they chose repositories.
-  connected:
-    'GitHub is connected. What you push from now on shows up in Daily updates. For what you pushed earlier today, choose “Sync today’s commits”.',
+  requested: 'Your request was sent. An owner of the organisation has to allow its repositories.',
   cancelled: 'GitHub was not connected.',
 }
 const PROBLEM: Partial<Record<GithubResult, string>> = {
-  partly: 'Some of today’s commits could not be synced. Choose “Sync today’s commits” to try again.',
+  partly: 'Some of today’s commits could not be loaded.',
   taken: 'That GitHub account is already connected to someone else here.',
   other: 'You used a different GitHub account. To connect that one, disconnect this one first.',
   failed: 'Could not connect GitHub. Please try again.',
 }
+/** Connects, and for someone who is connected loads today's commits: GitHub gives access for that visit only. */
+const CONNECT_URL = '/api/github/connect'
+const LINK =
+  'inline-flex min-h-9 cursor-pointer items-center gap-1 text-xs font-semibold text-[var(--mute)] underline underline-offset-4 hover:text-[var(--text)]'
 
 function syncedMessage(commits: number | null): string {
   if (commits === null) return 'Synced. Today’s commits are in Daily updates.'
@@ -26,7 +30,7 @@ function syncedMessage(commits: number | null): string {
   return `Synced. ${commits} ${commits === 1 ? 'commit from today is' : 'commits from today are'} in Daily updates.`
 }
 
-/** Connect your own GitHub account, choose what it may read, or disconnect it (User settings). */
+/** Connect your own GitHub account, change what is read from it, or disconnect it (User settings). */
 export function GithubCard({
   github,
   result,
@@ -38,19 +42,41 @@ export function GithubCard({
   commitsToday?: number | null
 }) {
   const [login, setLogin] = useState(github.login)
+  const [summaries, setSummaries] = useState(github.summaries)
   const [busy, setBusy] = useState(false)
   const [confirming, setConfirming] = useState(false)
-  // Coming back from choosing repositories also says "connected", which is only true once an account is.
-  const [notice, setNotice] = useState((result && (result !== 'connected' || github.login) && NOTICE[result]) || '')
+  // GitHub sends people back here after they chose repositories, connected or not.
+  const loading = result === 'connected' && github.login !== null
+  const [notice, setNotice] = useState((result && NOTICE[result]) || '')
   const [synced, setSynced] = useState(result === 'today' ? syncedMessage(commitsToday) : '')
   const [error, setError] = useState((result && PROBLEM[result]) || '')
 
-  const disconnect = async () => {
-    setConfirming(false)
+  // The new repositories may hold work from earlier today, which GitHub does not send by itself.
+  useEffect(() => {
+    if (loading) leaveFor(CONNECT_URL)
+  }, [loading])
+
+  const start = () => {
     setBusy(true)
     setError('')
     setNotice('')
     setSynced('')
+  }
+
+  const switchSummaries = async () => {
+    start()
+    const problem = await saveSummaryChoice(!summaries)
+    if (problem) setError(problem)
+    else {
+      setSummaries(!summaries)
+      setNotice(summaries ? 'Summaries are off, and the ones kept here are deleted.' : 'Summaries are on.')
+    }
+    setBusy(false)
+  }
+
+  const disconnect = async () => {
+    setConfirming(false)
+    start()
     try {
       const response = await fetch('/api/github', {
         method: 'DELETE',
@@ -75,11 +101,14 @@ export function GithubCard({
           {login ? <span className="break-all">Connected as {login}</span> : 'Not connected'}
         </h3>
         <p className="mt-0.5 text-xs text-[var(--mute)]">
-          {login
-            ? 'If a repository is missing, choose it on GitHub. An organisation’s repositories need its owner to allow them once.'
-            : 'You choose which repositories to include. Only commit messages are kept, for 7 days, never your code.'}
+          {!login
+            ? 'You choose which repositories to include. Only commit messages are kept, for 7 days, never your code. Google’s Gemini reads the messages to write your summary, which you can turn off.'
+            : summaries
+              ? 'Google’s Gemini reads your commit messages and writes the summary in Daily updates.'
+              : 'Your commit messages are listed in Daily updates, without a summary.'}
         </p>
         <div aria-live="polite">
+          {loading && <p className="mt-2 text-xs font-semibold text-[var(--ink)]">Loading today’s commits…</p>}
           {synced && (
             <p className="mt-2 flex items-center gap-2 text-xs font-semibold text-[var(--g1b)]">
               <CheckCircle2 size={15} className="shrink-0" aria-hidden="true" />
@@ -92,26 +121,30 @@ export function GithubCard({
           <p role="alert" className="mt-2 flex items-center gap-2 text-xs font-semibold text-[var(--danger)]">
             <AlertCircle size={15} className="shrink-0" aria-hidden="true" />
             {error}
+            {error === PROBLEM.partly && (
+              <a href={CONNECT_URL} className="underline underline-offset-4">
+                Try again
+              </a>
+            )}
           </p>
         )}
       </div>
       {login ? (
-        <div className="flex flex-wrap items-center gap-2">
-          {/* The same visit to GitHub as connecting: it gives access for that moment only. */}
-          <a href="/api/github/connect" className="btn-secondary min-h-11">
-            Sync today’s commits
-          </a>
-          <a href={github.reposUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary min-h-11">
-            Choose repositories <ExternalLink size={14} aria-hidden="true" />
+        <div className="flex flex-wrap items-center gap-x-5">
+          <a href={github.reposUrl} target="_blank" rel="noopener noreferrer" className={LINK}>
+            Choose repositories <ExternalLink size={13} aria-hidden="true" />
             <span className="sr-only">(opens GitHub in a new tab)</span>
           </a>
-          <button type="button" className="btn-secondary min-h-11" disabled={busy} onClick={() => setConfirming(true)}>
-            {busy ? 'Disconnecting…' : 'Disconnect'}
+          <button type="button" className={LINK} disabled={busy} onClick={() => void switchSummaries()}>
+            {summaries ? 'Turn off summaries' : 'Turn on summaries'}
+          </button>
+          <button type="button" className={LINK} disabled={busy} onClick={() => setConfirming(true)}>
+            Disconnect
           </button>
         </div>
       ) : (
         // A plain link: this leaves the app for github.com, so it must not be fetched ahead like a page here.
-        <a href="/api/github/connect" className="btn-primary min-h-11">
+        <a href={CONNECT_URL} className="btn-primary min-h-11">
           Connect GitHub
         </a>
       )}

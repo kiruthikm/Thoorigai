@@ -65,6 +65,21 @@ export function removeItems(text: string, remove: string[]): string {
     .join('\n')
 }
 
+/** Puts a newer line in the place of an older version of it. A line the person changed is no longer that version. */
+export function replaceItems(text: string, newer: { text: string; earlier: string[] }[]): string {
+  const present = new Set(textItems(text))
+  return text
+    .split('\n')
+    .flatMap((row) => {
+      const line = newer.find(({ earlier }) => earlier.includes(bare(row)))
+      if (!line) return [row]
+      if (present.has(line.text)) return []
+      present.add(line.text)
+      return [`- ${line.text}`]
+    })
+    .join('\n')
+}
+
 /** What the person wrote, leaving out the lines the app added from that day's activity. */
 export function ownItems(update: DailyUpdate): string[] {
   const automatic = new Set(activityLines(update.activity))

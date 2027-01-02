@@ -1,15 +1,40 @@
 /** A commit as kept for the person who made it. */
 export type GithubCommit = { repo: string; message: string; committedAt: string; workDate: string }
 
+/** A written sentence about one repository's work on one day (modules/github/summary.ts). */
+export type GithubSummary = {
+  repo: string
+  workDate: string
+  summary: string
+  /** How many different messages it was written from. */
+  messages: number
+  /** What it said before. */
+  earlier: string[]
+}
+
 /** One repository's work on one day, as a line for "What I did". */
 export type GithubLine = {
   text: string
-  /** What the line said before the later commits of that day, so a newer line can take the place of an older one. */
+  /** Everything else the line has said that day, so a newer line can take the place of an older one. */
   earlier: string[]
+  /** There are messages that no written summary covers yet. */
+  unsummarised?: true
 }
 
 /** The GitHub lines of each day that has any, by date. */
 export type GithubDays = Record<string, GithubLine[]>
+
+/** One repository's commits on one day. */
+export type GithubWork = {
+  repo: string
+  workDate: string
+  /** The repository as the person knows it. */
+  name: string
+  /** The different messages that say something, as they were written. */
+  messages: string[]
+  /** The messages joined together, after each commit; the last one has them all. */
+  plain: string[]
+}
 
 const LINE_MAX = 220
 const PREFIX = /^(feat|fix|chore|docs|refactor|test|style|perf|build|ci|revert)(\([^)]*\))?!?:\s*/i
@@ -45,8 +70,8 @@ function repoLine(repo: string, messages: string[]): string {
   return line
 }
 
-/** One line per repository for one day's commits, in the order the repositories were first worked on. */
-function linesOfDay(commits: GithubCommit[]): GithubLine[] {
+/** One day's commits by repository, in the order the repositories were first worked on. */
+function workOfDay(workDate: string, commits: GithubCommit[]): GithubWork[] {
   const repos = new Map<string, GithubCommit[]>()
   for (const commit of commits) repos.set(commit.repo, [...(repos.get(commit.repo) ?? []), commit])
   const shortName = (repo: string) => repo.slice(repo.indexOf('/') + 1)
@@ -56,27 +81,48 @@ function linesOfDay(commits: GithubCommit[]): GithubLine[] {
     const short = shortName(repo)
     // Two repositories with the same name are told apart by their owner.
     const name = shortNames.filter((other) => other === short).length > 1 ? repo : short
+    const readable: string[] = []
     const messages: string[] = []
     const said = new Set<string>()
-    const versions = new Set<string>()
+    const plain = new Set<string>()
     for (const commit of own) {
       const message = readableMessage(commit.message)
       if (message && !said.has(message.toLowerCase())) {
         said.add(message.toLowerCase())
-        messages.push(message)
+        readable.push(message)
+        messages.push(commit.message)
       }
-      versions.add(repoLine(name, messages))
+      plain.add(repoLine(name, readable))
     }
-    const text = repoLine(name, messages)
-    versions.delete(text)
-    return { text, earlier: [...versions] }
+    return { repo, workDate, name, messages, plain: [...plain] }
   })
 }
 
-export function githubDays(commits: GithubCommit[]): GithubDays {
+export function githubWork(commits: GithubCommit[]): GithubWork[] {
   const days: Record<string, GithubCommit[]> = {}
   for (const commit of [...commits].sort((a, b) => Date.parse(a.committedAt) - Date.parse(b.committedAt))) {
     ;(days[commit.workDate] ??= []).push(commit)
   }
-  return Object.fromEntries(Object.entries(days).map(([date, own]) => [date, linesOfDay(own)]))
+  return Object.entries(days).flatMap(([date, own]) => workOfDay(date, own))
+}
+
+const summaryOf = (work: GithubWork, summaries: GithubSummary[]) =>
+  summaries.find((summary) => summary.repo === work.repo && summary.workDate === work.workDate)
+
+/** Whether commits arrived that the written summary does not know about, or none was written. */
+export const needsSummary = (work: GithubWork, summaries: GithubSummary[]) =>
+  work.messages.length > 0 && summaryOf(work, summaries)?.messages !== work.messages.length
+
+/** One line per repository and day: the written summary where it covers all of the work, otherwise the messages. */
+export function githubDays(commits: GithubCommit[], summaries: GithubSummary[] = []): GithubDays {
+  const days: GithubDays = {}
+  for (const work of githubWork(commits)) {
+    const summary = summaryOf(work, summaries)
+    const unsummarised = needsSummary(work, summaries)
+    const written = summary ? [...summary.earlier, summary.summary].map((text) => `${work.name}: ${text}`) : []
+    const text = (!unsummarised && written.at(-1)) || work.plain[work.plain.length - 1]
+    const earlier = [...new Set([...work.plain, ...written])].filter((other) => other !== text)
+    ;(days[work.workDate] ??= []).push({ text, earlier, ...(unsummarised && { unsummarised }) })
+  }
+  return days
 }

@@ -12,6 +12,7 @@ import {
   ownItems,
   previousUpdate,
   removeItems,
+  replaceItems,
   textItems,
   usualItems,
   type Activity,
@@ -37,6 +38,7 @@ export function QuickFill({
   history,
   courses,
   github = {},
+  newer = [],
   onChange,
 }: {
   date: string
@@ -45,6 +47,8 @@ export function QuickFill({
   courses: string[]
   /** The person's commits as lines, by day; empty when they have not connected GitHub. */
   github?: GithubDays
+  /** The day's GitHub lines that are not in the text yet. */
+  newer?: GithubLine[]
   onChange: (done: string) => void
 }) {
   const [session, setSession] = useState<Session>('Morning')
@@ -68,10 +72,6 @@ export function QuickFill({
     onChange(present.has(item) ? removeItems(done, [item]) : addItems(removeItems(done, others), [item]))
   }
 
-  // A line picked earlier in the day makes way for the one with the later commits in it.
-  const toggleCommits = ({ text, earlier }: GithubLine) =>
-    onChange(present.has(text) ? removeItems(done, [text]) : addItems(removeItems(done, earlier), [text]))
-
   const isPicked = (activity: Activity) =>
     activity.options
       ? activityChoices(activity, courses).some((choice) => present.has(line(choice)))
@@ -82,10 +82,15 @@ export function QuickFill({
 
   return (
     <div role="group" aria-label="Quick fill" className="space-y-3">
-      {(github[date] ?? []).length > 0 && (
+      {newer.length > 0 && (
         <Row title="From GitHub">
-          {github[date].map((commits) => (
-            <Chip key={commits.text} long pressed={present.has(commits.text)} onClick={() => toggleCommits(commits)}>
+          {newer.map((commits) => (
+            <Chip
+              key={commits.text}
+              long
+              pressed={false}
+              onClick={() => onChange(addItems(replaceItems(done, [commits]), [commits.text]))}
+            >
               {commits.text}
             </Chip>
           ))}

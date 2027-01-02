@@ -8,7 +8,7 @@ import { MyWeek } from './MyWeek'
 import { TeamDayView } from './TeamDayView'
 import { TeamWeekView } from './TeamWeekView'
 import { GlideHighlight } from '@/components/shared/GlideHighlight'
-import type { GithubDays } from '@/modules/github/lines'
+import type { MyGithub } from '@/modules/github/types'
 
 export type DailyUpdatesViewProps = {
   view: 'mine' | 'team'
@@ -22,7 +22,7 @@ export type DailyUpdatesViewProps = {
   /** Course names offered when filling in a class. */
   courses?: string[]
   /** The signed-in person's own commits as lines, by day. */
-  github?: GithubDays
+  github?: MyGithub
   teamDate: string
   teamMode: 'day' | 'week'
   team: TeamMemberDay[] | null
