@@ -206,9 +206,13 @@ test('staff enrols a student and admin pays in instalments, issues a certificate
     const adminContext = await browser.newContext({ baseURL, storageState: 'tests/.auth/admin.json' })
     try {
       const list = await adminContext.newPage()
-      // Found by either name.
-      for (const search of [name, printed]) {
-        await list.goto(`/certificates?search=${encodeURIComponent(search)}&sort=student_name`)
+      // Found by either name, and sorted by the student's own.
+      for (const query of [
+        'sort=student_name&direction=desc&search=' + encodeURIComponent(name),
+        'search=' + encodeURIComponent(printed),
+        'search=' + registerId,
+      ]) {
+        await list.goto(`/certificates?${query}`)
         await expect(list.getByText(name, { exact: true }).first()).toBeVisible()
         await expect(list.getByText(printed, { exact: true })).toHaveCount(0)
       }
