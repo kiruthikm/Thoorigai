@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { githubDays, readableMessage, type GithubCommit } from './lines'
+import { githubDays, githubWork, needsSummary, readableMessage, type GithubCommit, type GithubSummary } from './lines'
 
 const commit = (
   message: string,
@@ -53,7 +53,11 @@ describe('githubDays', () => {
     const [line] = githubDays([commit('one thing', '10:00'), commit('two thing', '11:00'), commit('wip', '12:00')])[
       '2026-12-31'
     ]
-    expect(line).toEqual({ text: 'admin-dashboard: one thing, two thing', earlier: ['admin-dashboard: one thing'] })
+    expect(line).toEqual({
+      text: 'admin-dashboard: one thing, two thing',
+      earlier: ['admin-dashboard: one thing'],
+      unsummarised: true,
+    })
   })
 
   it('says a repeated message once, and names only the repository when no message says anything', () => {
@@ -73,5 +77,45 @@ describe('githubDays', () => {
   it('names the owner when two repositories share a name', () => {
     const lines = githubDays([commit('a thing', '10:00', 'academy/site'), commit('b thing', '11:00', 'priya/site')])
     expect(lines['2026-12-31'].map((l) => l.text)).toEqual(['academy/site: a thing', 'priya/site: b thing'])
+  })
+})
+
+describe('a written summary', () => {
+  const commits = [commit('one thing', '10:00'), commit('two thing', '11:00'), commit('wip', '12:00')]
+  const summary = (over: Partial<GithubSummary> = {}): GithubSummary => ({
+    repo: 'academy/admin-dashboard',
+    workDate: '2026-12-31',
+    summary: 'Did two things',
+    messages: 2,
+    earlier: ['Did a thing'],
+    ...over,
+  })
+  const line = (...summaries: GithubSummary[]) => githubDays(commits, summaries)['2026-12-31'][0]
+
+  it('takes the place of the messages, and knows all the line has said before', () => {
+    expect(line(summary())).toEqual({
+      text: 'admin-dashboard: Did two things',
+      earlier: ['admin-dashboard: one thing', 'admin-dashboard: one thing, two thing', 'admin-dashboard: Did a thing'],
+    })
+  })
+
+  it('is left for the messages once more work was pushed, until there is a new one', () => {
+    expect(line(summary({ messages: 1, earlier: [] }))).toEqual({
+      text: 'admin-dashboard: one thing, two thing',
+      earlier: ['admin-dashboard: one thing', 'admin-dashboard: Did two things'],
+      unsummarised: true,
+    })
+  })
+
+  it('is about one repository on one day', () => {
+    for (const other of [summary({ repo: 'priya/admin-dashboard' }), summary({ workDate: '2026-12-30' })]) {
+      expect(line(other).text).toBe('admin-dashboard: one thing, two thing')
+    }
+  })
+
+  it('is not needed for messages that say nothing', () => {
+    const vague = [commit('wip'), commit('fix', '11:00')]
+    expect(githubWork(vague).map((work) => needsSummary(work, []))).toEqual([false])
+    expect(githubDays(vague)['2026-12-31']).toEqual([{ text: 'Worked on admin-dashboard', earlier: [] }])
   })
 })

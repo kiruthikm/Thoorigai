@@ -4,12 +4,14 @@ import { z } from 'zod'
 import { clientEnv } from '@/lib/env'
 import { getServerEnv } from '@/lib/env.server'
 import { getCurrentProfile } from '@/lib/auth/current-profile'
-import { indiaToday } from '@/lib/dates'
+import { addDaysIso, indiaToday } from '@/lib/dates'
 import { InternalError } from '@/lib/http/errors'
+import { logger } from '@/lib/logger'
 import { createClient } from '@/lib/supabase/server'
 import { asPerson, readGithub } from './api'
-import { githubDays, type GithubDays } from './lines'
-import type { GithubSettings } from './types'
+import { githubDays, githubWork, needsSummary, type GithubCommit, type GithubDays, type GithubSummary } from './lines'
+import { SummaryAnswerError, writeSummaries } from './summary'
+import { NO_GITHUB, type GithubSettings, type MyGithub } from './types'
 
 // The database keeps each person to their own rows (policies on github_connections and github_commits). What only the
 // server may write is in server-writes.ts.
@@ -86,6 +88,12 @@ export async function disconnectGithub(supabase: SupabaseClient): Promise<void> 
   if (error) throw new InternalError('Could not disconnect GitHub. Please try again.')
 }
 
+/** The person's yes or no to having their commit messages read by the AI service that writes the summary. */
+export async function setGithubSummaries(supabase: SupabaseClient, on: boolean): Promise<void> {
+  const { error } = await supabase.rpc('set_github_summaries', { p_on: on })
+  if (error) throw new InternalError('Could not save your choice. Please try again.')
+}
+
 /** For the person's settings; null where GitHub is not set up. */
 export async function getGithubSettings(): Promise<GithubSettings | null> {
   const app = githubApp()
@@ -93,11 +101,11 @@ export async function getGithubSettings(): Promise<GithubSettings | null> {
   const [profile, supabase] = await Promise.all([getCurrentProfile(), createClient()])
   const { data, error } = await supabase
     .from('github_connections')
-    .select('login')
+    .select('login, summaries')
     .eq('user_id', profile.id)
     .maybeSingle()
   if (error) throw new InternalError('Could not load your GitHub connection.')
-  return { login: data?.login ?? null, reposUrl: reposUrl(app) }
+  return { login: data?.login ?? null, reposUrl: reposUrl(app), summaries: data?.summaries ?? null }
 }
 
 /** How many commits of today are kept for the signed-in person; null when that cannot be read. */
@@ -111,23 +119,93 @@ export async function countMyCommitsToday(): Promise<number | null> {
   return error ? null : count
 }
 
-/** The signed-in person's commits of the last days, as lines for their daily update. */
-export async function getMyGithubDays(): Promise<GithubDays> {
-  if (!githubApp()) return {}
-  const [profile, supabase] = await Promise.all([getCurrentProfile(), createClient()])
-  const { data, error } = await supabase
-    .from('github_commits')
-    .select('repo, message, committed_at, work_date')
-    .eq('user_id', profile.id)
-    .order('committed_at', { ascending: false })
-    .limit(500)
-  if (error) throw new InternalError('Could not load your commits.')
-  return githubDays(
-    (data ?? []).map((row) => ({
+async function readMyGithub(supabase: SupabaseClient) {
+  const { id } = await getCurrentProfile()
+  const [commits, summaries, connection] = await Promise.all([
+    supabase
+      .from('github_commits')
+      .select('repo, message, committed_at, work_date')
+      .eq('user_id', id)
+      .order('committed_at', { ascending: false })
+      .limit(500),
+    supabase
+      .from('github_summaries')
+      .select('repo, work_date, summary, messages, earlier')
+      .eq('user_id', id)
+      .limit(500),
+    supabase.from('github_connections').select('summaries').eq('user_id', id).maybeSingle(),
+  ])
+  if (commits.error || summaries.error || connection.error) throw new InternalError('Could not load your commits.')
+  return {
+    allowed: (connection.data?.summaries ?? null) as boolean | null,
+    commits: (commits.data ?? []).map((row): GithubCommit => ({
       repo: row.repo,
       message: row.message,
       committedAt: row.committed_at,
       workDate: row.work_date,
     })),
-  )
+    summaries: (summaries.data ?? []).map((row): GithubSummary => ({
+      repo: row.repo,
+      workDate: row.work_date,
+      summary: row.summary,
+      messages: row.messages,
+      earlier: row.earlier,
+    })),
+  }
+}
+
+/** The signed-in person's commits of the last days, as lines for their daily update. */
+export async function getMyGithub(): Promise<MyGithub> {
+  if (!githubApp()) return NO_GITHUB
+  const { allowed, commits, summaries } = await readMyGithub(await createClient())
+  return { days: githubDays(commits, summaries), summaries: allowed }
+}
+
+/** The most a person works in on two days; the rest keeps its plain line. */
+const MAX_SUMMARIES = 10
+
+/**
+ * Writes the summaries that are missing for the two days a person can still fill in, and returns their lines. Nothing
+ * is sent for someone who has not agreed. Without an answer the lines stay as they were: they are complete, only plainer.
+ */
+export async function summariseMyDays(
+  supabase: SupabaseClient,
+  token: string | null,
+  requestId?: string,
+): Promise<GithubDays> {
+  if (!githubApp()) return {}
+  const { allowed, commits, summaries } = await readMyGithub(supabase)
+  const today = indiaToday()
+  const open = [today, addDaysIso(today, -1)]
+  const work = githubWork(commits)
+    .filter((own) => open.includes(own.workDate) && needsSummary(own, summaries))
+    .slice(-MAX_SUMMARIES)
+  if (allowed !== true || work.length === 0) return githubDays(commits, summaries)
+
+  try {
+    if (!token) throw new SummaryAnswerError('no Vercel OIDC token')
+    const written = await writeSummaries(
+      token,
+      work.map((own) => own.messages),
+    )
+    const lines = work.flatMap((own, i) => {
+      const summary = written[i]
+      return summary ? [{ work_date: own.workDate, repo: own.repo, summary, messages: own.messages.length }] : []
+    })
+    const { error } = await supabase.rpc('save_github_summaries', { p_lines: lines })
+    if (error) throw new InternalError('Could not keep the summaries.')
+  } catch (error) {
+    logger.warn(
+      {
+        requestId,
+        errorType: error instanceof Error ? error.name : typeof error,
+        reason: error instanceof SummaryAnswerError ? error.reason : undefined,
+      },
+      'Summarising commits failed',
+    )
+    return githubDays(commits, summaries)
+  }
+  // Read again: the database knows what each summary said before, and whether the person has since said no.
+  const now = await readMyGithub(supabase)
+  return githubDays(now.commits, now.summaries)
 }

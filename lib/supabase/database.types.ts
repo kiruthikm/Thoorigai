@@ -852,18 +852,21 @@ export type Database = {
           connected_at: string
           github_id: number
           login: string
+          summaries: boolean | null
           user_id: string
         }
         Insert: {
           connected_at?: string
           github_id: number
           login: string
+          summaries?: boolean | null
           user_id: string
         }
         Update: {
           connected_at?: string
           github_id?: number
           login?: string
+          summaries?: boolean | null
           user_id?: string
         }
         Relationships: [
@@ -873,6 +876,41 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      github_summaries: {
+        Row: {
+          earlier: string[]
+          messages: number
+          repo: string
+          summary: string
+          user_id: string
+          work_date: string
+        }
+        Insert: {
+          earlier?: string[]
+          messages: number
+          repo: string
+          summary: string
+          user_id: string
+          work_date: string
+        }
+        Update: {
+          earlier?: string[]
+          messages?: number
+          repo?: string
+          summary?: string
+          user_id?: string
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "github_summaries_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "github_connections"
+            referencedColumns: ["user_id"]
           },
         ]
       }
@@ -2256,6 +2294,7 @@ export type Database = {
         }
         Returns: Json
       }
+      save_github_summaries: { Args: { p_lines: Json }; Returns: undefined }
       save_my_signature: {
         Args: { p_height: number; p_image: string; p_width: number }
         Returns: string
@@ -2273,6 +2312,7 @@ export type Database = {
         Args: { p_work_date?: string }
         Returns: number
       }
+      set_github_summaries: { Args: { p_on: boolean }; Returns: undefined }
       start_student_break: {
         Args: {
           p_expected_return_on: string

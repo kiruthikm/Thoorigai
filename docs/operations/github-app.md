@@ -1,6 +1,6 @@
 # GitHub App for Daily updates
 
-The dashboard offers people their own commits as ready-made lines in Daily updates ([how it works](../features/github.md)). GitHub sends the commits to a GitHub App that is registered once. Until its four values are set in Vercel, nothing about GitHub is shown in the dashboard.
+The dashboard fills in people's own commits in Daily updates ([how it works](../features/github.md)). GitHub sends the commits to a GitHub App that is registered once. Until its four values are set in Vercel, nothing about GitHub is shown in the dashboard.
 
 ## Register the app (once)
 
@@ -63,6 +63,21 @@ The production log line `Connecting GitHub failed` holds GitHub's own reason.
 | No `reason`                    | GitHub said yes or was not reached: look at `errorType` and the database log for `link_github_account` |
 
 If it connects but says some of today's commits could not be loaded, the line is `Loading today’s commits failed`. Its `reason` says what was asked and GitHub's answer, without naming the repository.
+
+## Summaries
+
+Summaries need no key. The app uses the token Vercel puts on each request, so **Project → Settings → Security → Secure Backend Access with OIDC Federation** must be on. It is on unless someone turned it off.
+
+The model is set in `modules/github/summary.ts`. It is one that Vercel's free AI Gateway credit covers. As long as nobody buys credits, a used-up credit means no summaries, not a bill. Check a new model against Vercel's list of free models before changing it.
+
+When no summary appears, the line with the commit messages stays and the production log says `Summarising commits failed`.
+
+| `reason`                                        | What to do                                                                                                        |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `no Vercel OIDC token`                          | Turn on the setting above and redeploy. On a developer's computer this is normal.                                 |
+| Starts with a number, such as `402` or `429`    | The gateway refused; the words after it are its own short code. Look at the credit under **AI Gateway** in Vercel |
+| `an answer without text` or `in another format` | The model's answer could not be used. If it keeps happening, choose another model                                 |
+| No `reason`                                     | The service did not answer in time, or the database refused: look at `errorType`                                  |
 
 ## Turn it off
 

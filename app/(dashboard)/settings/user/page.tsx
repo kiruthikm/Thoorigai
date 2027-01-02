@@ -17,7 +17,9 @@ export default async function UserSettingsPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const params = await searchParams
-  const githubResult = GITHUB_RESULTS.find((result) => result === params.github)
+  const result = GITHUB_RESULTS.find((name) => name === params.github)
+  // GitHub adds this when the person asked an organisation's owner for its repositories: nothing was chosen yet.
+  const githubResult = result === 'connected' && params.setup_action === 'request' ? 'requested' : result
   const current = await getCurrentProfile()
   const supabase = await createClient()
 

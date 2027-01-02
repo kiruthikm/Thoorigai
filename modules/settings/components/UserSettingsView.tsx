@@ -759,8 +759,7 @@ export function UserSettingsView({ initialProfile, github, githubResult, commits
                 GitHub
               </h2>
               <p className="text-xs text-[var(--mute)]">
-                Optional. Offers your commits as ready-made lines in Daily updates. Nobody else sees them until you
-                post.
+                Optional. Fills in Daily updates from your commits. Nobody else sees them until you post.
               </p>
             </div>
             <GithubCard github={github} result={githubResult} commitsToday={commitsToday} />

@@ -7,7 +7,13 @@ import { clientEnv } from '@/lib/env'
 import { logger } from '@/lib/logger'
 import { GithubAnswerError } from '@/modules/github/api'
 import { linkGithubAccount } from '@/modules/github/server-writes'
-import { connectedGithubId, githubApp, identifyGithubUser, reposUrl } from '@/modules/github/service'
+import {
+  connectedGithubId,
+  githubApp,
+  identifyGithubUser,
+  reposUrl,
+  setGithubSummaries,
+} from '@/modules/github/service'
 import { STATE_COOKIE } from '@/modules/github/state'
 import { addTodaysCommits } from '@/modules/github/today'
 import type { GithubResult } from '@/modules/github/types'
@@ -42,6 +48,9 @@ export const GET = withApi({ roles: rolesFor('updates', 'create') }, async ({ re
     const before = await connectedGithubId(supabase!, user!.id)
     if (before !== null && before !== account.id) return settings('other')
     await linkGithubAccount(user!.id, account, requestId)
+    // A new connection starts from a page that says who reads the messages. Whoever connected before that was said is
+    // asked in Daily updates, and so is anyone for whom this fails.
+    if (before === null) await setGithubSummaries(supabase!, true).catch(() => undefined)
     // Without a repository to read there is nothing to show, so that is the next step.
     if (!hasRepos) return leave(reposUrl(app))
     return settings((await addTodaysCommits(token, account, requestId)) ? 'today' : 'partly')

@@ -8,7 +8,8 @@ import { getWorkingCalendar } from '@/modules/calendar/service'
 import { NO_WORKING_CALENDAR } from '@/modules/calendar/working'
 import { getCachedCourseOptions } from '@/modules/courses/service'
 import { getMyCourses } from '@/modules/courses/my-courses'
-import { getMyGithubDays } from '@/modules/github/service'
+import { getMyGithub } from '@/modules/github/service'
+import { NO_GITHUB } from '@/modules/github/types'
 import { DailyUpdatesView } from '@/modules/daily-updates/components/DailyUpdatesView'
 
 export const dynamic = 'force-dynamic'
@@ -45,7 +46,7 @@ export default async function DailyUpdatesPage({
       // Holidays and leave are a helper: if the calendar cannot be read, only Sunday is a day off.
       getWorkingCalendar(shownWeek[0], shownWeek[shownWeek.length - 1]).catch(() => NO_WORKING_CALENDAR),
       // Commits are a helper too: without them the form still works.
-      view === 'mine' ? getMyGithubDays().catch(() => ({})) : Promise.resolve({}),
+      view === 'mine' ? getMyGithub().catch(() => NO_GITHUB) : Promise.resolve(NO_GITHUB),
     ])
   // Your own courses first choice; everyone else is offered the courses they can see.
   const courses = (myCourses?.length ? myCourses : allCourses).map((course) => course.name)
