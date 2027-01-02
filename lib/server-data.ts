@@ -510,24 +510,28 @@ export async function listCertificates(
   const pageSize = options.pageSize ?? 25
   const pagination = pagePagination(page, pageSize)
   const { courses, courseOf } = await certificateCourses(supabaseClient)
-  const byStudent = 'students!certificates_student_register_id_fkey'
-  // `found` adds no column: it is there so a search can also match the name on the student's record.
   let query = supabaseClient
     .from('certificates')
-    .select(
-      `*, enrolment:enrolments(course_id), student:${byStudent}(name)${options.search ? `, found:${byStudent}()` : ''}`,
-      { count: 'exact' },
-    )
+    .select('*, enrolment:enrolments(course_id), student:students!certificates_student_register_id_fkey(name)', {
+      count: 'exact',
+    })
   if (options.search) {
     const safeSearch = options.search
       .trim()
       .slice(0, 100)
       .replace(/[\\%_,()]/g, ' ')
-    query = query
-      .ilike('found.name', `%${safeSearch}%`)
-      .or(
-        `certificate_id.ilike.%${safeSearch}%,student_name.ilike.%${safeSearch}%,found.not.is.null,course_name.ilike.%${safeSearch}%,student_register_id.eq.${asRegisterNumber(safeSearch) ?? -1}`,
-      )
+    // The name on the student's record too. Looked up by named columns: the fee columns are hidden from signed-in
+    // users, so a query that touches the whole student row is refused.
+    const { data: students, error: studentSearchError } = await supabaseClient
+      .from('students')
+      .select('register_id')
+      .ilike('name', `%${safeSearch}%`)
+      .limit(100)
+    if (studentSearchError) throw studentSearchError
+    const registerIds = [asRegisterNumber(safeSearch) ?? -1, ...(students ?? []).map((row) => Number(row.register_id))]
+    query = query.or(
+      `certificate_id.ilike.%${safeSearch}%,student_name.ilike.%${safeSearch}%,course_name.ilike.%${safeSearch}%,student_register_id.in.(${registerIds.join(',')})`,
+    )
   }
 
   if (options.course && options.course.trim()) {

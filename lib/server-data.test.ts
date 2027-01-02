@@ -364,17 +364,27 @@ describe('server data mapping and pagination', () => {
       // A student this person may not see: the certificate still has a name.
       { id: 'c2', certificate_id: 'CERT-2', student_name: 'Printed Only', student: null },
     ]
-    const fixture = clientWith({ certificates: [{ data: rows, count: 2 }] })
+    const fixture = clientWith({
+      certificates: [{ data: rows, count: 2 }],
+      students: [{ data: [{ register_id: 7 }, { register_id: 9 }] }],
+    })
     const { data } = await listCertificates(fixture.client, { search: 'Real', sort: 'student_name', direction: 'asc' })
     expect(data).toMatchObject([
       { record_name: 'Real Name', student_name: 'Printed Name' },
       { record_name: 'Printed Only', student_name: 'Printed Only' },
     ])
-    const list = fixture.queries[1]
+    const [, list, students] = fixture.queries
     expect(list.order).toHaveBeenNthCalledWith(1, 'student(name)', { ascending: true })
-    expect(list.ilike).toHaveBeenCalledWith('found.name', '%Real%')
+    // Named columns only: signed-in users may not read the whole student row.
+    expect(list.select.mock.calls[0][0]).not.toMatch(/students[^(]*\((\*|\))/)
+    expect(students.select).toHaveBeenCalledWith('register_id')
+    expect(students.ilike).toHaveBeenCalledWith('name', '%Real%')
+    expect(list.or.mock.calls[0][0]).toContain('student_register_id.in.(-1,7,9)')
     // The printed name is still found too.
-    expect(list.or.mock.calls[0][0]).toContain('student_name.ilike.%Real%,found.not.is.null')
+    expect(list.or.mock.calls[0][0]).toContain('student_name.ilike.%Real%')
+
+    const failed = clientWith({ students: [{ error: new Error('student query') }] })
+    await expect(listCertificates(failed.client, { search: 'Real' })).rejects.toThrow('student query')
   })
 
   describe('the category of a certificate', () => {
