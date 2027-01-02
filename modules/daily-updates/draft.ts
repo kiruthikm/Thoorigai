@@ -64,11 +64,26 @@ export function activityDraft(activity: DailyActivity): string {
     .join('\n')
 }
 
-/** What Enter does at the end of a list: starts the next bullet. Null when the text does not end in a bulleted line. */
+/** A line without its bullet. */
+export const bare = (line: string) => line.replace(/^\s*[-•*](\s+|$)/, '').trim()
+
+/** Every line of a text as a point. Empty lines and empty bullets stay as they are. */
+export const asPoints = (text: string): string =>
+  text
+    .split('\n')
+    .map((line) => (bare(line) ? `- ${bare(line)}` : line))
+    .join('\n')
+
+/** What Enter does at the end of a text: starts the next point. Null when the last line has no words yet. */
 export function nextBullet(text: string): string | null {
   const last = text.slice(text.lastIndexOf('\n') + 1)
-  return /^- \S/.test(last) ? `${text}\n- ` : null
+  return bare(last) ? `${asPoints(text)}\n- ` : null
 }
 
 /** The text without the empty lines and empty bullets left at its end. */
-export const trimBullets = (text: string): string => text.replace(/(^|\n)(\s*-?\s*(\n|$))+$/, '')
+export function trimBullets(text: string): string {
+  // Line by line: one pattern for all of them took seconds on a text with many blank lines in the middle.
+  const lines = text.split('\n')
+  while (lines.length > 0 && !bare(lines[lines.length - 1])) lines.pop()
+  return lines.join('\n')
+}

@@ -6,6 +6,7 @@ import { AlertTriangle, ArrowRight, Check, CheckCircle2, MessageSquare, Palmtree
 import { apiErrorMessage } from '@/lib/api/error-message'
 import { formatIndiaDate, formatIndiaDateTime } from '@/lib/dates'
 import { activityLines } from '../draft'
+import { textItems } from '../quickfill'
 import type { DailyUpdate } from '../types'
 import { CARD } from './styles'
 
@@ -109,11 +110,11 @@ export function UpdateCard({
       {!onLeave && (
         <div className={`mt-4 space-y-3 text-sm ${heading ? 'sm:pl-[2.875rem]' : ''}`}>
           <Section title="What I did" icon={<Check size={13} />} tone="bg-emerald-50 text-emerald-700">
-            {update.done}
+            <Points text={update.done} />
           </Section>
           {update.nextPlan && (
             <Section title="Plan for tomorrow" icon={<ArrowRight size={13} />} tone="bg-sky-50 text-sky-700">
-              {update.nextPlan}
+              <Points text={update.nextPlan} />
             </Section>
           )}
           {update.blockers && (
@@ -175,9 +176,22 @@ function Section({
       </span>
       <div className="min-w-0">
         <h4 className="text-xs font-bold text-[var(--mute)]">{title}</h4>
-        <p className="mt-0.5 whitespace-pre-line break-words text-[var(--text)]">{children}</p>
+        <div className="mt-0.5 break-words text-[var(--text)]">{children}</div>
       </div>
     </div>
+  )
+}
+
+/** The lines of an update as a list; a single one needs no bullet. */
+function Points({ text }: { text: string }) {
+  const items = textItems(text)
+  if (items.length < 2) return items[0]
+  return (
+    <ul className="list-disc space-y-1 pl-4 marker:text-[var(--mute)]">
+      {items.map((item, index) => (
+        <li key={index}>{item}</li>
+      ))}
+    </ul>
   )
 }
 

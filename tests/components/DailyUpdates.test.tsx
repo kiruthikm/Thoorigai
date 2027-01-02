@@ -65,10 +65,10 @@ describe('MyDayEditor', () => {
       />,
     )
     const done = screen.getByLabelText(/What I did/)
-    expect(done).toHaveValue('- Marked attendance for 3 students\n- Added 1 new student')
+    expect(done).toHaveValue('• Marked attendance for 3 students\n• Added 1 new student')
     // Enter carries on the list, and the empty bullet it leaves at the end is not saved.
     await user.type(done, '{Enter}Called two parents{Enter}')
-    expect(done).toHaveValue('- Marked attendance for 3 students\n- Added 1 new student\n- Called two parents\n- ')
+    expect(done).toHaveValue('• Marked attendance for 3 students\n• Added 1 new student\n• Called two parents\n• ')
     await user.click(screen.getByRole('button', { name: 'Blockers / help needed' }))
     await user.type(screen.getByLabelText('Blockers / help needed'), 'Projector broken')
     await user.click(screen.getByRole('button', { name: 'Post update' }))
@@ -96,9 +96,30 @@ describe('MyDayEditor', () => {
     expect(screen.getByRole('button', { name: 'Save changes' })).toBeInTheDocument()
 
     await user.click(screen.getByRole('button', { name: 'Yesterday' }))
-    expect(screen.getByLabelText(/What I did/)).toHaveValue('- Recorded 2 payments')
+    expect(screen.getByLabelText(/What I did/)).toHaveValue('• Recorded 2 payments')
     await user.click(screen.getByRole('button', { name: /On leave that day/ }))
     expect(sentBody()).toMatchObject({ workDate: '2026-12-03', status: 'leave' })
+  })
+
+  it('makes a point of every line, typed or tapped', async () => {
+    const user = userEvent.setup()
+    render(<MyDayEditor today={day('2026-12-04', 'Today')} yesterday={day('2026-12-03', 'Yesterday')} />)
+    const done = screen.getByLabelText<HTMLTextAreaElement>(/What I did/)
+    await user.type(done, 'Called two parents{Enter}Fixed the projector')
+    expect(done).toHaveValue('• Called two parents\n• Fixed the projector')
+
+    // A dash typed in front of a line becomes a bullet, and the cursor stays there.
+    await user.clear(done)
+    await user.type(done, 'One{Shift>}{Enter}{/Shift}Two')
+    await user.type(done, '- ', { initialSelectionStart: 4, initialSelectionEnd: 4 })
+    expect(done).toHaveValue('One\n• Two')
+    expect(done.selectionStart).toBe(6)
+
+    // Leaving the box does the same for the lines that have none.
+    await user.tab()
+    expect(done).toHaveValue('• One\n• Two')
+    await user.click(screen.getByRole('button', { name: 'Post update' }))
+    expect(sentBody()).toMatchObject({ done: '- One\n- Two' })
   })
 
   it('shows a leave day as a short card, and reopens the form to write an update', async () => {
@@ -116,7 +137,7 @@ describe('MyDayEditor', () => {
     await user.click(screen.getByRole('button', { name: /Cancel leave/ }))
     await user.type(screen.getByLabelText(/What I did/), 'Came in after all')
     await user.click(screen.getByRole('button', { name: 'Post update' }))
-    expect(sentBody()).toMatchObject({ workDate: '2026-12-04', status: 'posted', done: 'Came in after all' })
+    expect(sentBody()).toMatchObject({ workDate: '2026-12-04', status: 'posted', done: '- Came in after all' })
     expect(await screen.findByRole('status')).toHaveTextContent('Update saved.')
   })
 
@@ -183,14 +204,14 @@ describe('filling in by tapping', () => {
 
     // The app's own lines from that day are not copied forward.
     await user.click(fill.getByRole('button', { name: 'Same as Thu, 3 Dec' }))
-    expect(done).toHaveValue('- Morning: Took Gen-AI class\n- Guided interns')
+    expect(done).toHaveValue('• Morning: Took Gen-AI class\n• Guided interns')
 
     await user.click(fill.getByRole('button', { name: 'Prepare class notes' }))
-    expect(done).toHaveValue('- Morning: Took Gen-AI class\n- Guided interns\n- Morning: Prepared class notes')
+    expect(done).toHaveValue('• Morning: Took Gen-AI class\n• Guided interns\n• Morning: Prepared class notes')
 
     // "Guided interns" was posted on two days, so it is offered; a second tap takes it out.
     await user.click(fill.getByRole('button', { name: 'Guided interns' }))
-    expect(done).toHaveValue('- Morning: Took Gen-AI class\n- Morning: Prepared class notes')
+    expect(done).toHaveValue('• Morning: Took Gen-AI class\n• Morning: Prepared class notes')
   })
 })
 
@@ -248,12 +269,23 @@ describe('keeping the form short', () => {
       />,
     )
     await user.click(screen.getByRole('button', { name: /work done in the app/ }))
-    expect(screen.getByLabelText(/What I did/)).toHaveValue('- My own words\n- Recorded 1 payment')
+    expect(screen.getByLabelText(/What I did/)).toHaveValue('• My own words\n• Recorded 1 payment')
     expect(screen.queryByRole('button', { name: /work done in the app/ })).not.toBeInTheDocument()
   })
 })
 
 describe('UpdateCard', () => {
+  it('lists the work point by point, without the dashes it is kept with', () => {
+    const { rerender } = render(<UpdateCard update={update({ done: '- Took Python class\n\nCalled parents\n- ' })} />)
+    expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Took Python class',
+      'Called parents',
+    ])
+    rerender(<UpdateCard update={update({ done: '- Took Python class' })} />)
+    expect(screen.queryByRole('listitem')).not.toBeInTheDocument()
+    expect(screen.getByText('Took Python class')).toBeInTheDocument()
+  })
+
   it('lets a manager mark someone’s update as seen', async () => {
     const user = userEvent.setup()
     render(<UpdateCard update={update({ blockers: 'Need a projector' })} canAcknowledge />)
