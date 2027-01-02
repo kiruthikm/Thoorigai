@@ -239,6 +239,14 @@ paths:
       responses:
         '201': { description: Certificate and public verification document created }
         '422': { description: Fees remain outstanding }
+    put:
+      operationId: updateCertificate
+      summary: Correct what an issued certificate prints (admins only); its number and verification code stay
+      responses:
+        '200': { description: The certificate as it now reads }
+        '400': { description: A name is missing or the dates are not valid }
+        '404': { description: Certificate not found }
+        '409': { description: The certificate was revoked }
   /api/verify/{code}:
     get:
       operationId: verifyDocument

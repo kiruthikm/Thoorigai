@@ -55,7 +55,9 @@ describe('EditStudentModal', () => {
     render(<EditStudentModal student={student} courses={courses} canEditFee={false} hasCertificate onClose={vi.fn()} />)
     expect(screen.queryByTestId('certificate-name-warning')).not.toBeInTheDocument()
     await user.type(screen.getByLabelText(/Full name/), ' K')
-    expect(screen.getByTestId('certificate-name-warning')).toHaveTextContent('revoke it and issue a new one')
+    expect(screen.getByTestId('certificate-name-warning')).toHaveTextContent(
+      'an admin can correct the name on the certificate page',
+    )
   })
 
   it('sets the fee to the new course fee with GST when an admin changes the course', async () => {

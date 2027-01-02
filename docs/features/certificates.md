@@ -3,7 +3,10 @@
 1. An admin opens a student's certificate page and issues the certificate. Printing issues it first if needed.
 2. The database issues it in one transaction (`issue_certificate`): it checks the fee is fully paid (HTTP 409 otherwise), allows one active certificate per student, even if the course has since been renamed, numbers it `TAI-<year>-nnnn` from a sequence, takes the student's name and course from the student record, and creates the verification record in the same step.
 3. The certificate's QR code and link open its public credential page, `/verify/<code>`. It shows the student's full name, the course, the issue date, the credential ID and skills, and has an **Add to LinkedIn profile** button. See [public credential verification](public-verification.md).
-4. **Revoke** (admins, with a reason) keeps the record, marks it revoked and makes its QR code stop verifying. The public page then shows "We couldn't verify this credential". A replacement can then be issued.
+4. **Correct** (admins): open the certificate, change any printed detail (name, course, duration, dates, skills, signatories, issue date) and choose **Save changes**. `PUT /api/certificates` calls `update_certificate`, which changes the same certificate: the number, the student, the enrolled course and the verification code stay, so a QR code already printed opens the corrected certificate. The public page is cleared at once and the old and new values go to the audit log. Moderators can open and print an issued certificate but not change it, and a revoked one is locked for everyone.
+5. **Revoke** (admins, with a reason) keeps the record, marks it revoked and makes its QR code stop verifying. The public page then shows "We couldn't verify this credential". A replacement can then be issued.
+
+On screen the preview follows what is typed, but the printed copy of an issued certificate is always what is on record: with unsaved changes, **Save & Print** saves first. The issue page opens the existing certificate when the student already has an active one.
 
 Bulk issue by batch is not implemented.
 
@@ -19,7 +22,7 @@ Every course belongs to a studio (**Learning**, **Product** or **Marketing**) an
 | Signatory | Trainer                                | Internship Mentor                         |
 | Number    | TAI-LS-2027-0001 (MS for Marketing)    | TAI-PS-2027-0001                          |
 
-One sequence numbers all three studios. The issue page prefills the printed name (the course's **Name on certificate**, or its name) and the duration (from the course length); both can be changed before saving, and an empty duration is left out.
+One sequence numbers all three studios. The issue page prefills the printed name (the course's **Name on certificate**, or its name) and the duration (from the course length); both can be changed, and an empty duration is left out. The student name comes from the student record when the certificate is issued.
 
 The certificate stores its studio, type, printed name and duration when it is issued, so changing a course never rewrites one. Certificates issued before studios have none of these and are drawn as they always were: no studio line, "at ThoorigAI Infotech LLP", and numbers without a studio code.
 

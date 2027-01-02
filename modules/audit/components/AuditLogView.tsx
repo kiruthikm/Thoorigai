@@ -56,6 +56,7 @@ const TABLES: Array<{ value: string; label: string }> = [
   { value: 'assessments', label: 'Assessments' },
   { value: 'attendance', label: 'Attendance' },
   { value: 'brand_settings', label: 'Brand settings' },
+  { value: 'certificates', label: 'Certificate changes' },
   { value: 'course_categories', label: 'Course categories' },
   { value: 'course_materials', label: 'Course materials' },
   { value: 'course_trainers', label: 'Instructor assignments' },

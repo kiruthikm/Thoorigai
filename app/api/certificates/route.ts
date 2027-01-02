@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { listCertificates } from '@/lib/server-data'
-import { certificateSchema } from '@/lib/validation'
+import { certificateSchema, certificateUpdateSchema } from '@/lib/validation'
 import { generateVerificationCode } from '@/lib/utils'
 import type { CertificateRecord } from '@/lib/types'
 import z from 'zod'
@@ -81,7 +81,16 @@ const CERTIFICATE_ERRORS: Record<string, { status: number; message: string }> = 
     status: 400,
     message: 'Check the dates: the start must be before the end and the issue date cannot be in the future.',
   },
+  CERTIFICATE_NAME_REQUIRED: { status: 400, message: 'Enter the student name and the name to print.' },
+  CERTIFICATE_NOT_FOUND: { status: 404, message: 'Certificate not found.' },
+  CERTIFICATE_REVOKED: { status: 409, message: 'This certificate was revoked and can no longer be changed.' },
   certificates_issue_date_from_2020: { status: 400, message: 'The issue date cannot be before 2020. Check the year.' },
+}
+
+/** The answer for an error the database raises on purpose; null for anything unexpected. */
+function knownCertificateError(message: string) {
+  const known = Object.entries(CERTIFICATE_ERRORS).find(([code]) => message.includes(code))
+  return known ? NextResponse.json({ error: { message: known[1].message } }, { status: known[1].status }) : null
 }
 
 /**
@@ -107,8 +116,8 @@ async function postCertificate(parsedBody: z.infer<typeof certificateSchema>, su
       p_duration: parsedBody.duration,
     })
     if (error) {
-      const known = Object.entries(CERTIFICATE_ERRORS).find(([code]) => error.message.includes(code))
-      if (known) return NextResponse.json({ error: { message: known[1].message } }, { status: known[1].status })
+      const known = knownCertificateError(error.message)
+      if (known) return known
       throw error
     }
     const result = data as { certificate: Record<string, unknown>; verification_code: string }
@@ -134,6 +143,44 @@ export const POST = withApi(
     userRateLimit: { limit: 10, window: '15 m' },
   },
   async ({ body, supabase }) => postCertificate(body, supabase!),
+)
+
+/**
+ * PUT /api/certificates — correct what an issued certificate prints (admins only). The number, the student and the
+ * verification code stay, so a QR code already printed opens the corrected certificate.
+ */
+export const PUT = withApi(
+  {
+    roles: rolesFor('certificates', 'update'),
+    body: certificateUpdateSchema,
+    userRateLimit: { limit: 30, window: '15 m' },
+  },
+  async ({ body, supabase }) => {
+    const { data, error } = await supabase!.rpc('update_certificate', {
+      p_certificate_uuid: body.id,
+      p_student_name: body.studentName,
+      p_course_title: body.courseName,
+      p_duration: body.duration ?? null,
+      p_start_date: body.startDate ?? null,
+      p_end_date: body.endDate ?? null,
+      p_issue_date: body.issueDate,
+      p_skills: body.skills,
+      p_director_name: body.directorName ?? null,
+      p_trainer_name: body.trainerName ?? null,
+    })
+    if (error) {
+      const known = knownCertificateError(error.message)
+      if (known) return known
+      if (error.code === '42501')
+        return NextResponse.json({ error: { message: 'Admin access required.' } }, { status: 403 })
+      throw error
+    }
+    forgetCachedCredentials()
+    return NextResponse.json({
+      data: certificateRecord(data as Record<string, unknown>),
+      message: 'Certificate updated',
+    })
+  },
 )
 
 const revokeSchema = z.object({

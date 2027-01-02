@@ -246,10 +246,27 @@ export const certificateSchema = z.object({
   studentRowId: z.union([z.string(), z.null()]).optional(),
   startDate: z.preprocess(blankToNull, z.union([isoDateSchema, z.null()]).optional()),
   endDate: z.preprocess(blankToNull, z.union([isoDateSchema, z.null()]).optional()),
-  skills: z.array(z.string().trim().min(1).max(60)).max(30).default([]),
+  skills: z
+    .array(z.string().trim().min(1).max(60, { message: 'Keep each skill to 60 characters or fewer.' }))
+    .max(30, { message: 'List at most 30 skills.' })
+    .default([]),
   directorName: optionalText(200),
   trainerName: optionalText(200),
   customNote: optionalText(500),
+})
+
+/** A correction to an issued certificate: every printed detail, as it should now read. */
+export const certificateUpdateSchema = z.object({
+  id: z.guid(),
+  studentName: z.string().trim().min(1, { message: 'Enter the student name.' }).max(200).transform(tidyPersonName),
+  courseName: z.string().trim().min(1, { message: 'Enter the name to print.' }).max(160),
+  duration: certificateSchema.shape.duration,
+  issueDate: certificateIssueDateSchema,
+  startDate: certificateSchema.shape.startDate,
+  endDate: certificateSchema.shape.endDate,
+  skills: certificateSchema.shape.skills,
+  directorName: certificateSchema.shape.directorName,
+  trainerName: certificateSchema.shape.trainerName,
 })
 
 export const gstSchema = z.object({

@@ -199,10 +199,10 @@ describe('student service', () => {
     mocks.rows.verifiable_documents = { verification_code: 'VERIFY-1' }
     mocks.listPayments.mockResolvedValueOnce({ data: [] })
     await expect(getStudentDetail(8)).resolves.toMatchObject({ certificateVerificationCode: 'VERIFY-1' })
-    // A certificate for another course does not stop one for the current course.
+    // A certificate keeps the course name it was issued with, so after a rename it is still the one to open.
     mocks.rows.students = { register_id: 8, name: 'Asha', course: 'Python' }
     mocks.rows.certificates = [{ certificate_id: 'TAI-1', course_name: 'Java' }]
-    await expect(getStudentDetail(8)).resolves.toMatchObject({ hasCertificate: true, courseCertificateId: null })
+    await expect(getStudentDetail(8)).resolves.toMatchObject({ hasCertificate: true, courseCertificateId: 'TAI-1' })
 
     mocks.rows.certificates = [{ certificate_id: 'TAI-2', course_name: ' python ' }]
     await expect(getStudentDetail(8)).resolves.toMatchObject({ courseCertificateId: 'TAI-2' })

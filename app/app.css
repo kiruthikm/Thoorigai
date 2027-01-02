@@ -3051,32 +3051,18 @@ td strong {
   color: #15803d;
 }
 
-.edit-id-field {
-  position: relative;
-  margin-top: 4px;
+/* The form as a fieldset, so it can be locked in one go. */
+.edit-fieldset {
+  min-width: 0;
+  margin: 0;
+  border: 0;
 }
 
-.edit-id-field .edit-input {
-  padding-right: 36px;
-}
-
-.edit-id-regen {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 4px 6px;
-  border-radius: 4px;
-  color: var(--muted);
-  font-size: 14px;
-}
-
-.edit-id-regen:hover {
-  background: #f3f4f6;
-  color: #0e1c3d;
+/* Values that cannot be changed here. */
+.edit-input-light:is([readonly], :disabled) {
+  background: #f1f5f9;
+  cursor: default;
+  opacity: 1;
 }
 
 .edit-sidebar-actions {
@@ -3224,6 +3210,9 @@ td strong {
     background: var(--input-bg);
     border-color: var(--input-border);
   }
+  [data-theme='dark'] .edit-sidebar-light .edit-input-light:is([readonly], :disabled) {
+    background: transparent;
+  }
   [data-theme='dark'] .edit-sidebar-light .edit-input-light:focus {
     border-color: var(--g1);
     box-shadow: 0 0 0 3px color-mix(in srgb, var(--g1) 30%, transparent);
@@ -3247,10 +3236,6 @@ td strong {
   }
   [data-theme='dark'] .edit-sidebar-light .edit-btn-cert-reset:hover {
     background: var(--hover-bg);
-  }
-  [data-theme='dark'] .edit-sidebar-light .edit-id-regen:hover {
-    background: var(--hover-bg);
-    color: var(--ink);
   }
   [data-theme='dark'] .edit-status-success {
     background: rgba(16, 185, 129, 0.12);

@@ -4,19 +4,19 @@
 
 Decided 2026-12-04. The full table is [role-permissions.md](../architecture/role-permissions.md), generated from `lib/auth/permissions.ts`; the database enforces the same rules in its functions and row-level security (`20261206120000_role_hierarchy.sql`, tested by `supabase/tests/role_hierarchy.test.sql`).
 
-|                                                        | Admin            | Moderator                                      | Staff                              |
-| ------------------------------------------------------ | ---------------- | ---------------------------------------------- | ---------------------------------- |
-| Courses seen                                           | All              | All                                            | Only the ones they are assigned to |
-| Students                                               | Everything       | View, add, edit (not delete)                   | View, add, edit (no fees)          |
-| Payments                                               | Everything       | View and record (not cancel, not change a fee) | None                               |
-| Courses                                                | Everything       | Create and edit (not delete)                   | None                               |
-| Certificates                                           | Issue and revoke | Issue only                                     | None                               |
-| Attendance, assessments, materials                     | Everything       | Same as staff                                  | Their courses                      |
-| Reports                                                | View and export  | View and export                                | Their courses                      |
-| GST                                                    | View and change  | View only                                      | None                               |
-| Categories, skills, trainer assignments                | Yes              | Yes                                            | No                                 |
-| Users and roles                                        | Every account    | Staff and pending accounts only                | No                                 |
-| Audit log, brand settings, removing a user permanently | Yes              | No                                             | No                                 |
+|                                                        | Admin           | Moderator                                      | Staff                              |
+| ------------------------------------------------------ | --------------- | ---------------------------------------------- | ---------------------------------- |
+| Courses seen                                           | All             | All                                            | Only the ones they are assigned to |
+| Students                                               | Everything      | View, add, edit (not delete)                   | View, add, edit (no fees)          |
+| Payments                                               | Everything      | View and record (not cancel, not change a fee) | None                               |
+| Courses                                                | Everything      | Create and edit (not delete)                   | None                               |
+| Certificates                                           | Everything      | Issue and print (not correct or revoke)        | None                               |
+| Attendance, assessments, materials                     | Everything      | Same as staff                                  | Their courses                      |
+| Reports                                                | View and export | View and export                                | Their courses                      |
+| GST                                                    | View and change | View only                                      | None                               |
+| Categories, skills, trainer assignments                | Yes             | Yes                                            | No                                 |
+| Users and roles                                        | Every account   | Staff and pending accounts only                | No                                 |
+| Audit log, brand settings, removing a user permanently | Yes             | No                                             | No                                 |
 
 Rules for accounts:
 
