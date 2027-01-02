@@ -4,12 +4,13 @@ import { useId, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2, Minus, Palmtree, Plus } from 'lucide-react'
 import { formatIndiaDate } from '@/lib/dates'
-import { activityDraft, activityLines, nextBullet, trimBullets } from '../draft'
+import { activityDraft, activityLines, trimBullets } from '../draft'
 import { addItems, textItems } from '../quickfill'
 import type { DailyActivity, DailyUpdate, DailyUpdateStatus } from '../types'
+import { PointsBox } from './PointsBox'
 import { PlanChips, QuickFill } from './QuickFill'
 import { postJson } from './UpdateCard'
-import { CARD } from './styles'
+import { CARD, FIELD } from './styles'
 import { GlideHighlight } from '@/components/shared/GlideHighlight'
 import type { GithubDays } from '@/modules/github/lines'
 
@@ -24,9 +25,6 @@ function initialForm(day: Day) {
     blockers: day.update?.blockers ?? '',
   }
 }
-
-const fieldClass =
-  'mt-2.5 w-full rounded-xl border border-[var(--border)] bg-[var(--card)] px-3.5 py-3 text-sm text-[var(--text)] focus:border-[var(--g1)] focus:outline-none focus:ring-2 focus:ring-[var(--g4)]'
 
 /** Write or edit your update for today or yesterday (older days are locked). */
 export function MyDayEditor({
@@ -177,23 +175,13 @@ export function MyDayEditor({
                 </button>
               )}
             </div>
-            <textarea
+            <PointsBox
               id="update-done"
               required
               value={form.done}
-              onChange={(e) => setForm((f) => ({ ...f, done: e.target.value }))}
-              onKeyDown={(event) => {
-                const box = event.currentTarget
-                const plain = event.key === 'Enter' && !event.shiftKey && !event.ctrlKey && !event.metaKey
-                if (!plain || event.nativeEvent.isComposing || box.selectionStart !== box.value.length) return
-                const next = nextBullet(box.value)
-                if (!next) return
-                event.preventDefault()
-                setForm((f) => ({ ...f, done: next }))
-              }}
+              onChange={(done) => setForm((f) => ({ ...f, done }))}
               maxLength={4000}
               rows={5}
-              className={fieldClass}
               placeholder="Tap the choices above, or write it here"
             />
           </div>
@@ -201,13 +189,12 @@ export function MyDayEditor({
           <div key={`more-${day.date}`} className="border-t border-[var(--border)]">
             <Optional title="Plan for tomorrow" text={form.nextPlan}>
               <PlanChips plan={form.nextPlan} onChange={(nextPlan) => setForm((f) => ({ ...f, nextPlan }))} />
-              <textarea
+              <PointsBox
                 aria-label="Plan for tomorrow"
                 value={form.nextPlan}
-                onChange={(e) => setForm((f) => ({ ...f, nextPlan: e.target.value }))}
+                onChange={(nextPlan) => setForm((f) => ({ ...f, nextPlan }))}
                 maxLength={2000}
                 rows={3}
-                className={fieldClass}
                 placeholder="What you will pick up next"
               />
             </Optional>
@@ -218,7 +205,7 @@ export function MyDayEditor({
                 onChange={(e) => setForm((f) => ({ ...f, blockers: e.target.value }))}
                 maxLength={2000}
                 rows={3}
-                className={fieldClass}
+                className={FIELD}
                 placeholder="Anything a manager should know or help with"
               />
             </Optional>

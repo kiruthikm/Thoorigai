@@ -1,4 +1,4 @@
-import { activityLines } from './draft'
+import { activityLines, bare } from './draft'
 import type { DailyUpdate } from './types'
 
 /**
@@ -47,8 +47,6 @@ export function activityChoices(activity: Activity, courses: string[]): Choice[]
     { label: 'Some calls', done: activity.done },
   ]
 }
-
-const bare = (line: string) => line.replace(/^\s*[-•*](\s+|$)/, '').trim()
 
 /** The lines of a text box without their bullets; empty lines and empty bullets are dropped. */
 export const textItems = (text: string): string[] => text.split('\n').map(bare).filter(Boolean)

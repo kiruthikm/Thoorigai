@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activityDraft, activityLines, nextBullet, parseActivity, trimBullets } from './draft'
+import { activityDraft, activityLines, asPoints, nextBullet, parseActivity, trimBullets } from './draft'
 
 describe('parseActivity', () => {
   it('reads the counts from the database', () => {
@@ -78,12 +78,18 @@ describe('activityDraft', () => {
 })
 
 describe('writing a list by hand', () => {
-  it('starts the next bullet after a bulleted line, and leaves plain or empty lines alone', () => {
+  it('starts the next point after a line with words, and leaves empty ones alone', () => {
     expect(nextBullet('- One')).toBe('- One\n- ')
     expect(nextBullet('- One\n- Two')).toBe('- One\n- Two\n- ')
-    expect(nextBullet('One')).toBeNull()
+    expect(nextBullet('One')).toBe('- One\n- ')
     expect(nextBullet('- One\n- ')).toBeNull()
     expect(nextBullet('')).toBeNull()
+  })
+
+  it('makes a point of every line that has words', () => {
+    expect(asPoints('One\n\n* Two\n• Three\n- ')).toBe('- One\n\n- Two\n- Three\n- ')
+    expect(asPoints('-5 degrees')).toBe('- -5 degrees')
+    expect(asPoints('')).toBe('')
   })
 
   it('drops empty bullets and lines from the end only', () => {
@@ -91,5 +97,6 @@ describe('writing a list by hand', () => {
     expect(trimBullets('- One\n\n- Two')).toBe('- One\n\n- Two')
     expect(trimBullets('Ends with a dash -')).toBe('Ends with a dash -')
     expect(trimBullets('- ')).toBe('')
+    expect(trimBullets('- One\n•')).toBe('- One')
   })
 })
